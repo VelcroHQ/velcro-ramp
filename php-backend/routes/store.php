@@ -114,7 +114,7 @@ function storeOrderContext(string $side, string $symbol, string $provider): ?arr
     $symbol = strtoupper($symbol);
     $p = merchantPricing($m)[$symbol] ?? null;
     if (!$p || empty($p[$side . '_on']) || (MERCHANT_COIN_PROVIDERS[$symbol] ?? '') !== $provider) {
-        jsonResponse(errorResponse("This store isn't " . ($side === 'buy' ? 'selling' : 'buying') . " {$symbol} right now."), 400);
+        jsonResponse(errorResponse("This store isn't offering {$symbol} " . ($side === 'buy' ? 'for bank to crypto' : 'for crypto to bank') . ' right now.'), 400);
     }
     return ['merchant' => $m, 'customer' => $customer, 'markup' => (float) ($p[$side] ?? 0)];
 }

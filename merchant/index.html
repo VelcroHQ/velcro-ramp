@@ -4,8 +4,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Velcro Merchant — Your branded exchange, in one dashboard</title>
-  <meta name="description" content="Launch a branded crypto exchange on Velcro's rails. Your name, your logo, your prices. Naira bank transfers, BTC, ETH, SOL, USDT and USDC, and payouts to any Nigerian bank.">
+  <title>Velcro Merchant · Your own exchange page, under your name</title>
+  <meta name="description" content="Give your customers an exchange page with your name, logo and prices. They send crypto and get paid in their bank, or pay from their bank and get crypto. Velcro runs the payments; you set your markup.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://merchant.usevelcro.com/">
   <link rel="describedby" href="/llms.txt" type="text/plain">
@@ -45,14 +45,14 @@
         "@type": "WebSite",
         "@id": "https://merchant.usevelcro.com/#website",
         "url": "https://merchant.usevelcro.com",
-        "name": "Velcro Merchant Portal",
+        "name": "Velcro Merchant",
         "publisher": { "@id": "https://ramp.usevelcro.com/#organization" }
       },
       {
         "@type": "Service",
         "@id": "https://merchant.usevelcro.com/#service",
-        "name": "Velcro Merchant Branded Exchange Infrastructure",
-        "description": "White-label cryptocurrency exchange storefronts for businesses in Nigeria.",
+        "name": "Velcro Merchant",
+        "description": "Branded exchange pages for businesses. Customers move money between crypto and their bank on the business's own page; Velcro runs the payments and payouts.",
         "provider": { "@id": "https://ramp.usevelcro.com/#organization" },
         "areaServed": "NG"
       }
@@ -61,16 +61,16 @@
   </script>
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://merchant.usevelcro.com/">
-  <meta property="og:title" content="Velcro Merchant — Run Your Own Crypto Exchange">
-  <meta property="og:description" content="Sell crypto to your customers under your own brand, logo & custom prices. Velcro handles the naira accounts, the swaps and the payouts.">
+  <meta property="og:title" content="Velcro Merchant · Your own exchange page, under your name">
+  <meta property="og:description" content="Your name, logo and prices on a page your customers use to move money between crypto and their bank. Velcro handles the payment accounts, conversions and payouts.">
   <meta property="og:image" content="https://merchant.usevelcro.com/og-image.png?v=2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Velcro Merchant — Run Your Own Crypto Exchange">
-  <meta name="twitter:description" content="Set up a branded crypto exchange page, choose your prices and manage customer orders from one dashboard.">
+  <meta name="twitter:title" content="Velcro Merchant · Your own exchange page, under your name">
+  <meta name="twitter:description" content="Your name, logo and prices on a page your customers use to move money between crypto and their bank. You set the markup; Velcro runs the payments.">
   <meta name="twitter:image" content="https://merchant.usevelcro.com/og-image.png?v=2">
-  <link href="merchant.css?v=36" rel="stylesheet">
+  <link href="merchant.css?v=37" rel="stylesheet">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Bricolage+Grotesque:opsz,wght@12..96,700..800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -80,7 +80,6 @@
 
   <!-- ═══════════ Landing ═══════════ -->
   <div id="landing">
-    <!-- Ambient top glow -->
     <div class="l-ambient-top" aria-hidden="true"></div>
 
     <header id="m-nav" class="l-nav">
@@ -90,16 +89,16 @@
           <span class="l-brand-tag">MERCHANT</span>
         </a>
         <nav class="l-links">
-          <a href="#who">Operators</a>
+          <a href="#who">Who it's for</a>
           <a href="#how">How it works</a>
-          <a href="#features">Architecture</a>
+          <a href="#features">Dashboard</a>
           <a href="#earnings">Earnings</a>
           <a href="#faq">FAQ</a>
         </nav>
         <div class="l-nav-cta">
           <button type="button" class="l-signin" onclick="openAuth('signin')">Sign in</button>
           <button type="button" class="l-btn l-btn-primary" onclick="openAuth('signup')">
-            <span class="l-cta-long">Open your desk</span><span class="l-cta-short">Sign up</span>
+            <span class="l-cta-long">Create account</span><span class="l-cta-short">Sign up</span>
             <svg class="ico-arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
           </button>
         </div>
@@ -111,18 +110,18 @@
       <div class="l-wrap l-hero-in">
         <div class="l-hero-copy">
           <h1>Your crypto exchange, under your name.</h1>
-          <p class="l-lede">Set up a branded page for customers to buy and sell crypto with naira. Set your prices, share your link and follow orders from one dashboard. Most bank transfers are detected within about two minutes; provider and network times can vary.</p>
+          <p class="l-lede">A page with your logo, colours and prices, where your customers send crypto and get paid in their bank, or pay from their bank and get crypto. Velcro runs the payments and payouts underneath. You set your markup and follow every order from one dashboard.</p>
           <div class="l-hero-cta">
             <button type="button" class="l-btn l-btn-lg l-btn-primary" onclick="openAuth('signup')">
               <span>Create a merchant account</span>
               <svg class="ico-arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
             </button>
-            <a href="#earnings" class="l-btn-line l-btn-lg">Calculate profit</a>
+            <a href="#earnings" class="l-btn-line l-btn-lg">See what you could earn</a>
           </div>
 
         </div>
 
-        <!-- Interactive Terminal Simulator -->
+        <!-- Live preview: edit the name and colour -->
         <div class="l-demo">
           <div class="l-terminal" id="pv-store" style="--brand:#a8cf45;--on-brand:#0d0d59">
             <div class="l-terminal-bar">
@@ -157,34 +156,33 @@
               </div>
 
               <div class="l-ticket">
-                <div class="l-ticket-tabs"><span class="is-on">Buy</span><span>Sell</span></div>
+                <div class="l-ticket-tabs"><span class="is-on">Bank to crypto</span><span>Crypto to bank</span></div>
                 <div class="l-ticket-stack">
                   <div class="l-stack-row">
-                    <span class="l-stack-lbl">Customer transfers</span>
+                    <span class="l-stack-lbl">Customer pays</span>
                     <p class="l-stack-val"><b>₦250,000</b><span class="l-curr">NGN</span></p>
                   </div>
                   <div class="l-stack-row l-stack-sub">
-                    <span class="l-stack-lbl">Customer receives</span>
+                    <span class="l-stack-lbl">Customer gets</span>
                     <p class="l-stack-val"><b id="pv-get">0.00194</b><span class="l-curr">BTC</span></p>
                   </div>
                 </div>
                 <div class="l-ticket-footer">
-                  <span class="l-ticket-rate">1 BTC = <b id="pv-rate">₦128,900,000</b> (your custom rate)</span>
-                  <span class="l-ticket-go">Order Completed ✓</span>
+                  <span class="l-ticket-rate">1 BTC = <b id="pv-rate">₦128,900,000</b> (your price)</span>
+                  <span class="l-ticket-go">Completed</span>
                 </div>
               </div>
 
-              <!-- Live settlement ledger -->
               <div class="l-ledger">
                 <div class="l-ledger-item">
-                  <span class="l-ledger-lbl">Settlement Rail</span>
-                  <b>Automated NIP Match</b>
-                  <small>Dynamic Virtual Account</small>
+                  <span class="l-ledger-lbl">Payment</span>
+                  <b>Bank transfer</b>
+                  <small>One-time account for this order</small>
                 </div>
                 <div class="l-ledger-item l-ledger-profit">
-                  <span class="l-ledger-lbl">Your Net Profit</span>
+                  <span class="l-ledger-lbl">Your markup</span>
                   <b class="is-up">+₦2,500</b>
-                  <small>Example only · 1.0% markup</small>
+                  <small>Example at 1%</small>
                 </div>
               </div>
             </div>
@@ -192,25 +190,24 @@
         </div>
       </div>
 
-      <!-- Architecture Specifications Bar -->
       <div class="l-strip-wrap">
         <div class="l-wrap">
           <div class="l-specs">
             <div class="l-spec-cell">
-              <span class="l-spec-k">Orders</span>
-              <span class="l-spec-v">Buy and sell in one place</span>
+              <span class="l-spec-k">Both directions</span>
+              <span class="l-spec-v">Crypto to bank, bank to crypto</span>
             </div>
             <div class="l-spec-cell">
-              <span class="l-spec-k">Your storefront</span>
-              <span class="l-spec-v">Your name, logo and link</span>
+              <span class="l-spec-k">Your address</span>
+              <span class="l-spec-v">yourname.usevelcro.com</span>
             </div>
             <div class="l-spec-cell">
-              <span class="l-spec-k">Pricing</span>
-              <span class="l-spec-v">Set markups by asset</span>
+              <span class="l-spec-k">Your prices</span>
+              <span class="l-spec-v">0 to 5% markup per coin</span>
             </div>
             <div class="l-spec-cell">
-              <span class="l-spec-k">Manage</span>
-              <span class="l-spec-v">Orders and earnings dashboard</span>
+              <span class="l-spec-k">Your customers</span>
+              <span class="l-spec-v">Accounts on your page, not ours</span>
             </div>
           </div>
         </div>
@@ -222,8 +219,8 @@
       <div class="l-wrap">
         <div class="l-sec-header">
           <div class="l-badge">WHO IT'S FOR</div>
-          <h2>For businesses already serving crypto customers.</h2>
-          <p class="l-sec-sub">Give customers a place to place orders under your brand, and manage the work from your merchant dashboard.</p>
+          <h2>For people who already have crypto customers.</h2>
+          <p class="l-sec-sub">If customers already message you to change crypto to naira or back, give them a page where they can do it themselves.</p>
         </div>
 
         <div class="l-bento">
@@ -231,32 +228,32 @@
             <div class="l-bento-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20L20 4M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
             </div>
-            <h3>P2P &amp; OTC Desks</h3>
-            <p>Keep orders and payment status together in your dashboard, instead of matching every transfer from chat screenshots.</p>
+            <h3>Vendors on WhatsApp and Telegram</h3>
+            <p>Stop matching transfers to screenshots. Every customer gets their own payment details, and each order updates itself as the money moves.</p>
           </div>
 
           <div class="l-bento-card">
             <div class="l-bento-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             </div>
-            <h3>Communities &amp; Influencers</h3>
-            <p>Share a branded page with your community. Set your markup and see completed customer orders in one place.</p>
+            <h3>Communities and creators</h3>
+            <p>Share one link with your audience. They get a clean page with your name on it, and you earn your markup on every completed order.</p>
           </div>
 
           <div class="l-bento-card">
             <div class="l-bento-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
             </div>
-            <h3>Fintechs &amp; Neobanks</h3>
-            <p>Add a crypto order page to your existing service without building the order dashboard and payment flow yourself.</p>
+            <h3>Apps and fintechs</h3>
+            <p>Offer crypto to your users without building deposit addresses, payment accounts or payout logic yourself.</p>
           </div>
 
           <div class="l-bento-card">
             <div class="l-bento-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24M14.83 9.17l4.24-4.24M14.83 14.83l4.24 4.24M9.17 14.83l-4.24 4.24"/></svg>
             </div>
-            <h3>Cross-Border Desks</h3>
-            <p>Give customers a straightforward way to buy or sell supported assets using naira, with the order details shown before they continue.</p>
+            <h3>OTC and cross-border desks</h3>
+            <p>Give regular clients a page that quotes your price before they commit and keeps a record of every order.</p>
           </div>
         </div>
       </div>
@@ -267,30 +264,30 @@
       <div class="l-wrap">
         <div class="l-sec-header">
           <div class="l-badge">HOW IT WORKS</div>
-          <h2>Set up, get verified, then share your page.</h2>
-          <p class="l-sec-sub">You can customize your exchange while your business details are being reviewed.</p>
+          <h2>Live in four steps.</h2>
+          <p class="l-sec-sub">You can set up your page while we check your business details.</p>
         </div>
 
         <div class="l-steps-grid">
           <div class="l-step-card">
             <span class="l-step-num">01</span>
             <h3>Create your account</h3>
-            <p>Enter your business details and choose an address for your exchange page.</p>
+            <p>Sign up with your email and choose your page address, like yourname.usevelcro.com.</p>
           </div>
           <div class="l-step-card">
             <span class="l-step-num">02</span>
             <h3>Make it yours</h3>
-            <p>Add your logo, choose your colours and write a short welcome message for customers.</p>
+            <p>Add your logo, pick your brand colour and write a short welcome line for your customers.</p>
           </div>
           <div class="l-step-card">
             <span class="l-step-num">03</span>
             <h3>Set your prices</h3>
-            <p>Choose the markup for each supported asset. Customers see their quote before they place an order.</p>
+            <p>Choose a markup from 0 to 5% for each coin. Customers always see the final price before they commit.</p>
           </div>
           <div class="l-step-card">
             <span class="l-step-num">04</span>
-            <h3>Share and manage orders</h3>
-            <p>Send customers your exchange link, track their orders and review your earnings in the dashboard.</p>
+            <h3>Get verified, then share</h3>
+            <p>We check your business, usually within a working day. Then send customers your link and follow their orders in the dashboard.</p>
           </div>
         </div>
       </div>
@@ -301,8 +298,8 @@
       <div class="l-wrap">
         <div class="l-sec-header">
           <div class="l-badge">IN YOUR DASHBOARD</div>
-          <h2>The tools to manage your exchange.</h2>
-          <p class="l-sec-sub">Set up your storefront, review orders and keep an eye on your account from one place.</p>
+          <h2>What you get in the dashboard.</h2>
+          <p class="l-sec-sub">The parts of running an exchange that usually eat your day are handled for you.</p>
         </div>
 
         <div class="l-feat-grid">
@@ -311,9 +308,9 @@
               <div class="l-feat-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
               </div>
-              <h3>Order-by-order payment details</h3>
+              <h3>Payment details for every order</h3>
             </div>
-            <p>Each buy order shows its own payment details. The dashboard helps you follow the payment and order status.</p>
+            <p>Each order gets its own bank account or deposit address, so a payment can only ever match one order. No reconciling by hand.</p>
           </div>
 
           <div class="l-feat-card">
@@ -321,9 +318,9 @@
               <div class="l-feat-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
               </div>
-              <h3>Your brand on the page</h3>
+              <h3>Your brand, start to finish</h3>
             </div>
-            <p>Add your name, logo and colours, then share the exchange link with your customers.</p>
+            <p>Your name, logo and colour on the page and in the emails your customers receive, with a small "Powered by Velcro".</p>
           </div>
 
           <div class="l-feat-card">
@@ -331,9 +328,9 @@
               <div class="l-feat-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
               </div>
-              <h3>Order status in one place</h3>
+              <h3>Payouts go out on their own</h3>
             </div>
-            <p>After a deposit is confirmed, eligible payouts are sent automatically—often within minutes. Bank and network confirmation times can add delays.</p>
+            <p>When a deposit confirms, the customer's payout is sent automatically, usually within minutes. Bitcoin and some banks take longer.</p>
           </div>
 
           <div class="l-feat-card">
@@ -341,9 +338,9 @@
               <div class="l-feat-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
               </div>
-              <h3>Markup and earnings view</h3>
+              <h3>See what you earn</h3>
             </div>
-            <p>Review your prices, completed orders and recorded earnings in the merchant dashboard.</p>
+            <p>Your markup on every completed order, by coin, in the Earnings tab.</p>
           </div>
 
           <div class="l-feat-card">
@@ -351,9 +348,9 @@
               <div class="l-feat-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
               </div>
-              <h3>Request a withdrawal</h3>
+              <h3>Withdraw your earnings</h3>
             </div>
-            <p>Request an eligible withdrawal to your verified bank account. Timing and availability are shown in your account.</p>
+            <p>Request a withdrawal to your verified bank account from the dashboard.</p>
           </div>
 
           <div class="l-feat-card">
@@ -361,9 +358,9 @@
               <div class="l-feat-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
               </div>
-              <h3>Order email updates</h3>
+              <h3>Your customers, your list</h3>
             </div>
-            <p>Customers receive email updates for supported order events, so they can refer back to their transaction details.</p>
+            <p>Customers sign up on your page, not ours. You see who they are and what they've ordered.</p>
           </div>
         </div>
       </div>
@@ -375,13 +372,13 @@
         <div class="l-earn-card">
           <div class="l-earn-left">
             <div class="l-badge">MARKUP ESTIMATE</div>
-            <h2>Explore a monthly example.</h2>
-            <p class="l-earn-sub">Adjust the volume and markup to see a simple illustration of gross markup.</p>
+            <h2>What your markup could add up to.</h2>
+            <p class="l-earn-sub">Move the sliders to see a rough monthly figure.</p>
 
             <div class="l-calc-controls">
               <div class="l-control-group">
                 <div class="l-control-label">
-                  <span>Monthly Trade Volume</span>
+                  <span>Monthly volume</span>
                   <b id="calc-vol-out">₦20,000,000</b>
                 </div>
                 <input id="calc-vol" type="range" min="1000000" max="200000000" step="1000000" value="20000000" class="l-range">
@@ -390,7 +387,7 @@
 
               <div class="l-control-group">
                 <div class="l-control-label">
-                  <span>Your Markup Margin</span>
+                  <span>Your markup</span>
                   <b id="calc-mk-out">1.0%</b>
                 </div>
                 <input id="calc-mk" type="range" min="0.1" max="5" step="0.1" value="1" class="l-range">
@@ -401,12 +398,12 @@
 
           <div class="l-earn-right">
             <div class="l-payout-box">
-              <span class="l-payout-eyebrow">Illustrative Monthly Markup</span>
+              <span class="l-payout-eyebrow">Rough monthly markup</span>
               <div class="l-payout-figure">
                 <span id="calc-out">₦200,000</span>
                 <small>/ month</small>
               </div>
-              <p class="l-payout-note">Illustration only. Actual earnings depend on completed orders and may be affected by fees, refunds and other costs.</p>
+              <p class="l-payout-note">An illustration, not a promise. What you earn depends on the orders that actually complete.</p>
               <button type="button" class="l-btn l-btn-lg l-btn-primary l-w-full" onclick="openAuth('signup')">
                 <span>Set up your exchange</span>
                 <svg class="ico-arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
@@ -421,24 +418,24 @@
     <section id="faq" class="l-sec">
       <div class="l-wrap l-faq-wrap">
         <div class="l-sec-header">
-          <div class="l-badge">FREQUENTLY ASKED QUESTIONS</div>
-          <h2>Common questions</h2>
+          <div class="l-badge">FAQ</div>
+          <h2>Questions businesses ask us</h2>
         </div>
 
         <div class="l-faq">
           <details open>
             <summary>
-              <span>Do I hold or handle my customers' money?</span>
+              <span>Do I hold my customers' money?</span>
               <svg class="l-faq-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
             </summary>
-            <p>Customers follow the payment or wallet details shown for their order. Payment and crypto delivery are handled through the providers connected to that order. Check the order status in your dashboard if a customer needs help.</p>
+            <p>No. Customers pay into, or send to, details we create for their order, and their payout goes straight to them. You never touch their funds or fund their payouts. Your markup is recorded as each order completes.</p>
           </details>
           <details>
             <summary>
               <span>How do markups and withdrawals work?</span>
               <svg class="l-faq-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
             </summary>
-            <p>Set your markup in the dashboard. Completed orders are reflected in your earnings view. We aim to send eligible merchant withdrawals within one working day; your bank may take longer to post the funds.</p>
+            <p>Choose a markup from 0 to 5% for each coin. It's added to Velcro's rate, so your customer sees one final price. Your share of every completed order shows in Earnings, and you can request a withdrawal to your verified bank account. We aim to send withdrawals within one working day.</p>
           </details>
           <details>
             <summary>
@@ -449,24 +446,31 @@
           </details>
           <details>
             <summary>
-              <span>Which assets and blockchains are supported?</span>
+              <span>Which coins can my customers use?</span>
               <svg class="l-faq-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
             </summary>
-            <p>Supported assets and networks can change. Check the current list and the network shown for each order before sending crypto.</p>
+            <p>USDT, USDC, BTC, ETH and SOL, on the networks shown for each order. You can switch any coin off for your page, in either direction.</p>
           </details>
           <details>
             <summary>
               <span>Can I use my own custom domain?</span>
               <svg class="l-faq-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
             </summary>
-            <p>Your exchange can use a Velcro subdomain. Custom domain options, if available to your account, are shown in your dashboard.</p>
+            <p>Every page gets a usevelcro.com address, like yourname.usevelcro.com. If you need your own domain, talk to us.</p>
           </details>
           <details>
             <summary>
-              <span>How fast does business approval take?</span>
+              <span>How long does approval take?</span>
               <svg class="l-faq-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
             </summary>
-            <p>We review business details before an exchange goes live. Timing can vary; we’ll update you when there is a decision or if we need more information.</p>
+            <p>Usually within a working day. We check your business details before your page goes live, and we'll email you if we need anything else.</p>
+          </details>
+          <details>
+            <summary>
+              <span>Who looks after my customers?</span>
+              <svg class="l-faq-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+            </summary>
+            <p>You do. They're your customers, so you answer their questions and run any identity checks you need. We email them about their orders and step in on payment problems.</p>
           </details>
         </div>
       </div>
@@ -477,12 +481,12 @@
       <div class="l-wrap">
         <div class="l-cta-card">
           <div class="l-cta-copy">
-            <h2>Ready to set up your exchange?</h2>
-            <p>Create your account, add your business details and choose how your customer page should look.</p>
+            <h2>Set up your page today.</h2>
+            <p>It takes a few minutes to create your account and see your page. You can go live as soon as we've verified your business.</p>
           </div>
           <div class="l-cta-action">
             <button type="button" class="l-btn l-btn-lg l-btn-primary" onclick="openAuth('signup')">
-              <span>Open your exchange now</span>
+              <span>Create a merchant account</span>
               <svg class="ico-arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
             </button>
           </div>
@@ -494,9 +498,9 @@
             <span>MERCHANT</span>
           </div>
           <div class="l-foot-links">
-            <a href="/">Velcro Convert</a>
-            <a href="/about.html">About</a>
-            <a href="/contact.html">Contact</a>
+            <a href="https://ramp.usevelcro.com/">Velcro</a>
+            <a href="https://ramp.usevelcro.com/about">About</a>
+            <a href="https://ramp.usevelcro.com/contact">Contact</a>
             <a href="/terms">Terms</a>
             <a href="/privacy">Privacy</a>
             <a href="tel:+2347035428475">+234 703 542 8475</a>
@@ -646,11 +650,11 @@
             <div class="d-pricing-bulk-row">
               <button type="button" class="d-bulk-btn" onclick="toggleAllSides('buy', true)">
                 <svg class="ico-micro" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>Enable buys</span>
+                <span>Bank to crypto</span>
               </button>
               <button type="button" class="d-bulk-btn" onclick="toggleAllSides('sell', true)">
                 <svg class="ico-micro" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>Enable sells</span>
+                <span>Crypto to bank</span>
               </button>
               <button type="button" class="d-bulk-btn is-danger" onclick="toggleAllSides('all', false)">
                 <svg class="ico-micro" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
@@ -664,8 +668,8 @@
         <div class="d-pricing-table-card">
           <div class="d-pricing-table-head">
             <div class="d-th d-th-asset">Asset</div>
-            <div class="d-th d-th-buy">Customers Buy (On-Ramp)</div>
-            <div class="d-th d-th-sell">Customers Sell (Off-Ramp)</div>
+            <div class="d-th d-th-buy">Bank to crypto</div>
+            <div class="d-th d-th-sell">Crypto to bank</div>
             <div class="d-th d-th-spread">Net Spread &amp; Status</div>
           </div>
           <div id="price-rows" class="d-pricing-table-body"></div>
@@ -689,15 +693,15 @@
       <section id="tab-orders" class="d-tab hidden">
         <div class="d-head">
           <h1>Orders</h1>
-          <p>Every buy and sell on your exchange, with what your markup earned.</p>
+          <p>Every order on your exchange, with what your markup earned.</p>
           <div class="d-sum" id="ord-sum"></div>
         </div>
         <div class="d-toolbar">
           <label class="d-search"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="ord-q" type="search" placeholder="Search customer, coin or reference" aria-label="Search orders"></label>
           <div class="d-filter" role="group" aria-label="Filter orders">
             <button type="button" data-of="all" aria-pressed="true">All</button>
-            <button type="button" data-of="buy" aria-pressed="false">Buys</button>
-            <button type="button" data-of="sell" aria-pressed="false">Sells</button>
+            <button type="button" data-of="buy" aria-pressed="false">To wallet</button>
+            <button type="button" data-of="sell" aria-pressed="false">To bank</button>
             <button type="button" data-of="open" aria-pressed="false">In progress</button>
             <button type="button" data-of="done" aria-pressed="false">Completed</button>
           </div>
@@ -707,7 +711,7 @@
           </div>
         </div>
         <div id="ord-list" class="d-sheet"></div>
-        <template id="ord-empty"><div class="d-empty"><h2>No orders yet</h2><p>Every buy and sell on your exchange shows up here with live status, from payment to delivery.</p><button type="button" class="d-btn" onclick="shareStore()">Share your exchange</button></div></template>
+        <template id="ord-empty"><div class="d-empty"><h2>No orders yet</h2><p>Every order on your exchange shows up here with its live status, from payment to delivery.</p><button type="button" class="d-btn" onclick="shareStore()">Share your exchange</button></div></template>
       </section>
 
       <!-- Customers -->
@@ -847,7 +851,7 @@
 
               <section class="d-sec">
                 <div class="d-sec-row"><label class="m-label" for="b-welcome">Welcome message</label><span id="b-welcome-count" class="m-hint">0/140</span></div>
-                <textarea id="b-welcome" maxlength="140" rows="2" class="m-input" placeholder="Buy and sell crypto with naira. Pay by bank transfer, get paid to any Nigerian bank."></textarea>
+                <textarea id="b-welcome" maxlength="140" rows="2" class="m-input" placeholder="Send crypto and get paid in your bank, or pay from your bank and get crypto."></textarea>
                 <p class="m-hint">Shown under your exchange name. Leave it empty to use ours.</p>
               </section>
 
@@ -923,7 +927,7 @@
                 <div><label class="m-label" for="f-web">Website or social link <i>optional</i></label><input id="f-web" name="website" maxlength="255" placeholder="instagram.com/yourbrand" class="m-input"></div>
                 <div><label class="m-label" for="f-volume">Expected monthly volume <i>optional</i></label><select id="f-volume" name="monthly_volume" class="m-input"></select></div>
               </div>
-              <div class="d-field"><label class="m-label" for="f-desc">How will you sell? <i>optional</i></label><textarea id="f-desc" name="description" maxlength="1000" rows="3" placeholder="e.g. I run a P2P trading community of 3,000 members on Telegram." class="m-input"></textarea></div>
+              <div class="d-field"><label class="m-label" for="f-desc">Who will use your exchange? <i>optional</i></label><textarea id="f-desc" name="description" maxlength="1000" rows="3" placeholder="e.g. I run a P2P trading community of 3,000 members on Telegram." class="m-input"></textarea></div>
               <label class="d-agree"><input id="f-terms" type="checkbox"><span>I agree to the <a href="/terms" target="_blank" rel="noopener">merchant terms</a>, including that I'm responsible for verifying my own customers.</span></label>
               <p id="kyb-error" class="hidden m-error"></p>
               <button type="submit" id="kyb-save" class="d-btn">Submit for verification</button>
@@ -1325,7 +1329,7 @@
 
   <script src="qrcode.min.js"></script>
   <script>if (typeof QRCode === 'undefined') { document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>'); }</script>
-  <script src="merchant.js?v=35"></script>
+  <script src="merchant.js?v=36"></script>
 </body>
 
 </html>

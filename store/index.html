@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Buy &amp; sell crypto with naira</title>
+  <title>Crypto to your bank, and back</title>
   <meta name="description" content="Buy and sell BTC, ETH, SOL, USDT and USDC with naira. Pay by bank transfer, get paid to any Nigerian bank.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="/velcro_favicon.png">
@@ -39,7 +39,7 @@
       window.storefrontRequest.catch(function () { /* loadStore reports it */ });
     })();
   </script>
-  <link rel="preload" href="/store/store.js?v=45" as="script">
+  <link rel="preload" href="/store/store.js?v=46" as="script">
   <link href="/store/store.css?v=44" rel="stylesheet">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- The fonts never hold up the page: system text shows until they arrive. -->
@@ -89,15 +89,15 @@
     <main class="s-wrap s-main">
       <div class="s-intro">
         <h1 id="s-title"></h1>
-        <p class="s-lede" id="s-lede">Buy and sell crypto with naira. Pay by bank transfer, get paid to any Nigerian bank.</p>
+        <p class="s-lede" id="s-lede">Send crypto and get paid in your bank, or pay by bank transfer and get crypto in your wallet.</p>
 
         <section class="s-rates" id="rates" aria-label="Today's rates">
-          <h2>Today's rates <small id="s-rates-side">to buy, per $1</small></h2>
+          <h2>Today's rates <small id="s-rates-side">you pay, per $1</small></h2>
           <div class="s-rates-list" id="s-board-rows"></div>
         </section>
 
-        <section class="s-how" id="how" aria-label="How a trade works">
-          <h2>How a trade works</h2>
+        <section class="s-how" id="how" aria-label="How it works">
+          <h2>How it works</h2>
           <ol>
             <li><b>Choose an amount</b><span>Pick a coin and see exactly what you'll get before you start.</span></li>
             <li><b id="how-2-title">Pay by bank transfer</b><span id="how-2-text">You get an account number for your order. Transfer from any Nigerian bank.</span></li>
@@ -107,16 +107,16 @@
 
         <div class="s-ngn" aria-label="Naira account, coming soon">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3 3 8h18z"/></svg>
-          <p><b>Your own naira account</b> <em>Coming soon</em><small>A personal account number with <span class="s-ngn-store">this exchange</span>. Fund it once and buy instantly, and get paid straight into it when you sell.</small></p>
+          <p><b>Your own naira account</b> <em>Coming soon</em><small>A personal account number with <span class="s-ngn-store">this exchange</span>. Fund it once to get crypto instantly, and get paid straight into it when you send crypto.</small></p>
         </div>
       </div>
 
       <div class="s-side">
-        <section class="s-trade" aria-label="Buy or sell crypto">
+        <section class="s-trade" aria-label="Start an order">
           <div id="s-form">
             <div class="s-tabs" role="tablist">
-              <button type="button" role="tab" id="t-buy" aria-selected="true" onclick="setSide('buy')">Buy</button>
-              <button type="button" role="tab" id="t-sell" aria-selected="false" onclick="setSide('sell')">Sell</button>
+              <button type="button" role="tab" id="t-buy" aria-selected="true" onclick="setSide('buy')">Bank to crypto</button>
+              <button type="button" role="tab" id="t-sell" aria-selected="false" onclick="setSide('sell')">Crypto to bank</button>
             </div>
 
             <div class="s-stack">
@@ -223,7 +223,7 @@
   <div id="s-toast" class="s-toast" role="status" aria-live="polite"></div>
   <script src="/store/qrcode.min.js"></script>
   <script>if (typeof QRCode === 'undefined') { document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>'); }</script>
-  <script src="/store/store.js?v=45"></script>
+  <script src="/store/store.js?v=46"></script>
 </body>
 
 </html>

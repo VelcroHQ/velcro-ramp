@@ -113,7 +113,7 @@ async function loadStore() {
     return showMissing();
   }
   const s = store.info;
-  document.title = `${s.name} · Buy & sell crypto with naira`;
+  document.title = `${s.name} · Crypto to your bank, and back`;
   document.documentElement.style.setProperty('--brand', s.color);
   document.documentElement.style.setProperty('--on-brand', s.button_text || onBrand(s.color));
   document.documentElement.style.setProperty('--on-brand-auto', onBrand(s.color));
@@ -197,7 +197,7 @@ function showMissing() {
 // Today's rates for the side the customer is on, per $1. Tapping one picks that coin.
 function paintBoard() {
   const side = store.side || 'buy';
-  $('s-rates-side').textContent = side === 'buy' ? 'to buy, per $1' : 'to sell, per $1';
+  $('s-rates-side').textContent = side === 'buy' ? 'you pay, per $1' : 'you get, per $1';
   $('s-board-rows').innerHTML = Object.values(store.coins).filter(c => c[side + '_on'] && c[side + '_rate']).map(c =>
     `<button type="button" class="s-rate" data-sym="${c.symbol}" aria-label="${side === 'buy' ? 'Buy' : 'Sell'} ${esc(c.symbol)} at ${fmtNgn(c[side + '_rate'])} per dollar"><span><img src="${COIN_LOGOS[c.symbol]}" alt="">${esc(c.symbol)}</span><b>${fmtNgn(c[side + '_rate'])}</b></button>`
   ).join('') || '<p class="s-rates-empty">No rates right now.</p>';
@@ -414,7 +414,7 @@ function render() {
   $('f-out-label').textContent = buying ? 'You get' : 'You receive';
   $('f-in-cur').textContent = buying ? 'NGN' : (c ? c.symbol : '');
   $('f-out-cur').textContent = buying ? (c ? c.symbol : '') : 'NGN';
-  $('s-go').textContent = c ? `${buying ? 'Buy' : 'Sell'} ${c.symbol}` : 'Continue';
+  $('s-go').textContent = c ? `${buying ? 'Get' : 'Send'} ${c.symbol}` : 'Continue';
   $('s-note').textContent = '';
   if (!c) {
     $('s-note').textContent = `No coins to ${store.side} right now.`;
@@ -484,7 +484,7 @@ async function goTrade() {
   ]);
   btn.disabled = false;
   if (!nets.length || (selling && !banks.length)) {
-    toast(`${selling ? 'Selling' : 'Buying'} ${c.symbol} isn't available right now. Try again shortly.`);
+    toast(`${c.symbol} isn't available ${selling ? 'to send' : 'to get'} right now. Try again shortly.`);
     return;
   }
   checkout = {
@@ -1216,7 +1216,7 @@ function sellPayHtml() {
   const title = done ? 'Naira paid'
     : ended ? (o.status === 'FAILED' ? "Order didn't go through" : 'Order expired')
     : waiting ? (o.claimed ? `Confirming your ${esc(o.coin)}` : (o.sendAmount ? `Send ${amount}` : `Send ${esc(o.coin)}`))
-    : `Selling ${esc(o.coin)}`;
+    : `Sending ${esc(o.coin)}`;
   return `
     <button type="button" class="s-back" data-act="back">${ICON_BACK}Back</button>
     <h2 class="s-co-title">${title}</h2>
@@ -1387,7 +1387,7 @@ async function createSell() {
   const chain = (checkout.nets.find(n => n.code === checkout.network) || {}).chain;
   const minSell = ['tron', 'ethereum'].includes(chain) ? 5 : 1;
   if (checkout.amount > 0 && checkout.amount < minSell && ['USDT', 'USDC'].includes(checkout.coin)) {
-    err.textContent = `The minimum sell amount on ${CHAIN_LABELS[chain] || chain} is $${minSell}. Go back and enter a bigger amount.`;
+    err.textContent = `The minimum on ${CHAIN_LABELS[chain] || chain} is $${minSell}. Go back and enter a bigger amount.`;
     err.hidden = false;
     return;
   }
@@ -1467,7 +1467,7 @@ function checkoutPayHtml() {
   const title = done ? `${esc(o.coin)} sent`
     : ended ? (o.status === 'FAILED' ? "Order didn't go through" : 'Order expired')
     : waiting ? (o.claimed ? 'Confirming your payment' : `Transfer ${fmtNgn(o.amount)}`)
-    : `Buying ${esc(o.coin)}`;
+    : `Getting ${esc(o.coin)}`;
   return `
     <button type="button" class="s-back" data-act="back">${ICON_BACK}Back</button>
     <h2 class="s-co-title">${title}</h2>
@@ -1754,8 +1754,8 @@ function ordersHtml() {
       const [label, cls] = lapsed ? STATUS_LABELS.EXPIRED : (STATUS_LABELS[status] || [o.status, 'off']);
       // A buy is priced in naira; a sell in the coin the customer sends.
       const amount = buy ? fmtNgn(o.amount) : (Number(o.send_amount) > 0 ? `${fmtCoin(o.send_amount, sym)} ${esc(sym)}` : esc(sym));
-      return `<li><button type="button" data-order="${esc(o.reference)}">${COIN_LOGOS[sym] ? `<img src="${COIN_LOGOS[sym]}" alt="">` : ''}<span class="s-orders-l"><b>${buy ? 'Buy' : 'Sell'} ${esc(sym)}</b><small>${fmtDate(o.created_at)}</small></span><span class="s-orders-r"><b>${amount}</b><em class="s-pill is-${cls}">${esc(label)}</em></span></button></li>`;
-    }).join('')}</ul>` : '<p class="s-co-lede">No orders yet. Your buys and sells on this exchange will show up here.</p>'}`;
+      return `<li><button type="button" data-order="${esc(o.reference)}">${COIN_LOGOS[sym] ? `<img src="${COIN_LOGOS[sym]}" alt="">` : ''}<span class="s-orders-l"><b>${esc(sym)} ${buy ? 'to wallet' : 'to bank'}</b><small>${fmtDate(o.created_at)}</small></span><span class="s-orders-r"><b>${amount}</b><em class="s-pill is-${cls}">${esc(label)}</em></span></button></li>`;
+    }).join('')}</ul>` : '<p class="s-co-lede">No orders yet. Your orders on this exchange will show up here.</p>'}`;
 }
 
 // The coin of an order, whichever side: "base:usdt", "USDT" or the currency columns.
@@ -1847,7 +1847,7 @@ function signOut() {
 }
 
 const AUTH_COPY = {
-  signin: () => ['Sign in', `Sign in to ${store.info.name} to buy and sell.`, 'Sign in'],
+  signin: () => ['Sign in', `Sign in to ${store.info.name} to start an order.`, 'Sign in'],
   signup: () => ['Create your account', `Join ${store.info.name}. We'll email you a code to confirm it's you.`, 'Continue'],
   'signup-code': () => ['Check your email', `We sent a 6-digit code to ${$('a-email').value.trim()}. (Check your spam or junk folder if you don't see it.)`, 'Create account'],
   reset: () => ['Reset your password', "Enter your email and we'll send you a code.", 'Send code'],
@@ -2081,7 +2081,7 @@ function setupPwa(s) {
       display: 'standalone',
       background_color: '#ffffff',
       theme_color: s.color || '#16a34a',
-      description: s.welcome || `Buy & sell crypto with naira on ${s.name}`,
+      description: s.welcome || `Send crypto to your bank, or pay from your bank and get crypto, on ${s.name}`,
       icons: [
         { src: s.logo_url || '/apple-touch-icon.png', sizes: '192x192', type: 'image/png' },
         { src: s.logo_url || '/apple-touch-icon.png', sizes: '512x512', type: 'image/png' }

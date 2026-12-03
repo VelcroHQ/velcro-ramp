@@ -1050,7 +1050,7 @@ function openOrderDetail(ref, isSilentUpdate = false, fromCustomerEmail = null) 
         ${logoImg(o.coin)}
         <div class="ord-head-titles">
           <div class="ord-head-title-row">
-            <h2 id="ord-modal-title">${isBuy ? 'Buy' : 'Sell'} ${esc(o.coin)}</h2>
+            <h2 id="ord-modal-title">${esc(o.coin)} ${isBuy ? 'to wallet' : 'to bank'}</h2>
             <span class="ord-tag ord-tag-prov">Velcro Rail</span>
             ${net ? `<span class="ord-tag ord-tag-net">${esc(net)}</span>` : ''}
           </div>
@@ -1224,7 +1224,7 @@ function renderRecentOrders() {
       </span>
       <span class="d-mini-r"><b>${o.naira ? naira(o.naira) : coinText(o)}</b>${statusHtml(ORDER_STATUS[o.status] || [o.status, 'off'])}</span>
     </div>`;
-  }).join('') : `<div class="d-mini-empty"><p>Every buy and sell on your exchange shows up here.</p><button type="button" class="d-btn-quiet" onclick="shareStore()">Share your exchange</button></div>`;
+  }).join('') : `<div class="d-mini-empty"><p>Every order on your exchange shows up here.</p><button type="button" class="d-btn-quiet" onclick="shareStore()">Share your exchange</button></div>`;
 }
 
 function exportOrders() {
@@ -2317,9 +2317,9 @@ function paintPriceRows(dirty) {
       if (buyOn && sellOn) {
         cardStatus.innerHTML = '<span class="d-st is-live"><span class="d-status-dot is-live"></span>Active</span>';
       } else if (buyOn) {
-        cardStatus.innerHTML = '<span class="d-st is-wait"><span class="d-status-dot is-wait"></span>Buy Only</span>';
+        cardStatus.innerHTML = '<span class="d-st is-wait"><span class="d-status-dot is-wait"></span>Bank to crypto only</span>';
       } else if (sellOn) {
-        cardStatus.innerHTML = '<span class="d-st is-wait"><span class="d-status-dot is-wait"></span>Sell Only</span>';
+        cardStatus.innerHTML = '<span class="d-st is-wait"><span class="d-status-dot is-wait"></span>Crypto to bank only</span>';
       } else {
         cardStatus.innerHTML = '<span class="d-st is-off"><span class="d-status-dot is-off"></span>Paused</span>';
       }

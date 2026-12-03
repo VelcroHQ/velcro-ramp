@@ -271,7 +271,7 @@ fieldset { border: 0; min-width: 0; }
   font-size: clamp(38px, 4.8vw, 68px);
   font-weight: 800;
   line-height: 1.06;
-  letter-spacing: -.036em;
+  letter-spacing: -.022em;
   color: #fff;
 }
 
@@ -720,7 +720,7 @@ fieldset { border: 0; min-width: 0; }
   font-size: clamp(30px, 3.6vw, 46px);
   font-weight: 800;
   line-height: 1.14;
-  letter-spacing: -.03em;
+  letter-spacing: -.018em;
   color: #fff;
 }
 
@@ -922,7 +922,7 @@ fieldset { border: 0; min-width: 0; }
   font-weight: 800;
   line-height: 1.15;
   color: #fff;
-  letter-spacing: -.03em;
+  letter-spacing: -.018em;
 }
 
 .l-earn-sub {
@@ -1112,7 +1112,7 @@ fieldset { border: 0; min-width: 0; }
   font-weight: 800;
   line-height: 1.1;
   color: #fff;
-  letter-spacing: -.03em;
+  letter-spacing: -.018em;
 }
 
 .l-cta-copy p {
