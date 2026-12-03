@@ -1034,6 +1034,7 @@ function registerHostfiBuyRoutes(Router $router): void
         if (!hostfiValidWallet($chain, $wallet)) {
             jsonResponse(errorResponse("That isn't a valid {$symbol} wallet address for this network"), 400);
         }
+        screenNewOrder($email, $wallet); // blocklist, Velcro's own emails, unpaid-order cap
         $max = (float) (loadSettings()['buy_max_limit'] ?? 1000000);
         if ($amount <= 0 || $amount > $max) {
             jsonResponse(errorResponse('Amount must be more than ₦0 and at most ₦' . number_format($max)), 400);

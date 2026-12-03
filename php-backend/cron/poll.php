@@ -34,7 +34,8 @@ try {
     $receipts = sendPendingReceipts(50);
     $campaigns = sendCampaignBatch(100);
     $reminders = sendAbandonedOrderReminders(20);
-    echo "[" . gmdate('c') . "] Poll complete. Receipts sent: {$receipts}, reminders sent: {$reminders}, campaign emails sent: {$campaigns}\n";
+    $disposable = refreshDisposableDomains(); // weekly: the throwaway-email list
+    echo "[" . gmdate('c') . "] Poll complete. Receipts sent: {$receipts}, reminders sent: {$reminders}, campaign emails sent: {$campaigns}, disposable-email list: {$disposable}\n";
 } finally {
     flock($fp, LOCK_UN);
     fclose($fp);

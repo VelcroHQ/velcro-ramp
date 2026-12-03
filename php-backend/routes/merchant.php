@@ -779,6 +779,14 @@ function registerMerchantRoutes(Router $router): void
     // Sign-up step 1: prove the email with a code.
     $router->post('/api/merchant/auth/signup/code', function () {
         $email = referralEmailFrom(body(getJsonBody(), 'email'));
+        // New accounts can't use Velcro's own addresses (people posing as Velcro staff).
+        if (isVelcroEmail($email)) {
+            ensureMerchantSchema();
+            if (!merchantAccount($email)) {
+                auditLog('MERCHANT_SIGNUP_BLOCKED', ['email' => $email, 'reason' => 'velcro_email']);
+                jsonResponse(errorResponse('Use your own business email. Velcro addresses can\'t open merchant accounts.'), 400);
+            }
+        }
         if (!rateLimitCheck('merch_code_' . $email, 5, 3600) || !rateLimitCheck('merch_code_ip_' . clientIp(), 20, 3600)) {
             jsonResponse(errorResponse('Too many code requests. Try again in an hour.', 429), 429);
         }

@@ -189,8 +189,8 @@ function registerPajRoutes(Router $router): void
         } else {
             requireRouteEnabled('buy', 'paj', pajSymbolForMint((string) $mint));
         }
-        if ($email !== '' && !isValidEmail($email)) {
-            jsonResponse(errorResponse('Invalid email address'), 400);
+        if ($email !== '' && (($problem = isSuspiciousEmail($email)) !== null)) {
+            jsonResponse(errorResponse($problem), 400);
         }
         if ((!$email || trim((string)$email) === '') && !empty($recipient)) {
             $found = Database::safeSelect("SELECT `email` FROM `transactions` WHERE LOWER(`wallet_address`) = LOWER(:wallet) AND `email` IS NOT NULL AND `email` != '' ORDER BY `id` DESC LIMIT 1", ['wallet' => trim((string)$recipient)], []);
@@ -198,6 +198,7 @@ function registerPajRoutes(Router $router): void
                 $email = $found[0]['email'];
             }
         }
+        screenNewOrder((string) $email, (string) $recipient); // blocklist, Velcro's own emails, unpaid-order cap
         try {
             $totalInputAmount = (float) $fiatAmount;
             $feePercent = getPajFee() + ($store['markup'] ?? 0.0);
@@ -296,8 +297,8 @@ function registerPajRoutes(Router $router): void
         } else {
             requireRouteEnabled('sell', 'paj', pajSymbolForMint((string) $mint));
         }
-        if ($email !== '' && !isValidEmail($email)) {
-            jsonResponse(errorResponse('Invalid email address'), 400);
+        if ($email !== '' && (($problem = isSuspiciousEmail($email)) !== null)) {
+            jsonResponse(errorResponse($problem), 400);
         }
         if ((!$email || trim((string)$email) === '') && !empty($accountNumber)) {
             $found = Database::safeSelect("SELECT `email` FROM `transactions` WHERE `deposit_account_number` = :acc AND `email` IS NOT NULL AND `email` != '' ORDER BY `id` DESC LIMIT 1", ['acc' => trim((string)$accountNumber)], []);
@@ -305,6 +306,7 @@ function registerPajRoutes(Router $router): void
                 $email = $found[0]['email'];
             }
         }
+        screenNewOrder((string) $email, null, (string) $accountNumber); // blocklist, Velcro's own emails, unpaid-order cap
         try {
             $feePercent = getPajFee() + ($store['markup'] ?? 0.0);
             // Fee is always computed server-side; never accept it from the request.

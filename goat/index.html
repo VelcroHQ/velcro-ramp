@@ -19,7 +19,7 @@
     <link rel="icon" type="image/png" href="velcro_favicon.png">
     <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="admin.css?v=14">
+    <link rel="stylesheet" href="admin.css?v=15">
 </head>
 
 <body>
@@ -1151,6 +1151,39 @@
                 </div>
             </div>
 
+            <!-- Blocked customers -->
+            <div class="table-card settings-card" style="margin-top: 24px;" id="blocklist-card">
+                <div class="settings-card-header">
+                    <div class="settings-card-header-left">
+                        <div class="stat-icon-sm red"><i data-lucide="shield-ban"></i></div>
+                        <div>
+                            <h3>Blocked customers</h3>
+                            <p>Anything listed here can't place orders, sign up as a merchant, or get a sign-in code. One per line. Blocked attempts show in the Audit log.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="blocklist-grid">
+                    <label class="field">
+                        <span>Emails</span>
+                        <textarea id="block-emails" rows="5" placeholder="scammer@gmail.com"></textarea>
+                    </label>
+                    <label class="field">
+                        <span>Email domains</span>
+                        <textarea id="block-domains" rows="5" placeholder="tempinbox.xyz"></textarea>
+                    </label>
+                    <label class="field">
+                        <span>Wallets</span>
+                        <textarea id="block-wallets" rows="5" placeholder="Wallet address that receives crypto"></textarea>
+                    </label>
+                    <label class="field">
+                        <span>Bank account numbers</span>
+                        <textarea id="block-accounts" rows="5" placeholder="0123456789"></textarea>
+                    </label>
+                </div>
+                <p class="settings-field-hint" style="margin: 10px 0 14px;">Blocked automatically, no list needed: 10,000+ temporary-email services (the list updates weekly), new ones detected by their mail servers, domains that can't receive mail, and Velcro's own addresses. To block from an order, open it and use "Block this customer".</p>
+                <button class="btn-primary" id="btn-save-blocklist" onclick="saveBlocklist()" style="width: auto; padding: 12px 22px;">Save blocked list</button>
+            </div>
+
             <!-- Financial Withdrawal -->
             <div class="table-card settings-card" style="margin-top: 24px;">
                 <div class="settings-card-header">
@@ -1878,6 +1911,13 @@
                 </details>
                 <p id="modal-confirm-status" style="font-size: 12px; margin-top: 8px; display: none; word-break: break-word;"></p>
             </div>
+            <div class="modal-block-row">
+                <div>
+                    <b>Suspicious?</b>
+                    <span id="modal-block-what">Blocks this email and the wallet or bank account on the order.</span>
+                </div>
+                <button type="button" id="modal-block-btn" class="btn-secondary md-act md-act-danger" onclick="blockCustomerFromModal()">Block this customer</button>
+            </div>
         </div>
     </div>
 
@@ -2080,6 +2120,6 @@
         </div>
     </div>
 
-    <script src="admin.js?v=30"></script>
+    <script src="admin.js?v=31"></script>
 </body>
 </html>

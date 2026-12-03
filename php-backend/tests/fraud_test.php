@@ -1,0 +1,171 @@
+<?php
+
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+/**
+ * Anti-fraud checks on the real routes over SQLite: Velcro's own emails, the admin blocklists
+ * (emails, domains, wallets, bank accounts), throwaway inboxes and the unpaid-order cap.
+ * Every blocked case stops before any provider is called, so no mock provider is needed.
+ * Run with: php tests/fraud_test.php
+ */
+
+$tmp = sys_get_temp_dir() . '/velcro_fraud_test_' . getmypid();
+@mkdir($tmp . '/data', 0777, true);
+foreach (['.referral_schema_v1', '.receipt_schema_v1', '.reminder_schema_v1', '.currency_repair_v1', '.hostfi_schema_v1', '.hostfi_buy_schema_v1',
+          '.merchant_schema_v1', '.merchant_domain_schema_v1', '.store_schema_v1', '.store_schema_v2', '.merchant_payouts_v1'] as $flag) {
+    file_put_contents($tmp . '/data/' . $flag, 'test');
+}
+$appPort = random_int(30001, 40000);
+putenv('VELCRO_TEST_BASE=' . $tmp);
+putenv('SWITCH_BASE_URL=http://127.0.0.1:9'); // never reached: every case here is refused first
+putenv('ADMIN_PASSWORD=correct-horse');
+putenv('PAJ_API_KEY=');
+putenv('HOSTFI_CLIENT_ID=');
+putenv('MAILHIVE_API_KEY=');
+
+$pdo = new PDO('sqlite:' . $tmp . '/test.db', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+$pdo->exec('CREATE TABLE transactions (id INTEGER PRIMARY KEY, reference TEXT UNIQUE, switch_reference TEXT, type TEXT, status TEXT, country TEXT, currency TEXT, asset TEXT, channel TEXT,
+    amount REAL, rate REAL, destination_amount REAL, beneficiary TEXT, wallet_address TEXT, hash TEXT, meta TEXT, email TEXT, receipt_sent_at TEXT, deposit_account_number TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)');
+$pdo->exec('CREATE TABLE audit_logs (id INTEGER PRIMARY KEY, action TEXT, ip TEXT, user_agent TEXT, details TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
+$pdo->exec('CREATE TABLE otps (otp_key TEXT PRIMARY KEY, code TEXT, expires_at INTEGER, attempts INTEGER DEFAULT 0)');
+$pdo->exec('CREATE TABLE merchants (id INTEGER PRIMARY KEY, email TEXT UNIQUE, slug TEXT, status TEXT)');
+$pdo->exec('CREATE TABLE merchant_accounts (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT, google_sub TEXT, name TEXT, token_version INTEGER DEFAULT 1, last_login_at TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
+
+$log = $tmp . '/server.log';
+$app = proc_open([PHP_BINARY, '-S', "127.0.0.1:{$appPort}", __DIR__ . '/support/security_router.php'], [['pipe', 'r'], ['file', $log, 'a'], ['file', $log, 'a']], $pipes);
+for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $appPort); $i++) {
+    usleep(100000);
+}
+
+function call(int $port, string $method, string $path, ?array $body = null, string $auth = ''): array
+{
+    $ctx = stream_context_create(['http' => [
+        'method' => $method,
+        'header' => "Content-Type: application/json\r\n" . ($auth !== '' ? "Authorization: {$auth}\r\n" : ''),
+        'content' => $body === null ? '' : json_encode($body),
+        'ignore_errors' => true,
+        'timeout' => 30,
+    ]]);
+    $raw = file_get_contents("http://127.0.0.1:{$port}{$path}", false, $ctx);
+    preg_match('/\d{3}/', $http_response_header[0] ?? '', $m);
+    return [(int) ($m[0] ?? 0), json_decode((string) $raw, true) ?? []];
+}
+
+$failed = 0;
+function check(bool $ok, string $msg): void
+{
+    global $failed;
+    echo ($ok ? '✅' : '❌') . " {$msg}\n";
+    $failed += $ok ? 0 : 1;
+}
+$app_ = static fn (string $method, string $path, ?array $body = null, string $auth = '') => call($GLOBALS['appPort'], $method, $path, $body, $auth);
+$buy = static fn (string $email, string $wallet = '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU') => $app_('POST', '/api/initiate', [
+    'direction' => 'ONRAMP', 'amount' => 500000, 'country' => 'NG', 'asset' => 'solana:usdt', 'email' => $email,
+    'beneficiary' => ['wallet_address' => $wallet],
+]);
+$sell = static fn (string $email, string $account) => $app_('POST', '/api/initiate', [
+    'direction' => 'OFFRAMP', 'amount' => 50, 'country' => 'NG', 'asset' => 'solana:usdt', 'email' => $email,
+    'beneficiary' => ['account_number' => $account, 'bank_code' => '100004', 'holder_name' => 'Test'],
+]);
+$blocked = static fn (string $reason) => (int) $pdo->query("SELECT COUNT(*) FROM audit_logs WHERE action = 'ORDER_BLOCKED' AND details LIKE " . $pdo->quote('%' . $reason . '%'))->fetchColumn();
+
+try {
+    // The scammer from the admin screenshot.
+    [$code, $res] = $buy('admin@usevelcro.com');
+    check($code === 400 && str_contains((string) ($res['message'] ?? ''), 'own email'), "an order as admin@usevelcro.com is refused ({$code})");
+    check($blocked('velcro_email') === 1, 'and it shows in the audit log');
+    [$code] = $buy('ops@pay.usevelcro.com');
+    check($code === 400, 'subdomains of usevelcro.com are refused too');
+
+    // Throwaway inboxes, including subdomains of a listed one.
+    [$code, $res] = $buy('someone@1secmail.com');
+    check($code === 400 && str_contains((string) ($res['message'] ?? ''), 'Disposable'), 'a temporary inbox (1secmail.com) is refused');
+    [$code] = $buy('someone@inbox.mailinator.com');
+    check($code === 400, 'a subdomain of a temporary inbox is refused');
+
+    // Admin blocklists, through the real settings endpoint.
+    [, $login] = $app_('POST', '/api/admin/login', ['password' => 'correct-horse']);
+    $auth = 'Bearer ' . ($login['token'] ?? '');
+    [$code, $res] = $app_('POST', '/api/admin/settings', ['blocked_email_domains' => ['gmail.com']], $auth);
+    check($code === 400 && str_contains((string) ($res['error'] ?? ''), "can't be blocked"), 'gmail.com cannot be blocked as a whole domain');
+    [$code] = $app_('POST', '/api/admin/settings', ['blocked_wallets' => ['not a wallet!']], $auth);
+    check($code === 400, 'a malformed wallet is rejected');
+    [$code, $res] = $app_('POST', '/api/admin/settings', [
+        'blocked_emails' => ['Scammer@Gmail.com', ' scammer@gmail.com '],
+        'blocked_email_domains' => ['@fraudmail.xyz'],
+        'blocked_wallets' => ['0xAbC0000000000000000000000000000000000001', 'HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH'],
+        'blocked_accounts' => ['0123456789'],
+    ], $auth);
+    check($code === 200 && ($res['blocked_emails'] ?? null) === ['scammer@gmail.com'] && ($res['blocked_email_domains'] ?? null) === ['fraudmail.xyz']
+        && in_array('0xabc0000000000000000000000000000000000001', $res['blocked_wallets'] ?? [], true), 'blocklists are saved cleaned up (lowercase, no duplicates, no @)');
+
+    [$code, $res] = $buy('SCAMMER@gmail.com');
+    check($code === 400 && str_contains((string) ($res['message'] ?? ''), 'support@usevelcro.com'), 'a blocked email is refused, case-insensitively');
+    [$code] = $buy('anyone@fraudmail.xyz');
+    check($code === 400, 'an email at a blocked domain is refused');
+    [$code] = $buy('honest@gmail.com', '0xABC0000000000000000000000000000000000001');
+    check($code === 403 && $blocked('blocked_wallet') === 1, 'a buy to a blocked wallet is refused, whatever the email (0x case ignored)');
+    [$code] = $sell('honest@gmail.com', '0123456789');
+    check($code === 403 && $blocked('blocked_account') === 1, 'a sell paying a blocked bank account is refused');
+    [$code, $res] = $app_('POST', '/api/merchant/auth/signup/code', ['email' => 'scammer@gmail.com']);
+    check($code === 400 && str_contains((string) ($res['message'] ?? ''), 'support@usevelcro.com'), 'a blocked email cannot get a sign-up code either');
+    [$code] = $app_('POST', '/api/merchant/auth/signup/code', ['email' => 'owner@fraudmail.xyz']);
+    check($code === 400, 'nor can anyone at a blocked domain');
+
+    // Unpaid-order cap: three open orders in the last 3 hours, the fourth is refused.
+    foreach ([1, 2, 3] as $i) {
+        $pdo->prepare("INSERT INTO transactions (reference, type, status, email, wallet_address, created_at) VALUES (?, 'ONRAMP', 'AWAITING_DEPOSIT', 'busy@gmail.com', 'w', ?)")
+            ->execute(["open-{$i}", gmdate('Y-m-d H:i:s', time() - 600 * $i)]);
+    }
+    [$code, $res] = $buy('busy@gmail.com', 'BPFLoaderUpgradeab1e11111111111111111111111');
+    check($code === 429 && str_contains((string) ($res['message'] ?? ''), 'unpaid orders'), 'a 4th unpaid order within 3 hours is refused');
+    $pdo->exec("UPDATE transactions SET created_at = '" . gmdate('Y-m-d H:i:s', time() - 4 * 3600) . "' WHERE reference = 'open-1'");
+    [$code] = $buy('busy@gmail.com', 'BPFLoaderUpgradeab1e11111111111111111111111');
+    check($code !== 429, 'once one of them is older than 3 hours, a new order is allowed again');
+
+    // The big public list catches services our short list never had.
+    [$code] = $buy('someone@0-mail.com');
+    check($code === 400, 'a domain only on the public disposable list (0-mail.com) is refused');
+    [$code] = $buy('real.person@gmail.com', 'H8UekPGwePSmQ3ttuYGPU1szyFfjZR4N53rymSFwpLPm');
+    check($code !== 400, 'a normal Gmail address still gets through');
+
+    // Merchant sign-up with Velcro's own address.
+    [$code, $res] = $app_('POST', '/api/merchant/auth/signup/code', ['email' => 'support@usevelcro.com']);
+    check($code === 400 && str_contains((string) ($res['message'] ?? ''), 'own business email'), 'a merchant cannot sign up as support@usevelcro.com');
+} finally {
+    $pdo = null;
+    proc_terminate($app);
+    usleep(200000);
+    array_map(static fn ($f) => @unlink($f), array_filter(glob($tmp . '/{,.}*', GLOB_BRACE) ?: [], 'is_file'));
+    array_map(static fn ($f) => @unlink($f), array_filter(glob($tmp . '/data/{,.}*', GLOB_BRACE) ?: [], 'is_file'));
+    array_map(static fn ($f) => @unlink($f), glob($tmp . '/data/ratelimit/*') ?: []);
+    @rmdir($tmp . '/data/ratelimit');
+    @rmdir($tmp . '/data');
+    @rmdir($tmp);
+}
+
+// The automatic checks, in-process, with DNS answers supplied so they run offline too.
+define('BASE_PATH', $tmp);
+@mkdir($tmp . '/data', 0777, true);
+require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../helpers.php';
+check(count(disposableDomains()) > 9000, 'the shipped disposable list loads (' . count(disposableDomains()) . ' domains)');
+check(isDisposableDomain('mailinator.com') && isDisposableDomain('inbox.mailinator.com') && !isDisposableDomain('gmail.com') && !isDisposableDomain('com'),
+    'disposable lookup matches the domain and its subdomains, never Gmail or a bare TLD');
+$noAddr = static fn (string $d): bool => false;
+check(emailDomainMailStatus('brandnew-temp.xyz', static fn ($d) => ['mx1.mailinator.com.'], $noAddr) === 'disposable_mx',
+    "a new domain whose mail goes to a throwaway service's servers is caught");
+check(emailDomainMailStatus('made-up-domain.xyz', static fn ($d) => null, $noAddr) === 'no_mail', 'a domain with no mail servers and no address is caught');
+check(emailDomainMailStatus('nullmx.xyz', static fn ($d) => ['.'], $noAddr) === 'no_mail', 'a domain that publishes "no mail here" (null MX) is caught');
+check(emailDomainMailStatus('somecompany.ng', static fn ($d) => ['aspmx.l.google.com.'], $noAddr) === 'ok', 'a company domain on Google Workspace passes');
+check(emailDomainMailStatus('smallbiz.com.ng', static fn ($d) => null, static fn ($d) => true) === 'ok', 'no MX but an address record passes (mail falls back to it)');
+check(emailDomainMailStatus('gmail.com', static fn ($d) => null, $noAddr) === 'ok', 'Gmail and other big providers always pass, whatever DNS says');
+
+echo $failed ? "{$failed} fraud checks failed.\n" : "All fraud checks passed.\n";
+exit($failed ? 1 : 0);

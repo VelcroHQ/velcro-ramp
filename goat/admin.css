@@ -2569,3 +2569,16 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; margin: 0
 .modal-warning svg { width: 18px; height: 18px; flex-shrink: 0; margin-top: 1px; }
 .dark .modal-warning { background: rgba(234, 88, 12, 0.1); border-color: rgba(234, 88, 12, 0.3); color: #fdba74; }
 #modal-send-receipt-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
+
+/* Refresh, part 5: blocked customers (Settings card and the order window's block row). */
+.blocklist-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.blocklist-grid textarea { width: 100%; min-height: 110px; margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--input-bg); color: var(--text-main); font: 500 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.6; resize: vertical; }
+.modal-block-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; padding: 14px 16px; border: 1px solid rgba(220, 38, 38, 0.2); border-radius: 12px; background: rgba(220, 38, 38, 0.04); }
+.modal-block-row > div { min-width: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); word-break: break-word; }
+.modal-block-row b { display: block; margin-bottom: 2px; font-size: 13px; color: var(--text-main); }
+.modal-block-row .btn-secondary { flex-shrink: 0; width: auto; }
+#modal-block-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 640px) {
+    .blocklist-grid { grid-template-columns: 1fr; }
+    .modal-block-row { flex-direction: column; align-items: stretch; }
+}

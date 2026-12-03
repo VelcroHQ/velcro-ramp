@@ -1078,6 +1078,7 @@ function registerHostfiRoutes(Router $router): void
         if ($email !== '' && (($problem = isSuspiciousEmail($email)) !== null)) {
             jsonResponse(errorResponse($problem), 400);
         }
+        screenNewOrder($email, null, $accountNumber); // blocklist, Velcro's own emails, unpaid-order cap
         // Which step is running, so a failure says what went wrong instead of always blaming the address.
         $step = "{$symbol} selling is not available right now";
         try {

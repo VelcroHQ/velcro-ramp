@@ -160,8 +160,203 @@ const BLOCKED_EMAIL_DOMAINS = [
     'armyspy.com', 'cuvox.de', 'dayrep.com', 'einrot.com', 'fleckens.hu',
     'gustr.com', 'jourrapide.com', 'rhyta.com', 'superrito.com', 'teleworm.us',
     'nada.ltd', 'burnermail.io', 'dropmail.me', 'getnada.com', 'tempail.com',
-    'fakeinbox.com', 'mailcatch.com', 'trashmail.net', 'mytempmail.com'
+    'fakeinbox.com', 'mailcatch.com', 'trashmail.net', 'mytempmail.com',
+    '10minutemail.net', '10minemail.com', '20minutemail.com', 'temp-mail.io', 'tempmail.net', 'tempmailo.com',
+    'tempmail.dev', 'tempmail.plus', 'tempr.email', 'tmpmail.org', 'tmpmail.net', 'tmail.ws', 'tmpeml.com',
+    'guerrillamail.net', 'guerrillamail.org', 'guerrillamail.biz', 'guerrillamail.de', 'guerrillamailblock.com',
+    'grr.la', 'pokemail.net', 'spam4.me', 'mailinator.net', 'mailinator2.com', 'yopmail.net', 'yopmail.fr',
+    'trashmail.de', 'trashmail.me', 'trashmail.io', 'wegwerfmail.de', 'discard.email', 'discardmail.com',
+    'spambox.us', 'mailnesia.com', 'mintemail.com', 'moakt.com', 'moakt.cc', '1secmail.com', '1secmail.net',
+    '1secmail.org', 'esiix.com', 'wwjmp.com', 'xojxe.com', 'yoggm.com', 'emlpro.com', 'emltmp.com', 'emlhub.com',
+    'minuteinbox.com', 'mailpoof.com', 'tempinbox.com', 'mail-temp.com', 'harakirimail.com', 'mailforspam.com',
+    'byom.de', 'mvrht.net', 'emailfake.com', 'email-fake.com', 'fakemail.net', 'linshiyouxiang.net',
 ];
+
+// Providers real customers use. Never treated as disposable, whatever a list or a DNS answer says.
+const SHARED_EMAIL_PROVIDERS = ['gmail.com', 'googlemail.com', 'yahoo.com', 'ymail.com', 'outlook.com', 'hotmail.com', 'live.com', 'msn.com',
+    'icloud.com', 'me.com', 'mac.com', 'aol.com', 'proton.me', 'protonmail.com', 'mail.com', 'gmx.com', 'gmx.net', 'yandex.com', 'zoho.com', 'usevelcro.com'];
+
+function isSharedEmailDomain(string $domain): bool
+{
+    $domain = strtolower($domain);
+    return in_array($domain, SHARED_EMAIL_PROVIDERS, true) || (bool) preg_match('/^(yahoo|hotmail|outlook|live)\.[a-z.]+$/', $domain);
+}
+
+const DISPOSABLE_LIST_URL = 'https://raw.githubusercontent.com/disposable-email-domains/disposable-email-domains/main/disposable_email_blocklist.conf';
+
+/** Throwaway-inbox domains as a set: the weekly copy in data/ if there is one, else the list shipped here, plus BLOCKED_EMAIL_DOMAINS. */
+function disposableDomains(): array
+{
+    static $set = null;
+    if ($set !== null) {
+        return $set;
+    }
+    $fresh = BASE_PATH . '/data/disposable_email_domains.txt';
+    $file = is_file($fresh) && filesize($fresh) > 20000 ? $fresh : __DIR__ . '/disposable_email_domains.txt';
+    $lines = @file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    $domains = array_filter(array_map(static fn ($l) => strtolower(trim($l)), $lines), static fn ($l) => $l !== '' && $l[0] !== '#');
+    $set = array_fill_keys(array_merge($domains, BLOCKED_EMAIL_DOMAINS), true);
+    foreach (SHARED_EMAIL_PROVIDERS as $d) {
+        unset($set[$d]); // a bad entry upstream must never block Gmail & co
+    }
+    return $set;
+}
+
+/** The domain or any parent of it (x.mailinator.com) is a throwaway-inbox service. */
+function isDisposableDomain(string $domain): bool
+{
+    $set = disposableDomains();
+    $parts = explode('.', strtolower(trim($domain, '. ')));
+    for ($i = 0, $n = count($parts); $i < $n - 1; $i++) {
+        if (isset($set[implode('.', array_slice($parts, $i))])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Can this domain receive mail, and whose servers handle it? Returns 'ok', 'no_mail' (no MX and no
+ * address, or a "null MX"), 'disposable_mx' (mail goes to a throwaway service, which catches its brand
+ * new domains before any list has them) or 'unknown' (DNS isn't answering: never block on that).
+ * $mx and $hasAddress replace the DNS lookups in tests. Answers are cached a day per domain.
+ */
+function emailDomainMailStatus(string $domain, ?callable $mx = null, ?callable $hasAddress = null): string
+{
+    $domain = strtolower(trim($domain, '. '));
+    if (isSharedEmailDomain($domain)) {
+        return 'ok';
+    }
+    $live = $mx === null;
+    $cache = BASE_PATH . '/data/email_dns/' . md5($domain) . '.txt';
+    if ($live && is_file($cache) && time() - filemtime($cache) < 86400) {
+        return trim((string) @file_get_contents($cache)) ?: 'unknown';
+    }
+    $mx ??= static function (string $d): ?array {
+        $hosts = [];
+        return @getmxrr($d, $hosts) ? $hosts : null;
+    };
+    $hasAddress ??= static fn (string $d): bool => @checkdnsrr($d, 'A') || @checkdnsrr($d, 'AAAA');
+    if ($live) {
+        static $dnsWorks = null;
+        $dnsWorks ??= (bool) @checkdnsrr('gmail.com', 'MX');
+        if (!$dnsWorks) {
+            return 'unknown';
+        }
+    }
+    $hosts = $mx($domain);
+    if ($hosts) {
+        $hosts = array_map(static fn ($h) => strtolower(rtrim((string) $h, '.')), $hosts);
+        $status = 'ok';
+        if ($hosts === [''] || $hosts === ['localhost']) {
+            $status = 'no_mail'; // "null MX": the domain says it takes no mail
+        }
+        foreach ($hosts as $h) {
+            if ($h !== '' && isDisposableDomain($h)) {
+                $status = 'disposable_mx';
+            }
+        }
+    } else {
+        $status = $hasAddress($domain) ? 'ok' : 'no_mail'; // no MX: mail falls back to the A record
+    }
+    if ($live) {
+        @mkdir(dirname($cache), 0755, true);
+        @file_put_contents($cache, $status);
+    }
+    return $status;
+}
+
+/** Weekly (from cron): fetch the public list into data/. A bad or short download keeps the old copy. */
+function refreshDisposableDomains(bool $force = false): string
+{
+    $dest = BASE_PATH . '/data/disposable_email_domains.txt';
+    if (!$force && is_file($dest) && time() - filemtime($dest) < 7 * 86400) {
+        return 'fresh';
+    }
+    $ctx = stream_context_create(['http' => ['timeout' => 20, 'user_agent' => 'velcro-ramp']]);
+    $body = @file_get_contents(DISPOSABLE_LIST_URL, false, $ctx);
+    $lines = $body === false ? [] : array_filter(array_map('trim', explode("\n", $body)), static fn ($l) => (bool) preg_match('/^[a-z0-9.-]+\.[a-z0-9-]+$/', $l));
+    if (count($lines) < 3000) {
+        @touch($dest); // try again next week rather than every minute
+        return 'failed';
+    }
+    @file_put_contents($dest, implode("\n", $lines) . "\n");
+    return 'updated (' . count($lines) . ' domains)';
+}
+
+/** Velcro's own addresses (admin@, support@ …): customers and merchants can't use them. */
+function isVelcroEmail(string $email): bool
+{
+    $domain = strtolower((string) substr((string) strrchr(trim($email), '@'), 1));
+    return $domain === 'usevelcro.com' || str_ends_with($domain, '.usevelcro.com');
+}
+
+/** One of the admin's blocklists (Settings → Blocked customers), e.g. 'blocked_wallets'. */
+function adminBlocklist(string $key): array
+{
+    try {
+        return array_values(array_filter(array_map('strval', (array) (loadSettings()[$key] ?? []))));
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+const BLOCKED_CUSTOMER_MESSAGE = "We can't take this order. If you think that's a mistake, contact support@usevelcro.com.";
+const MAX_OPEN_ORDERS = 3; // unpaid orders one email or wallet can have at once
+
+/**
+ * Checks before a new order is created. Ends the request when the email is Velcro's own, the email,
+ * wallet or bank account is on the admin's blocklist, or the customer already has MAX_OPEN_ORDERS
+ * unpaid orders from the last 3 hours (scammers open many to show victims "Velcro" payment details).
+ * Blocked attempts go to the audit log.
+ */
+function screenNewOrder(string $email, ?string $wallet = null, ?string $account = null): void
+{
+    $email = strtolower(trim($email));
+    $wallet = trim((string) $wallet);
+    $wallet = str_starts_with(strtolower($wallet), '0x') ? strtolower($wallet) : $wallet;
+    $account = preg_replace('/\D/', '', (string) $account);
+
+    if ($email !== '' && isVelcroEmail($email)) {
+        auditLog('ORDER_BLOCKED', ['reason' => 'velcro_email', 'email' => $email, 'wallet' => $wallet ?: null]);
+        jsonResponse(errorResponse('Use your own email address. Velcro addresses can\'t place orders.'), 400);
+    }
+    $hit = ($wallet !== '' && in_array($wallet, adminBlocklist('blocked_wallets'), true)) ? 'wallet'
+        : (($account !== '' && in_array($account, adminBlocklist('blocked_accounts'), true)) ? 'account' : null);
+    if ($hit) {
+        auditLog('ORDER_BLOCKED', ['reason' => "blocked_{$hit}", 'email' => $email ?: null, 'wallet' => $wallet ?: null, 'account' => $account ?: null]);
+        jsonResponse(errorResponse(BLOCKED_CUSTOMER_MESSAGE), 403);
+    }
+
+    if ($email === '' && $wallet === '') {
+        return;
+    }
+    try {
+        $now = strtotime((string) (Database::safeSelect('SELECT NOW() AS now', [], [])[0]['now'] ?? '')) ?: time();
+        $where = [];
+        $params = [];
+        if ($email !== '') {
+            $where[] = 'LOWER(`email`) = :email';
+            $params['email'] = $email;
+        }
+        if ($wallet !== '') {
+            $where[] = '`wallet_address` = :wallet';
+            $params['wallet'] = $wallet;
+        }
+        $rows = Database::safeSelect(
+            "SELECT `created_at` FROM `transactions` WHERE `status` IN ('AWAITING_DEPOSIT', 'PENDING', 'INITIATED') AND (" . implode(' OR ', $where) . ') ORDER BY `id` DESC LIMIT 20',
+            $params,
+            []
+        );
+    } catch (Throwable $e) {
+        return; // never block a real order because this check failed
+    }
+    $recent = array_filter($rows, static fn ($r) => (strtotime((string) $r['created_at']) ?: 0) >= $now - 3 * 3600);
+    if (count($recent) >= MAX_OPEN_ORDERS) {
+        auditLog('ORDER_BLOCKED', ['reason' => 'too_many_unpaid', 'email' => $email ?: null, 'wallet' => $wallet ?: null, 'open' => count($recent)]);
+        jsonResponse(errorResponse('You already have ' . MAX_OPEN_ORDERS . ' unpaid orders. Pay one, or wait for them to expire, before starting another.'), 429);
+    }
+}
 
 /**
  * Validates an email address and checks for disposable domains, spam catch-alls,
@@ -183,16 +378,39 @@ function isSuspiciousEmail(string $email): ?string
         return 'Automated and temporary email addresses are not permitted';
     }
 
-    // Blocked disposable and scam domains
-    $customBlocked = [];
-    if (function_exists('loadSettings')) {
-        try {
-            $customBlocked = (array) (loadSettings()['blocked_email_domains'] ?? []);
-        } catch (Throwable $e) {}
+    // Emails the admin blocked (Settings → Blocked customers).
+    if (in_array($email, array_map('strtolower', adminBlocklist('blocked_emails')), true)) {
+        auditLog('EMAIL_BLOCKED', ['email' => $email, 'path' => (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH)]);
+        return BLOCKED_CUSTOMER_MESSAGE;
     }
-    $allBlocked = array_unique(array_merge(BLOCKED_EMAIL_DOMAINS, array_map('strtolower', $customBlocked)));
-    if (in_array($domain, $allBlocked, true)) {
-        return 'Disposable and temporary email addresses are not permitted. Please use a permanent email address (e.g. Gmail, Outlook, Yahoo, or your custom domain).';
+
+    $disposable = 'Disposable and temporary email addresses are not permitted. Please use a permanent email address (e.g. Gmail, Outlook, Yahoo, or your custom domain).';
+
+    // Domains the admin blocked, including their subdomains.
+    foreach (array_map('strtolower', adminBlocklist('blocked_email_domains')) as $blocked) {
+        if ($domain === $blocked || str_ends_with($domain, '.' . $blocked)) {
+            return $disposable;
+        }
+    }
+
+    // Throwaway-inbox services: the public list (10,000+ domains, refreshed weekly) and ours.
+    if (isDisposableDomain($domain)) {
+        auditLog('FAKE_EMAIL_BLOCKED', ['email' => $email, 'reason' => 'disposable_list']);
+        return $disposable;
+    }
+
+    // DNS: domains that can't receive mail (made up, or typos like gmial.con) and new domains whose
+    // mail goes to a throwaway service. Off in the test harness unless a test asks for it.
+    if (!getenv('VELCRO_TEST_BASE') || getenv('EMAIL_DNS_CHECK') === '1') {
+        $mail = emailDomainMailStatus($domain);
+        if ($mail === 'disposable_mx') {
+            auditLog('FAKE_EMAIL_BLOCKED', ['email' => $email, 'reason' => 'disposable_mail_server']);
+            return $disposable;
+        }
+        if ($mail === 'no_mail') {
+            auditLog('FAKE_EMAIL_BLOCKED', ['email' => $email, 'reason' => 'domain_takes_no_mail']);
+            return "That email address can't receive mail. Check it for typos, or use another address.";
+        }
     }
 
     return null;

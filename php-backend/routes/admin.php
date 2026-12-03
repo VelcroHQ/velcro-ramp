@@ -141,6 +141,50 @@ function adminAttentionCounts(): array
 // Settings that are passwords or keys: the admin page only learns whether each is set.
 const ADMIN_SECRET_SETTINGS = ['smtp_pass', 'mailhive_api_key'];
 
+// Blocklists the admin keeps (Settings → Blocked customers). screenNewOrder() and isSuspiciousEmail() read them.
+const ADMIN_BLOCKLISTS = ['blocked_emails' => 'email', 'blocked_email_domains' => 'domain', 'blocked_wallets' => 'wallet', 'blocked_accounts' => 'account'];
+
+/** Big providers that real customers use (and our own domain): never bulk-deleted or blocked as a whole. */
+function adminIsSharedEmailDomain(string $domain): bool
+{
+    return isSharedEmailDomain($domain); // one list, in helpers.php
+}
+
+/**
+ * Cleans one blocklist: trims, drops blanks and duplicates, lowercases emails and domains (and 0x
+ * wallets; Solana/TRON/BTC addresses are case-sensitive). Ends the request on a malformed entry.
+ */
+function adminCleanBlocklist(string $kind, array $items): array
+{
+    $out = [];
+    foreach ($items as $raw) {
+        $v = trim((string) $raw);
+        if ($v === '') {
+            continue;
+        }
+        if ($kind === 'email' || $kind === 'domain') {
+            $v = strtolower(ltrim($v, '@'));
+        }
+        if ($kind === 'wallet' && str_starts_with(strtolower($v), '0x')) {
+            $v = strtolower($v);
+        }
+        $ok = match ($kind) {
+            'email' => isValidEmail($v),
+            'domain' => (bool) preg_match('/^[a-z0-9-]+(\.[a-z0-9-]+)+$/', $v),
+            'wallet' => (bool) preg_match('/^[A-Za-z0-9]{20,100}$/', $v),
+            'account' => (bool) preg_match('/^[0-9]{6,20}$/', $v),
+        };
+        if (!$ok) {
+            jsonResponse(['success' => false, 'error' => "\"{$v}\" doesn't look like a valid {$kind}."], 400);
+        }
+        if ($kind === 'domain' && adminIsSharedEmailDomain($v) && $v !== 'usevelcro.com') {
+            jsonResponse(['success' => false, 'error' => "{$v} is used by real customers, so it can't be blocked as a whole. Block the single email instead."], 400);
+        }
+        $out[$v] = true;
+    }
+    return array_keys($out);
+}
+
 function adminSettingsView(array $s): array
 {
     $mail = getEmailConfig();
@@ -767,6 +811,11 @@ function registerAdminRoutes(Router $router): void
         if (isset($body['mail_from'])) {
             $settings['mail_from'] = trim((string) $body['mail_from']);
         }
+        foreach (ADMIN_BLOCKLISTS as $key => $kind) {
+            if (isset($body[$key]) && is_array($body[$key])) {
+                $settings[$key] = adminCleanBlocklist($kind, $body[$key]);
+            }
+        }
 
         if (saveSettings($settings)) {
             auditLog('SETTINGS_UPDATED', ['ip' => $ip, 'changes' => array_diff_key($body, array_flip(ADMIN_SECRET_SETTINGS))]);
@@ -1165,9 +1214,7 @@ function registerAdminRoutes(Router $router): void
             jsonResponse(errorResponse('Enter a domain like spamsite.com'), 400);
         }
         // A typo here deletes real accounts, so the big shared providers (and our own domain) are refused.
-        $shared = ['gmail.com', 'googlemail.com', 'yahoo.com', 'ymail.com', 'outlook.com', 'hotmail.com', 'live.com', 'msn.com',
-            'icloud.com', 'me.com', 'aol.com', 'proton.me', 'protonmail.com', 'mail.com', 'gmx.com', 'yandex.com', 'zoho.com', 'usevelcro.com'];
-        if (in_array($domain, $shared, true) || preg_match('/^(yahoo|hotmail|outlook|live)\.[a-z.]+$/', $domain)) {
+        if (adminIsSharedEmailDomain($domain)) {
             jsonResponse(errorResponse("{$domain} is a shared email provider; real customers use it. Nothing was deleted."), 400);
         }
         $match = '%@' . $domain;

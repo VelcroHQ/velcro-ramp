@@ -291,6 +291,7 @@ async function fetchData() {
         if (settingsRes.ok) {
             const settings = await settingsRes.json();
             currentSettings = settings;
+            fillBlocklist(settings);
             document.getElementById('fee-input').value = settings.platform_fee;
             if (document.getElementById('paj-fee-input')) {
                 document.getElementById('paj-fee-input').value = settings.paj_fee !== undefined ? settings.paj_fee : 0.5;
@@ -1607,6 +1608,16 @@ function viewTransaction(ref) {
     document.getElementById('modal-hash-hint').innerText = tx.type === 'OFFRAMP' ? "(the customer's deposit, needed to ask the provider)" : '(optional)';
     document.querySelector('#modal-confirm-section .manual-status').open = false;
 
+    // "Block this customer": say exactly what it blocks, or that it's already blocked.
+    const target = blockTargets(tx);
+    const blockBtn = document.getElementById('modal-block-btn');
+    const parts = [target.email, target.wallet && `wallet ${shortAddr(target.wallet)}`, target.account && `account ${target.account}`].filter(Boolean);
+    const fresh = blockTargetsNotYetBlocked(target);
+    document.getElementById('modal-block-what').innerText = !parts.length
+        ? 'This order has no email, wallet or bank account to block.'
+        : (fresh ? `Blocks ${parts.join(', ')} from placing orders.` : `Already blocked: ${parts.join(', ')}.`);
+    blockBtn.disabled = !fresh;
+
     // Say plainly when something about this order needs a person.
     const warnings = [];
     if (tx.receipt_sent_at && st !== 'COMPLETED') {
@@ -1763,6 +1774,93 @@ function updateReceiptDisplay(tx) {
         btn.title = done ? '' : 'Receipts can only be sent for completed orders';
         btn.innerHTML = `<i data-lucide="mail" style="width: 14px; height: 14px;"></i> ${tx.receipt_sent_at ? 'Resend receipt' : 'Send receipt'}`;
         if (window.lucide) lucide.createIcons();
+    }
+}
+
+// ─── Blocked customers ───
+// Four lists in settings; the server refuses orders, merchant sign-ups and codes that match them.
+const BLOCKLIST_FIELDS = { blocked_emails: 'block-emails', blocked_email_domains: 'block-domains', blocked_wallets: 'block-wallets', blocked_accounts: 'block-accounts' };
+
+function fillBlocklist(s) {
+    for (const [key, id] of Object.entries(BLOCKLIST_FIELDS)) {
+        const el = document.getElementById(id);
+        if (el) el.value = (s[key] || []).join('\n');
+    }
+}
+
+async function saveBlocklistValues(lists) {
+    const data = await adminPost('/api/admin/settings', lists);
+    currentSettings = { ...currentSettings, ...data };
+    fillBlocklist(currentSettings);
+}
+
+async function saveBlocklist() {
+    const lists = {};
+    for (const [key, id] of Object.entries(BLOCKLIST_FIELDS)) {
+        lists[key] = document.getElementById(id).value.split(/[\n,]+/).map(v => v.trim()).filter(Boolean);
+    }
+    const btn = document.getElementById('btn-save-blocklist');
+    btn.disabled = true;
+    try {
+        await saveBlocklistValues(lists);
+        showToast('Blocked list saved', 'success');
+    } catch (e) {
+        showToast(e.message, 'error');
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+// What "Block this customer" blocks on an order: the email, plus the wallet crypto goes to (buys)
+// or the bank account naira goes to (sells). Our own deposit address/account is never included.
+function blockTargets(tx) {
+    let ben = {};
+    try { ben = typeof tx.beneficiary === 'string' ? JSON.parse(tx.beneficiary || '{}') : (tx.beneficiary || {}); } catch (e) {}
+    const buy = String(tx.type).toUpperCase() === 'ONRAMP';
+    const wallet = buy ? (tx.wallet_address || ben.wallet_address || '') : '';
+    const account = buy ? '' : String(ben.account_number || ben.accountNumber || '').replace(/\D/g, '');
+    return { email: (tx.email || '').toLowerCase(), wallet: /^0x/i.test(wallet) ? wallet.toLowerCase() : wallet, account };
+}
+
+function blockTargetsNotYetBlocked(t) {
+    const s = currentSettings || {};
+    return (t.email && !(s.blocked_emails || []).includes(t.email))
+        || (t.wallet && !(s.blocked_wallets || []).includes(t.wallet))
+        || (t.account && !(s.blocked_accounts || []).includes(t.account));
+}
+
+async function blockCustomerFromModal() {
+    const tx = currentModalTx;
+    if (!tx) return;
+    const t = blockTargets(tx);
+    const list = [t.email, t.wallet && `wallet ${t.wallet}`, t.account && `bank account ${t.account}`].filter(Boolean);
+    if (!list.length || !confirm(`Block ${list.join(', ')}?\n\nThey won't be able to place orders or sign up. You can undo this in Settings → Blocked customers.`)) return;
+    const s = currentSettings || {};
+    const add = (key, v) => v ? [...new Set([...(s[key] || []), v])] : (s[key] || []);
+    try {
+        await saveBlocklistValues({
+            blocked_emails: add('blocked_emails', t.email),
+            blocked_wallets: add('blocked_wallets', t.wallet),
+            blocked_accounts: add('blocked_accounts', t.account),
+        });
+        showToast('Customer blocked', 'success');
+        viewTransaction(tx.reference);
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+// Merchant sign-ups from throwaway inboxes: block the whole domain (never Gmail and the like).
+async function blockMerchantDomain(id) {
+    const m = (allMerchants || []).find(x => Number(x.id) === Number(id));
+    const domain = String(m?.email || '').split('@')[1]?.toLowerCase();
+    if (!domain) return;
+    if (!confirm(`Block every email at @${domain}?\n\nNobody with an @${domain} address will be able to sign up, get a code or place an order. Reject this merchant separately if they're waiting for review.`)) return;
+    try {
+        await saveBlocklistValues({ blocked_email_domains: [...new Set([...(currentSettings?.blocked_email_domains || []), domain])] });
+        showToast(`@${domain} blocked`, 'success');
+    } catch (e) {
+        showToast(e.message, 'error');
     }
 }
 
@@ -2837,6 +2935,7 @@ function openMerchantDetailModal(id) {
         actionsBar.innerHTML = [
             btn('btn-secondary', 'Delete', `deleteMerchant(${m.id}, '${escapeAttr(m.email)}')`, 'danger delete'),
             btn('btn-secondary', 'Subdomain', `openDomainModal(${m.id})`),
+            btn('btn-secondary', 'Block email domain', `blockMerchantDomain(${m.id})`, 'danger'),
             ...byStatus,
         ].join('');
     }

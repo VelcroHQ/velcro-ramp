@@ -541,6 +541,14 @@ function registerPublicRoutes(Router $router): void
         if (empty($walletAddress) && is_array($beneficiary) && !empty($beneficiary['wallet_address'])) {
             $walletAddress = $beneficiary['wallet_address'];
         }
+        // Blocklist, Velcro's own emails and the unpaid-order cap. Buys are checked by the wallet the
+        // crypto goes to, sells by the bank account the money goes to.
+        $buying = strtoupper((string) $direction) === 'ONRAMP';
+        screenNewOrder(
+            $email,
+            $buying ? (string) $walletAddress : null,
+            !$buying && is_array($beneficiary) ? (string) ($beneficiary['account_number'] ?? ($beneficiary['accountNumber'] ?? '')) : null
+        );
 
         $country = strtoupper(trim((string) $country));
         $switchCountry = SWITCH_COUNTRIES[$country] ?? null;
