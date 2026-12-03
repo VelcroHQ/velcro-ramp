@@ -818,7 +818,9 @@ function ensureReminderSchema(): void
 function getEmailConfig(): array
 {
     $s = function_exists('loadSettings') ? loadSettings() : [];
-    $mailhiveKey = trim((string) ($s['mailhive_api_key'] ?? (defined('MAILHIVE_API_KEY') ? MAILHIVE_API_KEY : '')));
+    // The server .env key wins over one saved from the admin page, so a key can be rotated in .env alone.
+    $envMailhiveKey = defined('MAILHIVE_API_KEY') ? trim((string) MAILHIVE_API_KEY) : '';
+    $mailhiveKey = $envMailhiveKey !== '' ? $envMailhiveKey : trim((string) ($s['mailhive_api_key'] ?? ''));
     $mailFrom = trim((string) ($s['mail_from'] ?? (defined('MAIL_FROM') ? MAIL_FROM : '')));
     $smtpHost = trim((string) ($s['smtp_host'] ?? (defined('SMTP_HOST') ? SMTP_HOST : '')));
     $smtpPort = (int) ($s['smtp_port'] ?? (defined('SMTP_PORT') ? SMTP_PORT : 587));

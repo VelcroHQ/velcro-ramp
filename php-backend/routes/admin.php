@@ -58,6 +58,7 @@ function adminSettingsView(array $s): array
     }
     $s['smtp_pass_masked'] = $mail['smtp_pass'] !== '' ? '••••••••' : '';
     $s['mailhive_api_key_set'] = $mail['mailhive_api_key'] !== '';
+    $s['mailhive_key_from_env'] = trim((string) MAILHIVE_API_KEY) !== '';
     return $s;
 }
 
