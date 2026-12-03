@@ -201,7 +201,7 @@
   <script>if (typeof QRCode === 'undefined') { document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>'); }</script>
 
 
-  <link href="/css/app.css?v=36" rel="stylesheet">
+  <link href="/css/app.css?v=37" rel="stylesheet">
 </head>
 
 <body class="page-bg min-h-screen">
@@ -350,6 +350,12 @@
         <span class="drawer-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>
         <span>Log out</span>
       </button>
+      <nav class="drawer-legal" aria-label="About Velcro">
+        <a href="/about">About</a>
+        <a href="/contact">Contact</a>
+        <a href="/terms">Terms</a>
+        <a href="/privacy">Privacy</a>
+      </nav>
     </div>
   </aside>
 
@@ -989,21 +995,6 @@
       </button>
     </div>
   </section>
-
-  <footer class="site-footer border-t border-gray-100 dark:border-slate-800">
-    <div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-10 text-center">
-      <img src="/velcro_logo.png" alt="Velcro" class="h-7 w-auto mx-auto mb-3">
-      <p class="text-sm text-gray-500 dark:text-gray-400">Buy and sell crypto with naira.</p>
-      <nav class="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-gray-500 dark:text-gray-400" aria-label="Footer">
-        <a href="/about" class="hover:text-velcro-navy dark:hover:text-white transition-colors">About</a>
-        <a href="/contact" class="hover:text-velcro-navy dark:hover:text-white transition-colors">Contact</a>
-        <a href="/terms" class="hover:text-velcro-navy dark:hover:text-white transition-colors">Terms</a>
-        <a href="/privacy" class="hover:text-velcro-navy dark:hover:text-white transition-colors">Privacy</a>
-        <button type="button" onclick="openSupportModal()" class="hover:text-velcro-navy dark:hover:text-white transition-colors">Support</button>
-      </nav>
-      <p class="mt-5 text-xs text-gray-400 dark:text-gray-500">&copy; 2026 Velcro Technologies. All rights reserved.</p>
-    </div>
-  </footer>
 
   <!-- Mobile Dropdown Backdrop -->
   <div id="dropdown-backdrop" class="dropdown-backdrop" onclick="closeAllDropdowns()"></div>

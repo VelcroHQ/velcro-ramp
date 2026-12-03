@@ -1412,6 +1412,19 @@
 }
 .dark .drawer-switch { background: #a8cf45; }
 .dark .drawer-switch::after { transform: translateX(16px); }
+/* About / Contact / Terms / Privacy at the foot of the drawer (the homepage has no footer). */
+.drawer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  padding: 12px 4px 2px;
+  font-size: 12px;
+  color: #6b7280;
+}
+.drawer-legal a:hover { color: #0d0d59; }
+.dark .drawer-legal { color: #94a3b8; }
+.dark .drawer-legal a:hover { color: #fff; }
 
 /* ─── Menu sheets: Payments, VIP desk, Support ─── */
 .sheet-link { color: inherit; text-decoration: none; }
@@ -1481,9 +1494,6 @@
 /* Country picker: keep the list scrollable inside the sheet */
 #country-picker-modal .asset-picker-sheet { max-height: min(600px, 86dvh); }
 #country-picker-list { min-height: 0; }
-
-/* ─── Footer ─── */
-.dark .site-footer { background: rgba(15, 23, 42, 0.4); }
 
 /* ─── Exchange card details ─── */
 .pill-label {
