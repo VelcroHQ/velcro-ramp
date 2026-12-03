@@ -111,6 +111,9 @@ if (typeof window !== 'undefined' && window.visualViewport) {
 }
 
 function closeAllDropdowns() {
+  // Every tap on the page runs this, including the tap that just opened the menu or a sheet, so only
+  // unlock page scrolling when a dropdown was really open and nothing else still needs the lock.
+  const hadOpenDropdown = !!document.querySelector('.custom-select-options.open, .asset-picker-modal.open');
   // Do not blur search inputs inside open modals/dropdowns when closing
   if (document.activeElement && typeof document.activeElement.blur === 'function') {
     const tag = document.activeElement.tagName;
@@ -135,7 +138,9 @@ function closeAllDropdowns() {
   });
   document.querySelectorAll('.premium-card').forEach(c => c.style.zIndex = '');
   document.querySelectorAll('.asset-picker-modal').forEach(o => o.classList.remove('open'));
-  document.body.style.overflow = '';
+  if (hadOpenDropdown && !(typeof getTopOpenModal === 'function' && getTopOpenModal())) {
+    document.body.style.overflow = '';
+  }
   const backdrop = document.getElementById('dropdown-backdrop');
   if (backdrop) backdrop.classList.remove('active');
 }

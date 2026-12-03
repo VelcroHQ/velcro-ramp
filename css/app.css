@@ -1293,7 +1293,7 @@
 .dark .nav-link:hover { background: #1e293b; color: #fff; }
 .dark .nav-link.is-active { background: rgba(168, 207, 69, 0.16); color: #a8cf45; }
 
-/* ─── Menu drawer (below md) ─── */
+/* ─── Menu drawer (below lg, 1024px: the full link row doesn't fit on tablets) ─── */
 .nav-drawer-backdrop {
   position: fixed;
   inset: 0;
@@ -1324,7 +1324,7 @@
   from { transform: translateX(100%); }
   to { transform: none; }
 }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .nav-drawer, .nav-drawer-backdrop { display: none !important; }
 }
 @media (prefers-reduced-motion: reduce) {
