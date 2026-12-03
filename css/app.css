@@ -482,24 +482,25 @@
 }
 
 .input-panel {
-  background: rgba(255, 255, 255, 0.9);
-  border: 1.5px solid rgba(229, 231, 235, 0.7);
+  background: #f7f8f5;
+  border: 1.5px solid transparent;
   border-radius: 1rem;
-  padding: 1.25rem;
-  transition: all 0.2s ease;
+  padding: 1.125rem 1.25rem;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .input-panel:focus-within {
   border-color: #A8CF45;
-  box-shadow: 0 0 0 3px rgba(168, 207, 69, 0.12);
-  background: rgba(255, 255, 255, 0.9);
+  background: #fff;
 }
 
-.asset-pill {
-  background: rgba(255, 255, 255, 0.7);
-  border: 1.5px solid rgba(229, 231, 235, 0.6);
+.asset-pill,
+.network-pill {
+  min-height: 42px;
+  background: #fff;
+  border: 1.5px solid #e5e7eb;
   border-radius: 0.75rem;
-  padding: 0.5rem 0.75rem;
+  padding: 0.4rem 0.75rem;
   display: inline-flex;
   flex-direction: row !important;
   align-items: center;
@@ -510,32 +511,12 @@
   width: fit-content;
   white-space: nowrap !important;
   font-weight: 500;
-  color: #374151;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  color: #111827;
 }
 
 .asset-pill:hover {
   border-color: #A8CF45;
   background: rgba(250, 255, 240, 0.85);
-}
-
-.network-pill {
-  background: rgba(255, 255, 255, 0.7);
-  border: 1.5px solid rgba(229, 231, 235, 0.6);
-  border-radius: 0.75rem;
-  padding: 0.4rem 0.75rem;
-  display: inline-flex;
-  flex-direction: row !important;
-  align-items: center;
-  gap: 0.4rem;
-  cursor: pointer;
-  transition: all 0.2s;
-  font-size: 0.8125rem;
-  width: fit-content;
-  white-space: nowrap !important;
-  font-weight: 500;
-  color: #4b5563;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 
 .asset-pill, .asset-pill *, .network-pill, .network-pill *,
@@ -961,51 +942,8 @@
 
 #sell-network-display img,
 #buy-network-display img {
-  width: 24px;
-  height: 24px;
-}
-
-.step-card {
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
-}
-
-.step-indicator {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.step-dot {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: 700;
-  transition: all 0.3s ease;
-}
-
-.step-dot.active {
-  background: #A8CF45;
-  color: #0D0D59;
-}
-
-.step-dot.inactive {
-  background: #e5e7eb;
-  color: #9ca3af;
-}
-
-.step-line {
-  flex: 1;
-  height: 2px;
-  background: #e5e7eb;
-  transition: background 0.3s;
-}
-
-.step-line.active {
-  background: #A8CF45;
+  width: 22px;
+  height: 22px;
 }
 
 .copy-flash {
@@ -1088,13 +1026,12 @@
 .dark .amount-input::placeholder { color: #475569; }
 
 /* Custom component overrides */
-.dark .input-panel { background: rgba(15, 23, 42, 0.6); border-color: rgba(51, 65, 85, 0.5); }
-.dark .input-panel:focus-within { box-shadow: 0 0 0 3px rgba(168, 207, 69, 0.08); background: rgba(15, 23, 42, 0.8); }
+.dark .input-panel { background: rgba(30, 41, 59, 0.45); border-color: transparent; }
+.dark .input-panel:focus-within { border-color: rgba(168, 207, 69, 0.6); background: rgba(15, 23, 42, 0.8); }
 
-.dark .asset-pill { background: rgba(15, 23, 42, 0.6); border-color: rgba(51, 65, 85, 0.5); color: #cbd5e1; box-shadow: 0 1px 2px rgba(0,0,0,0.15); }
+.dark .asset-pill, .dark .network-pill { background: #0f172a; border-color: #334155; color: #e2e8f0; }
 .dark .asset-pill:hover { background: rgba(30, 41, 59, 0.8); border-color: #A8CF45; }
 
-.dark .network-pill { background: rgba(15, 23, 42, 0.6); border-color: rgba(51, 65, 85, 0.5); color: #94a3b8; box-shadow: 0 1px 2px rgba(0,0,0,0.15); }
 .dark .network-pill:hover { background: rgba(30, 41, 59, 0.8); border-color: #A8CF45; }
 
 .dark .swap-btn { border-color: #0f172a; }
@@ -1120,8 +1057,6 @@
 .dark .asset-picker-symbol { color: #e2e8f0; }
 
 /* Step indicators */
-.dark .step-dot.inactive { background: #334155; color: #64748b; }
-.dark .step-line { background: #334155; }
 
 /* Copy flash animation */
 .dark .copy-flash { animation: copyFlashDark 0.6s ease; }
@@ -1549,3 +1484,29 @@
 
 /* ─── Footer ─── */
 .dark .site-footer { background: rgba(15, 23, 42, 0.4); }
+
+/* ─── Exchange card details ─── */
+.pill-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: #6b7280;
+}
+.dark .pill-label { color: #94a3b8; }
+
+.network-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.network-note svg { color: #d97706; }
+.dark .network-note { background: rgba(245, 158, 11, 0.1); color: #fcd34d; }
+.dark .network-note svg { color: #fbbf24; }
+
+.wallet-input:not(:placeholder-shown) { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }

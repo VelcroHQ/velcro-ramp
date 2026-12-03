@@ -314,11 +314,21 @@ function getNum(id) {
 function setFmt(id, num, decimals) {
   const el = document.getElementById(id);
   if (!el) return;
-  if (num === '' || num === null || num === undefined || Number.isNaN(num)) {
+  // Zero shows the placeholder, so an empty form never looks like a real quote.
+  if (num === '' || num === null || num === undefined || Number.isNaN(num) || Number(num) === 0) {
     el.value = '';
     return;
   }
   el.value = fmtNum(num.toFixed(decimals), decimals);
+}
+
+// Switch sends chain names in capitals ("SOLANA"); show them the way people write them.
+const CHAIN_LABELS = { bsc: 'BNB Smart Chain', hyperevm: 'HyperEVM' };
+function prettyChainName(key, name) {
+  if (CHAIN_LABELS[key]) return CHAIN_LABELS[key];
+  const label = String(name || key || '');
+  if (label !== label.toUpperCase()) return label;
+  return label.toLowerCase().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
 
 async function loadSwitchAssets() {
@@ -328,6 +338,9 @@ async function loadSwitchAssets() {
       const json = await res.json();
       if (json.success) {
         switchAssetsData = json.data;
+        Object.entries(switchAssetsData.blockchains || {}).forEach(([key, chain]) => {
+          if (chain) chain.name = prettyChainName(key, chain.name);
+        });
       }
     }
   } catch (e) {
@@ -785,7 +798,6 @@ function closePickers() {
 
 // Every overlay the Back button / Escape can close, topmost first.
 const OPEN_LAYERS = [
-  ['tour', 'tour-overlay', () => endExchangeTour()],
   ['login', 'login-overlay', () => closeLoginOverlay()],
   ['countryPicker', 'country-picker-modal', () => closeCountryPicker()],
   ['support', 'support-modal', () => closeSupportModal()],

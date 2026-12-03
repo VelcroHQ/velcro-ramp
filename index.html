@@ -195,16 +195,16 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link href="style.css?v=3" rel="stylesheet">
+  <link href="style.css?v=4" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="/js/qrcode.min.js"></script>
   <script>if (typeof QRCode === 'undefined') { document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>'); }</script>
 
 
-  <link href="/css/app.css?v=34" rel="stylesheet">
+  <link href="/css/app.css?v=35" rel="stylesheet">
 </head>
 
-<body class="page-bg min-h-screen" style="padding-bottom: 80px">
+<body class="page-bg min-h-screen">
 
   <!-- Email prompt: shown when the user taps Add email or starts a transaction -->
   <div id="login-overlay" class="fixed inset-0 z-50 hidden flex-col items-center justify-center p-4 overflow-y-auto overscroll-contain" role="dialog" aria-modal="true" aria-labelledby="login-title">
@@ -378,22 +378,6 @@
           </button>
         </div>
 
-        <!-- Shared Step Indicator -->
-        <div class="mb-5 sm:mb-6 px-1" id="step-indicator-wrap">
-          <div class="step-indicator">
-            <div class="step-dot active" id="step-1">1</div>
-            <div class="step-line" id="line-1"></div>
-            <div class="step-dot inactive" id="step-2">2</div>
-            <div class="step-line" id="line-2"></div>
-            <div class="step-dot inactive" id="step-3">3</div>
-            <div class="step-line" id="line-3"></div>
-            <div class="step-dot inactive" id="step-4">4</div>
-          </div>
-          <div class="flex justify-between text-[10px] text-gray-400 mt-1 px-0.5" id="step-labels">
-            <span>Coin</span><span>Network</span><span>Amount</span><span>Bank</span>
-          </div>
-        </div>
-
         <!-- Sell Crypto Form -->
         <div id="form-sell" toolname="sell_crypto" tooldescription="Sell cryptocurrency (USDT, USDC, BTC, ETH, SOL) for automated Nigerian Naira bank payout" class="animate-fade-in space-y-5">
 
@@ -415,7 +399,7 @@
               </div>
               <div class="flex flex-row items-center gap-2 shrink-0 w-full sm:w-auto justify-between sm:justify-end">
                 <div class="flex flex-col items-start sm:items-end gap-1 flex-1 sm:flex-initial">
-                  <span class="text-[10px] text-gray-400 font-medium tracking-wide block uppercase">Coin</span>
+                  <span class="pill-label">Coin</span>
                   <div class="custom-select w-full sm:w-auto" id="sell-asset-wrap">
                     <div role="button" tabindex="0" class="asset-pill w-full sm:w-auto justify-between sm:justify-start flex-nowrap whitespace-nowrap shrink-0" onclick="openSellAssetPicker()">
                       <div class="flex items-center gap-1.5 whitespace-nowrap shrink-0" id="sell-asset-display">
@@ -429,11 +413,11 @@
                   </div>
                 </div>
                 <div class="flex flex-col items-start sm:items-end gap-1 flex-1 sm:flex-initial">
-                  <span class="text-[10px] text-gray-400 font-medium tracking-wide block uppercase">Network</span>
+                  <span class="pill-label">Network</span>
                   <div class="custom-select w-full sm:w-auto">
                     <div role="button" tabindex="0" class="network-pill w-full sm:w-auto justify-between sm:justify-start" id="sell-network-wrap"
                       onclick="handleNetworkClick('sell')">
-                      <span id="sell-network-display" class="flex items-center gap-1.5 text-gray-400 text-sm whitespace-nowrap">Choose network</span>
+                      <span id="sell-network-display" class="flex items-center gap-1.5 text-sm whitespace-nowrap"><span class="text-gray-400">Choose network</span></span>
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
                         stroke-linecap="round" stroke-linejoin="round" class="text-gray-400">
                         <path d="m6 9 6 6 6-6" />
@@ -547,16 +531,14 @@
           </div>
 
           <!-- Warning -->
-          <div class="flex items-start gap-3 p-4 bg-white/70 border border-gray-200/60 rounded-xl backdrop-blur-sm"
-            style="border-left: 4px solid #fbbf24;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0 mt-0.5">
+          <div class="network-note">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0 mt-px">
               <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
               <line x1="12" y1="9" x2="12" y2="13" />
               <line x1="12" y1="17" x2="12.01" y2="17" />
             </svg>
-            <p class="text-sm text-gray-600 leading-relaxed">Send only the coin and network you choose here.
-              Crypto sent on any other network can't be recovered.</p>
+            <p>Send only the coin and network you choose here. Crypto sent on any other network can't be recovered.</p>
           </div>
 
           <!-- Preview -->
@@ -730,7 +712,7 @@
               </div>
               <div class="flex flex-row items-center gap-2 shrink-0 w-full sm:w-auto justify-between sm:justify-end">
                 <div class="flex flex-col items-start sm:items-end gap-1 flex-1 sm:flex-initial">
-                  <span class="text-[10px] text-gray-400 font-medium tracking-wide block uppercase">Coin</span>
+                  <span class="pill-label">Coin</span>
                   <div class="custom-select w-full sm:w-auto" id="buy-asset-wrap">
                     <div role="button" tabindex="0" class="asset-pill w-full sm:w-auto justify-between sm:justify-start flex-nowrap whitespace-nowrap shrink-0" onclick="openBuyAssetPicker()">
                       <div class="flex items-center gap-1.5 whitespace-nowrap shrink-0" id="buy-asset-display">
@@ -744,11 +726,11 @@
                   </div>
                 </div>
                 <div class="flex flex-col items-start sm:items-end gap-1 flex-1 sm:flex-initial" id="buy-network-col">
-                  <span class="text-[10px] text-gray-400 font-medium tracking-wide block uppercase">Network</span>
+                  <span class="pill-label">Network</span>
                   <div class="custom-select w-full sm:w-auto">
                     <div role="button" tabindex="0" class="network-pill w-full sm:w-auto justify-between sm:justify-start" id="buy-network-wrap"
                       onclick="handleNetworkClick('buy')">
-                      <span id="buy-network-display" class="flex items-center gap-1.5 text-gray-400 text-sm whitespace-nowrap">Choose network</span>
+                      <span id="buy-network-display" class="flex items-center gap-1.5 text-sm whitespace-nowrap"><span class="text-gray-400">Choose network</span></span>
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
                         stroke-linecap="round" stroke-linejoin="round" class="text-gray-400">
                         <path d="m6 9 6 6 6-6" />
@@ -807,7 +789,7 @@
             <div>
               <label for="buy-wallet" class="block text-sm font-medium text-gray-500 mb-2">Your wallet address</label>
               <input type="text" id="buy-wallet" placeholder="Enter your wallet address"
-                class="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white text-sm text-gray-900 outline-none transition-all focus:border-velcro-green amount-input font-mono"
+                class="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white text-sm text-gray-900 outline-none transition-all focus:border-velcro-green amount-input wallet-input"
                 oninput="validateWalletInput(); updateStepIndicators('ONRAMP');">
               <p id="buy-wallet-error" class="hidden text-xs text-red-500 mt-1.5 font-medium"></p>
               <p class="text-xs text-gray-400 mt-1.5">Crypto will be sent to this address once payment is confirmed.</p>
@@ -1008,16 +990,16 @@
     </div>
   </section>
 
-  <footer class="site-footer mt-6 border-t border-gray-100 dark:border-slate-800">
-    <div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-10 text-center">
+  <footer class="site-footer border-t border-gray-100 dark:border-slate-800">
+    <div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-10 text-center">
       <img src="/velcro_logo.png" alt="Velcro" class="h-7 w-auto mx-auto mb-3">
-      <p class="text-sm text-gray-500 dark:text-gray-400">Buy and sell crypto with naira, paid straight to your bank.</p>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Buy and sell crypto with naira.</p>
       <nav class="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-gray-500 dark:text-gray-400" aria-label="Footer">
         <a href="/about" class="hover:text-velcro-navy dark:hover:text-white transition-colors">About</a>
         <a href="/contact" class="hover:text-velcro-navy dark:hover:text-white transition-colors">Contact</a>
-        <a href="https://merchant.usevelcro.com/" class="hover:text-velcro-navy dark:hover:text-white transition-colors">Merchant</a>
         <a href="/terms" class="hover:text-velcro-navy dark:hover:text-white transition-colors">Terms</a>
         <a href="/privacy" class="hover:text-velcro-navy dark:hover:text-white transition-colors">Privacy</a>
+        <button type="button" onclick="openSupportModal()" class="hover:text-velcro-navy dark:hover:text-white transition-colors">Support</button>
       </nav>
       <p class="mt-5 text-xs text-gray-400 dark:text-gray-500">&copy; 2026 Velcro Technologies. All rights reserved.</p>
     </div>
@@ -1303,64 +1285,22 @@
     </div>
   </div>
 
-  <!-- Guided tour -->
-  <div id="tour-overlay" class="fixed inset-0 z-[110] hidden items-center justify-center p-4 bg-slate-900/60" onclick="if (event.target === this) endExchangeTour()">
-    <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 shadow-2xl p-6 text-left">
-      <div class="flex items-center justify-between mb-3">
-        <span id="tour-step-counter" class="text-xs font-bold text-velcro-navy dark:text-velcro-green bg-velcro-green/15 px-2.5 py-1 rounded-full">1 of 5</span>
-        <button type="button" onclick="endExchangeTour()" class="text-xs font-medium text-gray-400 hover:text-velcro-navy dark:hover:text-white transition-colors">Skip tour</button>
-      </div>
-      <h3 id="tour-title" class="text-lg font-bold text-velcro-navy dark:text-white mb-2">Welcome to Velcro</h3>
-      <p id="tour-text" class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed mb-6"></p>
-      <div class="flex items-center justify-between gap-3">
-        <button type="button" onclick="prevTourStep()" class="px-4 py-2 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors">Back</button>
-        <button type="button" id="tour-next-btn" onclick="nextTourStep()" class="px-6 py-2.5 rounded-xl text-sm font-bold bg-velcro-green hover:bg-velcro-green-dark text-velcro-navy transition-colors">Next</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Install app / tour (desktop; phones have Install app in the menu) -->
-  <div id="info-widget" class="fixed bottom-6 left-6 z-40 hidden md:flex flex-col items-start gap-2">
-    <div id="info-menu" class="hidden mb-1 p-2 min-w-[190px] rounded-2xl bg-white dark:bg-slate-800 border border-gray-100 dark:border-slate-700 shadow-xl">
-      <button type="button" onclick="triggerPwaInstall(); toggleInfoMenu();"
-        class="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-semibold text-velcro-navy dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-slate-700/60 transition-colors text-left">
-        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 6v7"/><path d="m9 10 3 3 3-3"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-        <span>Install app</span>
-      </button>
-      <button type="button" onclick="startExchangeTour(); toggleInfoMenu();"
-        class="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-semibold text-velcro-navy dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-slate-700/60 transition-colors text-left">
-        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
-        <span>How it works</span>
-      </button>
-    </div>
-    <button type="button" onclick="toggleInfoMenu()" aria-label="Install app and how it works" title="Install app and how it works"
-      class="w-12 h-12 rounded-full inline-flex items-center justify-center bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-velcro-navy dark:text-gray-100 shadow-lg hover:shadow-xl transition-shadow">
-      <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="11" x2="12" y2="17"></line><circle cx="12" cy="7.5" r="0.75" fill="currentColor"></circle></svg>
-    </button>
-  </div>
-
-  <!-- Floating help button: opens the Support sheet -->
-  <div id="support-widget" class="fixed bottom-6 right-6 z-40 flex items-center gap-2">
-    <button type="button" onclick="openSupportModal()"
-      class="hidden md:inline-flex text-xs font-medium text-gray-500 dark:text-gray-300 hover:text-velcro-navy dark:hover:text-white bg-white/90 dark:bg-slate-800/90 px-3 py-1.5 rounded-full shadow-sm border border-gray-200 dark:border-slate-700 transition-colors">
-      Need help? Chat with us
-    </button>
-    <button type="button" onclick="openSupportModal()" aria-label="Get help"
-      class="w-12 h-12 rounded-full inline-flex items-center justify-center bg-velcro-green hover:bg-velcro-green-dark text-velcro-navy shadow-lg hover:shadow-xl transition-all">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-    </button>
-  </div>
+  <!-- Floating help button (desktop; phones reach Support from the menu) -->
+  <button type="button" id="support-widget" onclick="openSupportModal()" aria-label="Get help" title="Get help"
+    class="hidden md:inline-flex fixed bottom-6 right-6 z-40 w-12 h-12 rounded-full items-center justify-center bg-velcro-green hover:bg-velcro-green-dark text-velcro-navy shadow-lg hover:shadow-xl transition-all">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+  </button>
 
   <div id="toast-container" class="fixed top-4 right-4 z-[9999] space-y-3 pointer-events-none"></div>
 
 
-  <script src="/js/core.js?v=11"></script>
+  <script src="/js/core.js?v=12"></script>
   <script src="/js/rates.js?v=17"></script>
   <script src="/js/form.js?v=11"></script>
   <script src="/js/order.js?v=8"></script>
   <script src="/js/account.js?v=3"></script>
   <script src="/js/history.js?v=9"></script>
-  <script src="/js/main.js?v=33"></script>
+  <script src="/js/main.js?v=34"></script>
 
   <!-- WebMCP In-Browser Model Context Protocol Tool Registration -->
   <script>
