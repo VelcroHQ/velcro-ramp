@@ -1340,8 +1340,9 @@ function calculateTxVolumes(array $t): array
     $amount = (float) ($t['amount'] ?? 0);
     $destAmount = (float) ($t['destination_amount'] ?? 0);
     $asset = strtoupper((string) ($t['asset'] ?? ''));
+    $symbol = str_contains($asset, ':') ? substr($asset, strpos($asset, ':') + 1) : $asset; // Switch assets are "chain:coin"
     $destCurrency = strtoupper((string) ($t['destination_currency'] ?? ''));
-    $isDollarAsset = in_array($asset, ['USDT', 'USDC', 'USD'], true) || in_array($currency, ['USD', 'USDT', 'USDC'], true) || in_array($destCurrency, ['USD', 'USDT', 'USDC'], true);
+    $isDollarAsset = in_array($symbol, ['USDT', 'USDC', 'USD'], true) || in_array($currency, ['USD', 'USDT', 'USDC'], true) || in_array($destCurrency, ['USD', 'USDT', 'USDC'], true);
 
     $usd = 0.0;
     $ngn = 0.0;
@@ -1370,7 +1371,8 @@ function calculateTxVolumes(array $t): array
             $usd = $amount / $rate;
         }
     } elseif ($type === 'OFFRAMP') {
-        if ($isPaj || $currency === 'NGN') {
+        // Every sell's `currency` is its payout fiat (NGN), so it can't tell PAJ from Switch.
+        if ($isPaj) {
             // PAJ offramp: amount is stored as fiat NGN
             $ngn = $amount;
             $usd = $amount / $rate;
@@ -1597,6 +1599,16 @@ function updateSwitchTransactionFromData(string $reference, array $d): ?array
             'SELECT * FROM `transactions` WHERE `reference` = :ref1 OR `switch_reference` = :ref2',
             ['ref1' => $dId, 'ref2' => $dId]
         );
+    }
+
+    // Switch's word wins, but a completed order going back is rare and the customer may already
+    // have a receipt, so it's recorded for the admin (the dashboard also flags receipt mismatches).
+    if ($tx && strtoupper((string) $tx['status']) === 'COMPLETED' && $normalizedStatus !== 'COMPLETED') {
+        auditLog('ORDER_COMPLETION_REVERSED', [
+            'reference' => $tx['reference'],
+            'new_status' => $normalizedStatus,
+            'receipt_sent_at' => $tx['receipt_sent_at'] ?? null,
+        ]);
     }
 
     $isOfframp = ($tx && strtoupper((string)$tx['type']) === 'OFFRAMP') || $direction === 'OFFRAMP';

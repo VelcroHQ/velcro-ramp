@@ -135,16 +135,20 @@ function registerCampaignRoutes(Router $router): void
                 'has_invisible_chars' => (bool) preg_match('/[^\x20-\x7E\t]/', $line),
             ];
         }
+        // The key actually used: .env first, then one saved on the admin Settings page (getEmailConfig()).
+        $mail = getEmailConfig();
+        $key = $mail['mailhive_api_key'];
         jsonResponse([
             'env_file' => $envFile,
             'env_exists' => is_file($envFile),
             'env_readable' => is_readable($envFile),
             'env_modified' => is_file($envFile) ? gmdate('Y-m-d H:i:s', (int) filemtime($envFile)) . ' UTC' : null,
-            'mailhive_key_loaded' => MAILHIVE_API_KEY !== '',
-            'mailhive_key_hint' => MAILHIVE_API_KEY !== '' ? substr(MAILHIVE_API_KEY, 0, 6) . '… (' . strlen(MAILHIVE_API_KEY) . ' chars)' : null,
+            'mailhive_key_loaded' => $key !== '',
+            'mailhive_key_source' => $key === '' ? null : (trim((string) MAILHIVE_API_KEY) !== '' ? 'env' : 'settings'),
+            'mailhive_key_hint' => $key !== '' ? substr($key, 0, 6) . '… (' . strlen($key) . ' chars)' : null,
             'mailhive_lines_in_env' => $keyLines,
             'set_by_server_environment' => getenv('MAILHIVE_API_KEY') !== false && !in_array('MAILHIVE_API_KEY', array_map(static fn ($l) => trim(explode('=', $l, 2)[0]), $lines), true),
-            'smtp_configured' => SMTP_HOST !== '' && SMTP_USER !== '' && SMTP_PASS !== '',
+            'smtp_configured' => $mail['smtp_host'] !== '' && $mail['smtp_user'] !== '' && $mail['smtp_pass'] !== '',
             'php_mail_available' => function_exists('mail'),
             'mail_from' => MAIL_FROM,
             'admin_email' => ADMIN_EMAIL,

@@ -19,7 +19,7 @@
     <link rel="icon" type="image/png" href="velcro_favicon.png">
     <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="admin.css?v=12">
+    <link rel="stylesheet" href="admin.css?v=14">
 </head>
 
 <body>
@@ -27,7 +27,7 @@
     <!-- Auth Overlay -->
     <div id="auth-overlay">
         <div class="auth-card">
-            <img src="velcro_logo.png" onerror="if(this.src.indexOf('Velcro_logo.png')===-1)this.src='Velcro_logo.png';" alt="Velcro">
+            <img src="velcro_logo.png" alt="Velcro">
             <h2>Admin Login</h2>
             <p>Enter your secure credentials to manage the platform.</p>
             <form id="admin-login-form" onsubmit="event.preventDefault(); authenticate();" style="width: 100%;">
@@ -42,7 +42,7 @@
     <!-- Mobile Header -->
     <div class="mobile-header">
         <div class="logo-box" style="margin-bottom: 0; padding-left: 0;">
-            <img src="velcro_logo.png" onerror="if(this.src.indexOf('Velcro_logo.png')===-1)this.src='Velcro_logo.png';" alt="Velcro" style="height: 28px; width: auto;">
+            <img src="velcro_logo.png" alt="Velcro" style="height: 28px; width: auto;">
         </div>
         <button class="hamburger" onclick="toggleSidebar()">
             <i data-lucide="menu"></i>
@@ -55,63 +55,44 @@
     <!-- Phones: the sections used most, always one tap away -->
     <div class="phone-tabs" id="phone-tabs">
         <button type="button" class="is-on" data-tab="dashboard" onclick="switchSection('dashboard')"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></button>
-        <button type="button" data-tab="transactions" onclick="switchSection('transactions')"><i data-lucide="refresh-ccw"></i><span>Orders</span></button>
-        <button type="button" data-tab="merchants" onclick="switchSection('merchants')"><i data-lucide="store"></i><span>Merchants</span></button>
+        <button type="button" data-tab="transactions" onclick="switchSection('transactions')"><i data-lucide="arrow-left-right"></i><span>Orders</span></button>
+        <button type="button" data-tab="merchants" onclick="switchSection('merchants')"><i data-lucide="store"></i><span>Merchants</span><b class="nav-badge" id="tab-badge-merchants" hidden></b></button>
         <button type="button" data-tab="users" onclick="switchSection('users')"><i data-lucide="users"></i><span>Users</span></button>
-        <button type="button" onclick="toggleSidebar()"><i data-lucide="menu"></i><span>More</span></button>
+        <button type="button" onclick="toggleSidebar()"><i data-lucide="menu"></i><span>More</span><b class="nav-badge" id="tab-badge-more" hidden></b></button>
     </div>
 
     <!-- Sidebar -->
     <aside id="main-sidebar">
         <div class="logo-box">
-            <img src="velcro_logo.png" onerror="if(this.src.indexOf('Velcro_logo.png')===-1)this.src='Velcro_logo.png';" alt="Velcro">
+            <img src="velcro_logo.png" alt="Velcro">
         </div>
-        <nav>
+        <nav aria-label="Admin sections">
+            <p class="nav-group">Operations</p>
             <ul>
-                <li onclick="switchSection('dashboard')" id="nav-dashboard" class="active">
-                    <i data-lucide="layout-dashboard"></i> Dashboard
-                </li>
-                <li onclick="switchSection('users')" id="nav-users">
-                    <i data-lucide="users"></i> Users
-                </li>
-                <li onclick="switchSection('transactions')" id="nav-transactions">
-                    <i data-lucide="refresh-ccw"></i> Transactions
-                </li>
-                <li onclick="switchSection('analytics')" id="nav-analytics">
-                    <i data-lucide="pie-chart"></i> Analytics
-                </li>
-                <li onclick="switchSection('settings')" id="nav-settings">
-                    <i data-lucide="settings"></i> Settings
-                </li>
-                <li onclick="switchSection('api-tools')" id="nav-api-tools">
-                    <i data-lucide="shield-check"></i> API Tools
-                </li>
-                <li onclick="switchSection('email')" id="nav-email">
-                    <i data-lucide="mail"></i> Email
-                </li>
-                <li onclick="switchSection('merchants')" id="nav-merchants">
-                    <i data-lucide="store"></i> Merchants
-                </li>
-                <li onclick="switchSection('coins')" id="nav-coins">
-                    <i data-lucide="toggle-right"></i> Coins
-                </li>
-                <li onclick="switchSection('hostfi')" id="nav-hostfi">
-                    <i data-lucide="bitcoin"></i> HostFi
-                </li>
-                <li onclick="switchSection('referrals')" id="nav-referrals">
-                    <i data-lucide="gift"></i> Referrals
-                </li>
-                <li onclick="switchSection('audit')" id="nav-audit">
-                    <i data-lucide="shield-alert"></i> Audit Logs
-                </li>
-                <li onclick="logout()" style="margin-top: auto; color: #ff8a8a;">
-                    <i data-lucide="log-out"></i> Logout
-                </li>
+                <li onclick="switchSection('dashboard')" id="nav-dashboard" class="active" role="button" tabindex="0"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></li>
+                <li onclick="switchSection('transactions')" id="nav-transactions" role="button" tabindex="0"><i data-lucide="arrow-left-right"></i><span>Orders</span><b class="nav-badge" id="nav-badge-transactions" hidden></b></li>
+                <li onclick="switchSection('users')" id="nav-users" role="button" tabindex="0"><i data-lucide="users"></i><span>Users</span></li>
+                <li onclick="switchSection('merchants')" id="nav-merchants" role="button" tabindex="0"><i data-lucide="store"></i><span>Merchants</span><b class="nav-badge" id="nav-badge-merchants" hidden></b></li>
+                <li onclick="switchSection('hostfi')" id="nav-hostfi" role="button" tabindex="0"><i data-lucide="bitcoin"></i><span>HostFi</span><b class="nav-badge" id="nav-badge-hostfi" hidden></b></li>
+                <li onclick="switchSection('referrals')" id="nav-referrals" role="button" tabindex="0"><i data-lucide="gift"></i><span>Referrals</span><b class="nav-badge" id="nav-badge-referrals" hidden></b></li>
+            </ul>
+            <p class="nav-group">Setup</p>
+            <ul>
+                <li onclick="switchSection('coins')" id="nav-coins" role="button" tabindex="0"><i data-lucide="toggle-right"></i><span>Coins &amp; countries</span></li>
+                <li onclick="switchSection('settings')" id="nav-settings" role="button" tabindex="0"><i data-lucide="settings"></i><span>Settings</span></li>
+                <li onclick="switchSection('email')" id="nav-email" role="button" tabindex="0"><i data-lucide="mail"></i><span>Email</span></li>
+            </ul>
+            <p class="nav-group">Insights</p>
+            <ul>
+                <li onclick="switchSection('analytics')" id="nav-analytics" role="button" tabindex="0"><i data-lucide="pie-chart"></i><span>Analytics</span></li>
+                <li onclick="switchSection('api-tools')" id="nav-api-tools" role="button" tabindex="0"><i data-lucide="wrench"></i><span>API tools</span></li>
+                <li onclick="switchSection('audit')" id="nav-audit" role="button" tabindex="0"><i data-lucide="scroll-text"></i><span>Audit log</span></li>
             </ul>
         </nav>
-        <button onclick="toggleDarkMode()" class="dark-mode-toggle" id="dark-mode-toggle" title="Toggle dark mode">
-            <svg id="dark-mode-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-        </button>
+        <div class="sidebar-foot">
+            <button type="button" onclick="toggleDarkMode()" class="dark-mode-toggle" id="dark-mode-toggle" title="Switch to dark mode"></button>
+            <button type="button" onclick="logout()" class="logout-btn"><i data-lucide="log-out"></i><span>Log out</span></button>
+        </div>
     </aside>
 
     <main>
@@ -119,93 +100,95 @@
         <div id="section-dashboard" class="view-content active">
             <header>
                 <div class="header-title">
-                    <h1>Main Dashboard</h1>
-                    <p>Ecosystem overview and live stats.</p>
+                    <h1>Dashboard</h1>
+                    <p id="dash-updated">Loading…</p>
                 </div>
                 <div class="header-actions">
-                    <button class="refresh-btn" onclick="fetchData()"><i data-lucide="rotate-cw"></i></button>
+                    <button class="refresh-btn" onclick="fetchData()" title="Refresh" aria-label="Refresh"><i data-lucide="rotate-cw"></i></button>
                 </div>
             </header>
 
-            <!-- Row 1: Primary Metrics -->
+            <section class="table-card attention-card" aria-labelledby="attention-title">
+                <h3 id="attention-title">Needs your attention</h3>
+                <div id="attention-list" class="attention-list"><p class="attention-clear">Checking…</p></div>
+            </section>
+
             <div class="stats-grid">
                 <div class="stat-card-sm">
-                    <div class="stat-icon-sm blue"><i data-lucide="users"></i></div>
+                    <div class="stat-icon-sm green"><i data-lucide="bar-chart-3"></i></div>
                     <div class="stat-info-sm">
-                        <h4>Active Users</h4>
-                        <span id="stat-total-users">0</span>
+                        <h4>Completed volume</h4>
+                        <span id="stat-total-volume">—</span>
+                        <div class="stat-sub" id="stat-total-volume-ngn"></div>
                     </div>
                 </div>
                 <div class="stat-card-sm">
-                    <div class="stat-icon-sm purple"><i data-lucide="bar-chart-3"></i></div>
+                    <div class="stat-icon-sm navy"><i data-lucide="check-circle-2"></i></div>
                     <div class="stat-info-sm">
-                        <h4>Total Volume</h4>
-                        <span id="stat-total-volume" style="font-size: 14px;">$0 | ₦0</span>
-                    </div>
-                </div>
-                <div class="stat-card-sm">
-                    <div class="stat-icon-sm green"><i data-lucide="dollar-sign"></i></div>
-                    <div class="stat-info-sm">
-                        <h4>Accumulated PAJ Fees</h4>
-                        <span id="stat-total-earned" style="font-size: 14px;">$0.00 USDC</span>
-                        <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">PAJ only · Switch pays directly</div>
-                    </div>
-                </div>
-                <div class="stat-card-sm">
-                    <div class="stat-icon-sm blue"><i data-lucide="refresh-ccw"></i></div>
-                    <div class="stat-info-sm">
-                        <h4>Total TXs</h4>
-                        <span id="stat-total-txs">0</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Row 2: Secondary Metrics -->
-            <div class="stats-grid-2">
-                <div class="stat-card-sm">
-                    <div class="stat-icon-sm green"><i data-lucide="check-circle-2"></i></div>
-                    <div class="stat-info-sm">
-                        <h4>Completed</h4>
-                        <span id="stat-completed">0</span>
-                        <div class="stat-sub" id="stat-success-rate">0% success</div>
+                        <h4>Completed orders</h4>
+                        <span id="stat-completed">—</span>
+                        <div class="stat-sub" id="stat-success-rate"></div>
                     </div>
                 </div>
                 <div class="stat-card-sm">
                     <div class="stat-icon-sm amber"><i data-lucide="clock"></i></div>
                     <div class="stat-info-sm">
-                        <h4>Pending</h4>
-                        <span id="stat-pending">0</span>
-                        <div class="stat-sub">Awaiting action</div>
+                        <h4>Open orders</h4>
+                        <span id="stat-pending">—</span>
+                        <div class="stat-sub">Waiting for payment or in progress</div>
                     </div>
                 </div>
                 <div class="stat-card-sm">
-                    <div class="stat-icon-sm teal"><i data-lucide="trending-up"></i></div>
+                    <div class="stat-icon-sm navy"><i data-lucide="users"></i></div>
                     <div class="stat-info-sm">
-                        <h4>Onramp Vol</h4>
-                        <span id="stat-onramp-vol" style="font-size: 14px;">$0 | ~₦0</span>
-                    </div>
-                </div>
-                <div class="stat-card-sm">
-                    <div class="stat-icon-sm red"><i data-lucide="trending-down"></i></div>
-                    <div class="stat-info-sm">
-                        <h4>Offramp Vol</h4>
-                        <span id="stat-offramp-vol" style="font-size: 14px;">$0 | ~₦0</span>
+                        <h4>Customers</h4>
+                        <span id="stat-total-users">—</span>
+                        <div class="stat-sub">Distinct emails or wallets</div>
                     </div>
                 </div>
             </div>
 
+            <div class="stats-grid stats-grid-3">
+                <div class="stat-card-sm">
+                    <div class="stat-icon-sm green"><i data-lucide="arrow-down-left"></i></div>
+                    <div class="stat-info-sm">
+                        <h4>Buys</h4>
+                        <span id="stat-onramp-vol">—</span>
+                        <div class="stat-sub" id="stat-onramp-sub"></div>
+                    </div>
+                </div>
+                <div class="stat-card-sm">
+                    <div class="stat-icon-sm navy"><i data-lucide="arrow-up-right"></i></div>
+                    <div class="stat-info-sm">
+                        <h4>Sells</h4>
+                        <span id="stat-offramp-vol">—</span>
+                        <div class="stat-sub" id="stat-offramp-sub"></div>
+                    </div>
+                </div>
+                <div class="stat-card-sm">
+                    <div class="stat-icon-sm green"><i data-lucide="coins"></i></div>
+                    <div class="stat-info-sm">
+                        <h4>PAJ fees earned</h4>
+                        <span id="stat-total-earned">—</span>
+                        <div class="stat-sub">Switch and HostFi fees are paid out directly</div>
+                    </div>
+                </div>
+            </div>
 
             <div class="table-card">
-                <h3 style="margin-bottom: 20px;">Recent Platform Activity</h3>
+                <div class="card-head">
+                    <h3>Latest orders</h3>
+                    <button type="button" class="link-btn" onclick="switchSection('transactions')">All orders <i data-lucide="arrow-right"></i></button>
+                </div>
                 <table>
                     <thead>
                         <tr>
-                            <th>User</th>
-                            <th>Type</th>
-                            <th>Channel</th>
+                            <th>Customer</th>
+                            <th>Side</th>
+                            <th>Provider</th>
                             <th>Amount</th>
                             <th>Status</th>
-                            <th>Time</th>
+                            <th>Placed</th>
                         </tr>
                     </thead>
                     <tbody id="tx-summary-body"></tbody>
@@ -217,77 +200,78 @@
         <div id="section-transactions" class="view-content">
             <header>
                 <div class="header-title">
-                    <h1>Transaction History</h1>
-                    <p>Complete record of all platform trades.</p>
+                    <h1>Orders</h1>
+                    <p>Every buy and sell. Open one to see its details, resend a receipt or fix its status.</p>
                 </div>
                 <div class="header-actions">
-                    <button class="btn-primary" onclick="exportTransactionsCSV()" style="background: var(--velcro-navy); color: #fff; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; font-weight: 600;">
-                        <i data-lucide="download" style="width: 14px; height: 14px;"></i> Export CSV
-                    </button>
-                    <button class="refresh-btn" onclick="fetchData()"><i data-lucide="rotate-cw"></i></button>
+                    <button class="btn-dark" onclick="exportTransactionsCSV()"><i data-lucide="download"></i> Export CSV</button>
+                    <button class="refresh-btn" onclick="fetchData()" title="Refresh" aria-label="Refresh"><i data-lucide="rotate-cw"></i></button>
                 </div>
             </header>
 
             <!-- Search & Filters -->
-            <div class="table-card" id="tx-filters" style="margin-bottom: 20px; padding: 20px;">
-                <div class="filters-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px;">
-                    <div>
-                        <label style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 4px;">Search</label>
-                        <input type="text" id="filter-search" placeholder="Ref, amount, address..." oninput="applyFilters()" style="margin-bottom: 0; padding: 10px 12px; font-size: 13px;">
-                    </div>
-                    <div>
-                        <label style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 4px;">Type</label>
-                        <select id="filter-type" onchange="applyFilters()" style="width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; font-size: 13px; background: var(--input-bg); color: var(--text-main);">
-                            <option value="">All Types</option>
-                            <option value="ONRAMP">Buy (ONRAMP)</option>
-                            <option value="OFFRAMP">Sell (OFFRAMP)</option>
+            <div class="table-card filter-card" id="tx-filters">
+                <div class="filters-grid">
+                    <label class="field field-wide">
+                        <span>Search</span>
+                        <input type="search" id="filter-search" placeholder="Email, reference, wallet, amount…" oninput="applyFilters()">
+                    </label>
+                    <label class="field">
+                        <span>Side</span>
+                        <select id="filter-type" onchange="applyFilters()">
+                            <option value="">Buys and sells</option>
+                            <option value="ONRAMP">Buys</option>
+                            <option value="OFFRAMP">Sells</option>
                         </select>
-                    </div>
-                    <div>
-                        <label style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 4px;">Status</label>
-                        <select id="filter-status" onchange="applyFilters()" style="width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; font-size: 13px; background: var(--input-bg); color: var(--text-main);">
-                            <option value="">All Statuses</option>
+                    </label>
+                    <label class="field">
+                        <span>Status</span>
+                        <select id="filter-status" onchange="applyFilters()">
+                            <option value="">Any status</option>
+                            <option value="OPEN">Open (not finished)</option>
                             <option value="COMPLETED">Completed</option>
+                            <option value="AWAITING_DEPOSIT">Awaiting deposit</option>
                             <option value="PENDING">Pending</option>
-                            <option value="AWAITING_DEPOSIT">Awaiting Deposit</option>
                             <option value="DETECTED">Detected</option>
                             <option value="PROCESSING">Processing</option>
                             <option value="FAILED">Failed</option>
                             <option value="CANCELLED">Cancelled</option>
+                            <option value="EXPIRED">Expired</option>
+                            <option value="RECEIPT_MISMATCH">Receipt sent but not completed</option>
                         </select>
-                    </div>
-                    <div>
-                        <label style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 4px;">Channel</label>
-                        <select id="filter-channel" onchange="applyFilters()" style="width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; font-size: 13px; background: var(--input-bg); color: var(--text-main);">
-                            <option value="">All Channels</option>
+                    </label>
+                    <label class="field">
+                        <span>Provider</span>
+                        <select id="filter-channel" onchange="applyFilters()">
+                            <option value="">Any provider</option>
+                            <option value="Switch">Switch</option>
                             <option value="PAJ">PAJ</option>
-                            <option value="BANK">Switch</option>
-                            <option value="HOSTFI">HostFi</option>
+                            <option value="HostFi">HostFi</option>
                         </select>
-                    </div>
-                    <div>
-                        <label style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 4px;">Placed on</label>
-                        <select id="filter-origin" onchange="applyFilters()" style="width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; font-size: 13px; background: var(--input-bg); color: var(--text-main);">
+                    </label>
+                    <label class="field">
+                        <span>Placed on</span>
+                        <select id="filter-origin" onchange="applyFilters()">
                             <option value="">Everywhere</option>
                         </select>
-                    </div>
-                    <div>
-                        <label style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 4px;">Date From</label>
-                        <input type="date" id="filter-date-from" onchange="applyFilters()" style="margin-bottom: 0; padding: 10px 12px; font-size: 13px; background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border); border-radius: 12px;">
-                    </div>
-                    <div>
-                        <label style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 4px;">Date To</label>
-                        <input type="date" id="filter-date-to" onchange="applyFilters()" style="margin-bottom: 0; padding: 10px 12px; font-size: 13px; background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border); border-radius: 12px;">
-                    </div>
+                    </label>
+                    <label class="field">
+                        <span>From</span>
+                        <input type="date" id="filter-date-from" onchange="applyFilters()">
+                    </label>
+                    <label class="field">
+                        <span>To</span>
+                        <input type="date" id="filter-date-to" onchange="applyFilters()">
+                    </label>
                 </div>
                 <button type="button" class="filters-toggle" id="filters-toggle" onclick="toggleTxFilters()" aria-expanded="false">More filters</button>
-                <div class="filters-foot" style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                    <span id="filter-count" style="font-size: 12px; color: var(--text-secondary);">Showing all transactions</span>
-                    <div style="display: flex; gap: 6px; align-items: center;">
-                        <button onclick="setFilterPreset('today')" style="background: var(--input-bg); border: 1px solid var(--border); padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; color: var(--text-main);">Today</button>
-                        <button onclick="setFilterPreset('7days')" style="background: var(--input-bg); border: 1px solid var(--border); padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; color: var(--text-main);">Last 7 Days</button>
-                        <button onclick="setFilterPreset('30days')" style="background: var(--input-bg); border: 1px solid var(--border); padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; color: var(--text-main);">Last 30 Days</button>
-                        <button onclick="clearFilters()" style="background: none; border: none; color: var(--primary-link); font-size: 12px; font-weight: 600; cursor: pointer; margin-left: 8px;">Clear Filters</button>
+                <div class="filters-foot">
+                    <span id="filter-count">Loading orders…</span>
+                    <div class="preset-row">
+                        <button type="button" class="chip-btn" onclick="setFilterPreset('today')">Today</button>
+                        <button type="button" class="chip-btn" onclick="setFilterPreset('7days')">Last 7 days</button>
+                        <button type="button" class="chip-btn" onclick="setFilterPreset('30days')">Last 30 days</button>
+                        <button type="button" class="link-btn" onclick="clearFilters()">Clear filters</button>
                     </div>
                 </div>
             </div>
@@ -296,18 +280,19 @@
                 <table>
                     <thead>
                         <tr>
-                            <th>User</th>
+                            <th>Customer</th>
                             <th class="hide-mobile">Reference</th>
-                            <th class="hide-mobile">Type</th>
-                            <th>Channel</th>
+                            <th class="hide-mobile">Side</th>
+                            <th>Provider</th>
                             <th>Amount</th>
                             <th>Status</th>
-                            <th class="hide-mobile">Date</th>
-                            <th>Action</th>
+                            <th class="hide-mobile">Placed</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody id="all-tx-body"></tbody>
                 </table>
+                <button type="button" class="btn-secondary show-more-btn" id="tx-more" onclick="showMoreTransactions()" hidden>Show more</button>
             </div>
         </div>
 
@@ -315,30 +300,28 @@
         <div id="section-users" class="view-content">
             <header>
                 <div class="header-title">
-                    <h1>User Directory</h1>
+                    <h1>Users</h1>
                     <p id="user-count-label">0 users found.</p>
                 </div>
                 <div class="header-actions">
-                    <button class="btn-primary" onclick="exportUsersCSV()" style="background: var(--velcro-navy); color: #fff; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; font-weight: 600;">
-                        <i data-lucide="download" style="width: 14px; height: 14px;"></i> Export Users CSV
-                    </button>
+                    <button class="btn-dark" onclick="exportUsersCSV()"><i data-lucide="download"></i> Export CSV</button>
                 </div>
             </header>
 
             <div class="table-card" style="margin-bottom: 20px; padding: 16px 20px;">
-                <input type="text" id="user-search-input" placeholder="Search users by email, wallet, or address..." oninput="filterUsers()" style="margin-bottom: 0; padding: 10px 14px; font-size: 13px; background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 400px;">
+                <input type="text" id="user-search-input" placeholder="Search email or wallet" oninput="filterUsers()" style="margin-bottom: 0; padding: 10px 14px; font-size: 13px; background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 400px;">
             </div>
 
             <div class="table-card">
                 <table>
                     <thead>
                         <tr>
-                            <th>User Email</th>
-                            <th>Addresses Used</th>
-                            <th>First Seen</th>
-                            <th>Total Volume</th>
-                            <th>TXs</th>
-                            <th>Action</th>
+                            <th>Customer</th>
+                            <th>Wallets used</th>
+                            <th>First order</th>
+                            <th>Completed volume</th>
+                            <th>Orders</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody id="user-body"></tbody>
@@ -346,7 +329,7 @@
             </div>
         </div>
 
-        <!-- Audit Logs Content -->
+        <!-- Email campaigns -->
         <div id="section-email" class="view-content">
             <header>
                 <div class="header-title">
@@ -359,7 +342,7 @@
                 </div>
             </header>
 
-            <pre id="camp-mail-detail" class="table-card" style="display: none; margin-bottom: 20px; white-space: pre-wrap; word-break: break-all; font-size: 12px;"></pre>
+            <div id="camp-mail-detail" class="table-card" style="display: none; margin-bottom: 20px;"></div>
 
             <!-- Audience Stats & Email List Import Card -->
             <div class="table-card" style="margin-bottom: 20px;">
@@ -491,22 +474,20 @@
             <header>
                 <div class="header-title">
                     <h1>Merchants <span id="merchants-pending" class="status-pill pending" style="display: none; margin-left: 6px;"></span></h1>
-                    <p>Velcro Merchant network. Review business KYB verifications, inspect live storefronts, process withdrawals, and approve custom domain upgrades.</p>
+                    <p>Approve new stores, pay out merchant earnings and confirm subdomain payments.</p>
                 </div>
                 <div class="header-actions">
-                    <a class="btn-secondary" href="/merchant/" target="_blank" style="width: auto; padding: 8px 14px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px;">
-                        <span>🏢</span> Open merchant portal ↗
-                    </a>
-                    <button class="refresh-btn" onclick="fetchMerchants()"><i data-lucide="rotate-cw"></i></button>
+                    <a class="btn-secondary header-link-btn" href="https://merchant.usevelcro.com/" target="_blank" rel="noopener">Merchant site <i data-lucide="external-link"></i></a>
+                    <button class="refresh-btn" onclick="fetchMerchants()" title="Refresh" aria-label="Refresh"><i data-lucide="rotate-cw"></i></button>
                 </div>
             </header>
 
             <!-- Summary KPI Cards -->
             <div class="stats-grid" style="margin-bottom: 24px;">
                 <div class="stat-card-sm" style="cursor: pointer;" onclick="setMerchantFilter('ALL')">
-                    <div class="stat-icon-sm blue"><i data-lucide="store"></i></div>
+                    <div class="stat-icon-sm navy"><i data-lucide="store"></i></div>
                     <div class="stat-info-sm">
-                        <h4>Total Merchants</h4>
+                        <h4>Merchants</h4>
                         <span id="m-stat-total">0</span>
                         <div id="m-stat-breakdown" style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">0 live · 0 drafts</div>
                     </div>
@@ -514,15 +495,15 @@
                 <div class="stat-card-sm" style="cursor: pointer;" onclick="setMerchantFilter('PENDING')">
                     <div class="stat-icon-sm amber"><i data-lucide="shield-alert"></i></div>
                     <div class="stat-info-sm">
-                        <h4>Pending KYB</h4>
-                        <span id="m-stat-pending" style="color: var(--amber);">0</span>
-                        <div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">Review to activate</div>
+                        <h4>Waiting for review</h4>
+                        <span id="m-stat-pending">0</span>
+                        <div class="stat-sub">Applications to approve or reject</div>
                     </div>
                 </div>
                 <div class="stat-card-sm" style="cursor: pointer;" onclick="setMerchantFilter('DOMAINS')">
-                    <div class="stat-icon-sm purple"><i data-lucide="globe"></i></div>
+                    <div class="stat-icon-sm navy"><i data-lucide="globe"></i></div>
                     <div class="stat-info-sm">
-                        <h4>Dedicated Subdomains</h4>
+                        <h4>Own subdomains</h4>
                         <span id="m-stat-domains">0</span>
                         <div id="m-stat-domains-sub" style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">0 upgrade requests</div>
                     </div>
@@ -530,7 +511,7 @@
                 <div class="stat-card-sm">
                     <div class="stat-icon-sm green"><i data-lucide="activity"></i></div>
                     <div class="stat-info-sm">
-                        <h4>Network Shoppers</h4>
+                        <h4>Store customers</h4>
                         <span id="m-stat-customers">0</span>
                         <div id="m-stat-orders-sub" style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">0 total completed trades</div>
                     </div>
@@ -542,15 +523,15 @@
                 <div class="m-filter-bar">
                     <div class="m-search-wrap">
                         <i data-lucide="search" style="width: 16px; height: 16px; color: var(--text-secondary); flex-shrink: 0;"></i>
-                        <input type="search" id="merchants-search" placeholder="Search by store name, business, slug, or email..." oninput="filterMerchantsList()">
+                        <input type="search" id="merchants-search" placeholder="Search store, business, address or email" oninput="filterMerchantsList()">
                     </div>
                     <div class="m-filter-pills" id="merchant-filter-pills">
                         <button type="button" class="m-pill-btn active" onclick="setMerchantFilter('ALL')" id="mf-btn-ALL" style="width: auto !important; flex: 0 0 auto !important;">All <span class="m-pill-count" id="mf-count-ALL">0</span></button>
-                        <button type="button" class="m-pill-btn" onclick="setMerchantFilter('PENDING')" id="mf-btn-PENDING" style="width: auto !important; flex: 0 0 auto !important;">Pending Review <span class="m-pill-count" id="mf-count-PENDING">0</span></button>
+                        <button type="button" class="m-pill-btn" onclick="setMerchantFilter('PENDING')" id="mf-btn-PENDING" style="width: auto !important; flex: 0 0 auto !important;">To review <span class="m-pill-count" id="mf-count-PENDING">0</span></button>
                         <button type="button" class="m-pill-btn" onclick="setMerchantFilter('APPROVED')" id="mf-btn-APPROVED" style="width: auto !important; flex: 0 0 auto !important;">Live <span class="m-pill-count" id="mf-count-APPROVED">0</span></button>
-                        <button type="button" class="m-pill-btn" onclick="setMerchantFilter('DOMAINS')" id="mf-btn-DOMAINS" style="width: auto !important; flex: 0 0 auto !important;">Dedicated Subdomain <span class="m-pill-count" id="mf-count-DOMAINS">0</span></button>
+                        <button type="button" class="m-pill-btn" onclick="setMerchantFilter('DOMAINS')" id="mf-btn-DOMAINS" style="width: auto !important; flex: 0 0 auto !important;">Subdomains <span class="m-pill-count" id="mf-count-DOMAINS">0</span></button>
                         <button type="button" class="m-pill-btn" onclick="setMerchantFilter('DRAFT')" id="mf-btn-DRAFT" style="width: auto !important; flex: 0 0 auto !important;">Drafts <span class="m-pill-count" id="mf-count-DRAFT">0</span></button>
-                        <button type="button" class="m-pill-btn" onclick="setMerchantFilter('REJECTED')" id="mf-btn-REJECTED" style="width: auto !important; flex: 0 0 auto !important;">Disapproved <span class="m-pill-count" id="mf-count-REJECTED">0</span></button>
+                        <button type="button" class="m-pill-btn" onclick="setMerchantFilter('REJECTED')" id="mf-btn-REJECTED" style="width: auto !important; flex: 0 0 auto !important;">Rejected or suspended <span class="m-pill-count" id="mf-count-REJECTED">0</span></button>
                     </div>
                 </div>
             </div>
@@ -560,18 +541,18 @@
                 <table>
                     <thead>
                         <tr>
-                            <th>Store &amp; Branding</th>
-                            <th>Business &amp; KYB</th>
-                            <th>Domain Address</th>
-                            <th>Shoppers &amp; Trades</th>
+                            <th>Store</th>
+                            <th>Business</th>
+                            <th>Address</th>
+                            <th>Shoppers</th>
                             <th>Status</th>
-                            <th>Actions</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody id="merchants-body"><tr><td colspan="6" style="text-align: center; padding: 24px; color: var(--text-secondary);">Loading merchants…</td></tr></tbody>
                 </table>
             </div>
-            <h2 style="margin: 28px 0 10px; font-size: 16px;">Earnings withdrawals <span id="mwd-pending" class="status-pill pending" style="display: none; margin-left: 6px;"></span></h2>
+            <h2 id="merchant-withdrawals-card" style="margin: 28px 0 10px; font-size: 16px;">Merchant payouts <span id="mwd-pending" class="status-pill pending" style="display: none; margin-left: 6px;"></span></h2>
             <p style="margin: 0 0 12px; color: var(--text-secondary); font-size: 13px;">Merchants withdraw their markup in naira or USDC. Send the money, then mark it paid; the merchant gets an email either way.</p>
             <div class="table-card">
                 <table>
@@ -579,8 +560,8 @@
                     <tbody id="mwd-body"><tr><td colspan="6" style="text-align: center; padding: 24px; color: var(--text-secondary);">Loading…</td></tr></tbody>
                 </table>
             </div>
-            <h2 style="margin: 28px 0 10px; font-size: 16px;">Dedicated domain upgrades <span id="mdom-pending" class="status-pill pending" style="display: none; margin-left: 6px;"></span></h2>
-            <p style="margin: 0 0 12px; color: var(--text-secondary); font-size: 13px;">Optional ₦10k/month or ₦200k one-time domain upgrades. Confirm payments to Kuda Bank (<code>3000911925</code> / Novastaq Technologies Limited), or pass any merchant freely with VIP access.</p>
+            <h2 style="margin: 28px 0 10px; font-size: 16px;">Subdomain upgrades <span id="mdom-pending" class="status-pill pending" style="display: none; margin-left: 6px;"></span></h2>
+            <p style="margin: 0 0 12px; color: var(--text-secondary); font-size: 13px;">₦10,000 a month or ₦200,000 once. Check the payment reached Kuda Bank <code>3000911925</code> (Novastaq Technologies Limited) before you confirm it, or waive the fee.</p>
             <div class="table-card">
                 <table>
                     <thead><tr><th>Store</th><th>Domain Address</th><th>Plan &amp; Amount</th><th>Sender / Reference</th><th>Status</th><th>Action</th></tr></thead>
@@ -699,7 +680,7 @@
             </div>
 
             <div class="table-card" style="margin-top: 20px;">
-                <h3 style="margin-bottom: 4px; font-size: 16px;">Buys <span id="hostfi-buy-review-count" class="status-pill failed" style="display: none; margin-left: 6px;"></span></h3>
+                <h3 id="hostfi-buys-card" style="margin-bottom: 4px; font-size: 16px;">Buys <span id="hostfi-buy-review-count" class="status-pill failed" style="display: none; margin-left: 6px;"></span></h3>
                 <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 14px;">Naira payments for buys, newest problems first. "Approve &amp; send" skips the automatic checks. A retry only goes to the wallet on the order, once HostFi confirms the last send failed.</p>
                 <table>
                     <thead>
@@ -762,16 +743,16 @@
         <div id="section-audit" class="view-content">
             <header>
                 <div class="header-title">
-                    <h1>Audit & Security Logs</h1>
-                    <p>Track administrator actions, fee withdrawals, and system events.</p>
+                    <h1>Audit log</h1>
+                    <p>The last 500 admin actions, sign-ins and security events.</p>
                 </div>
                 <div class="header-actions">
-                    <button class="refresh-btn" onclick="fetchAuditLog()"><i data-lucide="rotate-cw"></i></button>
+                    <button class="refresh-btn" onclick="fetchAuditLog()" title="Refresh" aria-label="Refresh"><i data-lucide="rotate-cw"></i></button>
                 </div>
             </header>
 
             <div class="table-card" style="margin-bottom: 20px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
-                <input type="text" id="audit-search-input" placeholder="Search audit logs by action, IP, or details..." oninput="filterAuditLogs()" style="margin-bottom: 0; padding: 10px 14px; font-size: 13px; background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border); border-radius: 12px; flex: 1; max-width: 400px;">
+                <input type="text" id="audit-search-input" placeholder="Search event, IP or details" oninput="filterAuditLogs()" style="margin-bottom: 0; padding: 10px 14px; font-size: 13px; background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border); border-radius: 12px; flex: 1; max-width: 400px;">
                 <span id="audit-count-label" style="font-size: 12px; color: var(--text-secondary);">Showing recent security events</span>
             </div>
 
@@ -779,9 +760,9 @@
                 <table>
                     <thead>
                         <tr>
-                            <th>Timestamp</th>
-                            <th>Event Action</th>
-                            <th>IP Address</th>
+                            <th>When</th>
+                            <th>Event</th>
+                            <th>IP</th>
                             <th>Details</th>
                         </tr>
                     </thead>
@@ -807,7 +788,7 @@
                 <div class="user-profile-lg"><i data-lucide="wallet"></i></div>
                 <div>
                     <h2 id="detail-username" style="font-size: 18px; word-break: break-all;">-</h2>
-                    <p id="detail-user-subtitle" style="color: var(--text-secondary);">Active Participant</p>
+                    <p id="detail-user-subtitle" style="color: var(--text-secondary);"></p>
                 </div>
             </div>
 
@@ -815,15 +796,15 @@
                 <div class="detail-mini-card">
                     <b id="detail-vol" style="color: var(--primary-link); font-size: 18px;">$0.00</b>
                     <div id="detail-vol-approx" style="font-size: 11px; font-weight: 600; color: var(--text-secondary); margin-bottom: 4px;">~₦0.00 NGN</div>
-                    <span>Total Volume</span>
+                    <span>Completed volume</span>
                 </div>
                 <div class="detail-mini-card">
                     <b id="detail-success" style="color: var(--velcro-green)">0</b>
-                    <span>Successful Trades</span>
+                    <span>Completed orders</span>
                 </div>
                 <div id="detail-tx-count-box" class="detail-mini-card">
                     <b id="detail-tx-count">0</b>
-                    <span>Total Attempts</span>
+                    <span>Orders placed</span>
                 </div>
             </div>
 
@@ -833,9 +814,9 @@
                     <div>
                         <h3 style="font-size: 15px; margin: 0; display: flex; align-items: center; gap: 8px;">
                             <i data-lucide="wallet" style="width: 17px; height: 17px; color: var(--primary-link);"></i>
-                            Destination & Used Addresses
+                            Wallets
                         </h3>
-                        <p style="font-size: 12px; color: var(--text-secondary); margin: 2px 0 0 0;">All blockchain addresses this user has bought crypto to or transacted with.</p>
+                        <p style="font-size: 12px; color: var(--text-secondary); margin: 2px 0 0 0;">Every wallet this customer has received crypto at or sold from.</p>
                     </div>
                     <span id="detail-addresses-count" class="badge" style="background: rgba(13, 13, 89, 0.08); color: var(--velcro-navy); font-size: 11px; padding: 4px 10px; border-radius: 8px; font-weight: 600;">0 addresses</span>
                 </div>
@@ -843,7 +824,7 @@
             </div>
 
             <div class="table-card">
-                <h3 id="detail-activity-title">User Activity</h3>
+                <h3 id="detail-activity-title">Orders</h3>
                 <table style="margin-top: 20px;">
                     <thead>
                         <tr>
@@ -862,20 +843,13 @@
 
         <!-- Settings Content -->
         <div id="section-settings" class="view-content">
-            <header class="settings-desk-header">
+            <header>
                 <div class="header-title">
-                    <div class="header-pre-badge">
-                        <span class="pulse-dot"></span>
-                        <span>SYSTEM CONTROL DESK</span>
-                    </div>
-                    <h1>Settings &amp; Parameters</h1>
-                    <p>Global exchange parameters, developer margins, communications, and liquidity rails.</p>
+                    <h1>Settings</h1>
+                    <p>Fees, order limits, alerts, email and the PAJ session.</p>
                 </div>
                 <div class="header-actions">
-                    <button class="refresh-desk-btn" onclick="fetchData()">
-                        <i data-lucide="rotate-cw"></i>
-                        <span>Refresh Settings</span>
-                    </button>
+                    <button class="refresh-btn" onclick="fetchData()" title="Reload settings" aria-label="Reload settings"><i data-lucide="rotate-cw"></i></button>
                 </div>
             </header>
 
@@ -884,77 +858,74 @@
                 <div class="table-card settings-card">
                     <div class="settings-card-header">
                         <div class="settings-card-header-left">
-                            <div class="stat-icon-sm blue"><i data-lucide="sliders-horizontal"></i></div>
+                            <div class="stat-icon-sm navy"><i data-lucide="sliders-horizontal"></i></div>
                             <div>
-                                <h3>Platform Configuration</h3>
-                                <p>Developer fees, rate margins, and order boundaries</p>
+                                <h3>Fees and limits</h3>
+                                <p>What Velcro charges and how big one order can be</p>
                             </div>
                         </div>
-                        <span class="settings-card-badge">Core Engine</span>
                     </div>
 
                     <!-- Developer Fee Schedule -->
                     <div>
-                        <div class="settings-section-title">Developer Fee Schedule</div>
+                        <div class="settings-section-title">Fees</div>
 
                         <div class="settings-field-group">
                             <div class="settings-label-row">
-                                <label for="fee-input" class="settings-field-label">Switch Platform Fee (%)</label>
+                                <label for="fee-input" class="settings-field-label">Switch fee (%)</label>
                                 <span class="settings-range-badge">0.00% – 10.00%</span>
                             </div>
                             <div class="cfg-input-group">
                                 <input type="number" id="fee-input" placeholder="0.5" step="0.01" min="0" max="10">
                                 <span class="cfg-affix">%</span>
                             </div>
-                            <p class="settings-field-hint">Developer fee charged on Switch network orders.</p>
+                            <p class="settings-field-hint">Charged on orders that go through Switch.</p>
                         </div>
 
                         <div class="settings-field-group">
                             <div class="settings-label-row">
-                                <label for="paj-fee-input" class="settings-field-label">PAJ Developer Fee (%)</label>
+                                <label for="paj-fee-input" class="settings-field-label">PAJ fee (%)</label>
                                 <span class="settings-range-badge">0.00% – 10.00%</span>
                             </div>
                             <div class="cfg-input-group">
                                 <input type="number" id="paj-fee-input" placeholder="0.5" step="0.01" min="0" max="10">
                                 <span class="cfg-affix">%</span>
                             </div>
-                            <p class="settings-field-hint">Fee collected on PAJ orders (in USDC) and credited to your PAJ balance.</p>
+                            <p class="settings-field-hint">Charged on PAJ orders. PAJ credits it to your PAJ balance in USDC.</p>
                         </div>
 
                         <div class="settings-field-group">
                             <div class="settings-label-row">
-                                <label for="paj-margin-input" class="settings-field-label">PAJ Rate Margin (± NGN)</label>
-                                <span class="settings-range-badge">Spread Buffer</span>
+                                <label for="paj-margin-input" class="settings-field-label">PAJ rate margin (₦)</label>
                             </div>
                             <div class="cfg-input-group">
                                 <input type="number" id="paj-margin-input" placeholder="0.0" step="0.5">
                                 <span class="cfg-affix">₦</span>
                             </div>
-                            <p class="settings-field-hint">Spread added to buy rate / deducted from sell rate (0 = exact live rates).</p>
+                            <p class="settings-field-hint">Naira added to PAJ's buy rate and taken off its sell rate. 0 uses PAJ's rate as it is.</p>
                         </div>
                     </div>
 
                     <!-- Transaction Limits -->
                     <div>
-                        <div class="settings-section-title">Trading Limits ($ USD)</div>
+                        <div class="settings-section-title">Order limits</div>
 
                         <div class="settings-field-group">
                             <div class="settings-label-row">
-                                <label for="buy-max-input" class="settings-field-label">Buy Maximum Limit (USD)</label>
-                                <span class="settings-range-badge">On-Ramp Cap</span>
+                                <label for="buy-max-input" class="settings-field-label">Largest buy (₦)</label>
+                                <span class="settings-range-badge">₦1,000 – ₦10,000,000</span>
                             </div>
                             <div class="cfg-input-group">
-                                <span class="cfg-affix is-prefix">$</span>
-                                <input type="number" id="buy-max-input" placeholder="e.g. 10000" min="1000" max="10000000">
-                                <span class="cfg-affix">USD</span>
+                                <span class="cfg-affix is-prefix">₦</span>
+                                <input type="number" id="buy-max-input" placeholder="1000000" min="1000" max="10000000" step="1000">
+                                <span class="cfg-affix">NGN</span>
                             </div>
-                            <p class="settings-field-hint">Maximum buy amount permitted per single order.</p>
+                            <p class="settings-field-hint">The most a customer can pay in naira for one buy.</p>
                         </div>
 
                         <div class="settings-field-group">
                             <div class="settings-label-row">
-                                <span class="settings-field-label">Sell Limits (Off-Ramp USD)</span>
-                                <span class="settings-range-badge">Min / Max</span>
+                                <span class="settings-field-label">Sell size ($ of crypto)</span>
                             </div>
                             <div class="cfg-limits-row">
                                 <div>
@@ -972,7 +943,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <p class="settings-field-hint">Offramp sell boundaries per customer transaction.</p>
+                            <p class="settings-field-hint">Smallest and largest sell per order, in dollars of crypto.</p>
                         </div>
                     </div>
 
@@ -984,7 +955,7 @@
                     <div id="settings-message" class="hidden" style="margin-bottom: 16px; padding: 12px 14px; border-radius: 10px; font-size: 13px; font-weight: 500;"></div>
                     <button class="btn-primary settings-btn-save" id="btn-save-settings" onclick="saveSettings()">
                         <i data-lucide="save"></i>
-                        <span>Save Configuration</span>
+                        <span>Save fees and limits</span>
                     </button>
                 </div>
 
@@ -994,17 +965,16 @@
                         <div class="settings-card-header-left">
                             <div class="stat-icon-sm blue" style="background: #e0f2fe; color: #0284c7;"><i data-lucide="send"></i></div>
                             <div>
-                                <h3>Telegram Real-Time Alerts</h3>
-                                <p>Instant push alerts on every completed order</p>
+                                <h3>Telegram alerts</h3>
+                                <p>A message in Telegram whenever an order completes</p>
                             </div>
                         </div>
-                        <span class="settings-card-badge">Notifications</span>
                     </div>
 
                     <label class="cfg-toggle-card">
                         <div class="cfg-toggle-info">
-                            <span class="cfg-toggle-title">Enable Telegram Alerts</span>
-                            <span class="cfg-toggle-sub">Receive instant notifications when an order completes</span>
+                            <span class="cfg-toggle-title">Send alerts</span>
+                            <span class="cfg-toggle-sub">Turn off to pause alerts without losing the details below</span>
                         </div>
                         <div class="cfg-switch-wrap">
                             <input type="checkbox" id="telegram-alerts-toggle" class="cfg-switch-input">
@@ -1013,26 +983,26 @@
                     </label>
 
                     <div class="settings-field-group">
-                        <label for="telegram-bot-token" class="settings-field-label">Bot Token</label>
+                        <label for="telegram-bot-token" class="settings-field-label">Bot token</label>
                         <div class="cfg-input-group">
-                            <input type="password" id="telegram-bot-token" placeholder="123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ">
+                            <input type="password" id="telegram-bot-token" placeholder="From @BotFather" autocomplete="off">
                         </div>
-                        <p class="settings-field-hint">Provided by @BotFather on Telegram.</p>
+                        <p class="settings-field-hint">Create a bot with @BotFather in Telegram and paste its token.</p>
                     </div>
 
                     <div class="settings-field-group">
-                        <label for="telegram-chat-id" class="settings-field-label">Chat ID or Group ID</label>
+                        <label for="telegram-chat-id" class="settings-field-label">Chat or group ID</label>
                         <div class="cfg-input-group">
                             <input type="text" id="telegram-chat-id" placeholder="e.g. 12345678 or -100123456789">
                         </div>
-                        <p class="settings-field-hint">Your individual Telegram user ID or alert channel ID.</p>
+                        <p class="settings-field-hint">Where alerts go: your user ID, or a group or channel ID (starts with -100).</p>
                     </div>
 
                     <div class="cfg-btn-row">
-                        <button class="btn-primary" onclick="saveTelegramSettings()" style="flex: 1;">Save Telegram</button>
+                        <button class="btn-primary" onclick="saveTelegramSettings()" style="flex: 1;">Save alerts</button>
                         <button class="btn-outline cfg-test-btn" onclick="testTelegramAlert()">
                             <i data-lucide="bell"></i>
-                            <span>Test Alert</span>
+                            <span>Send a test</span>
                         </button>
                     </div>
                     <div id="telegram-message" class="hidden" style="margin-top: 14px; padding: 10px 12px; border-radius: 10px; font-size: 12px; font-weight: 500;"></div>
@@ -1044,22 +1014,21 @@
                         <div class="settings-card-header-left">
                             <div class="stat-icon-sm blue"><i data-lucide="mail"></i></div>
                             <div>
-                                <h3>Email &amp; SMTP Settings</h3>
-                                <p>Receipts, order updates, and customer communications</p>
+                                <h3>Email sending</h3>
+                                <p>Receipts, sign-in codes and order updates. Mailhive is used first, SMTP if it fails.</p>
                             </div>
                         </div>
-                        <span class="settings-card-badge">Transactional</span>
                     </div>
 
                     <div class="cfg-row-2">
                         <div class="settings-field-group">
-                            <label for="smtp-host" class="settings-field-label">SMTP Host</label>
+                            <label for="smtp-host" class="settings-field-label">SMTP host</label>
                             <div class="cfg-input-group">
                                 <input type="text" id="smtp-host" placeholder="mail.usevelcro.com">
                             </div>
                         </div>
                         <div class="settings-field-group">
-                            <label for="smtp-port" class="settings-field-label">SMTP Port</label>
+                            <label for="smtp-port" class="settings-field-label">SMTP port</label>
                             <div class="cfg-input-group">
                                 <input type="number" id="smtp-port" placeholder="587">
                             </div>
@@ -1068,13 +1037,13 @@
 
                     <div class="cfg-row-2">
                         <div class="settings-field-group">
-                            <label for="smtp-from" class="settings-field-label">Sender Email (From)</label>
+                            <label for="smtp-from" class="settings-field-label">Send from</label>
                             <div class="cfg-input-group">
                                 <input type="text" id="smtp-from" placeholder="noreply@usevelcro.com">
                             </div>
                         </div>
                         <div class="settings-field-group">
-                            <label for="smtp-user" class="settings-field-label">SMTP Username</label>
+                            <label for="smtp-user" class="settings-field-label">SMTP username</label>
                             <div class="cfg-input-group">
                                 <input type="text" id="smtp-user" placeholder="user@usevelcro.com">
                             </div>
@@ -1082,7 +1051,7 @@
                     </div>
 
                     <div class="settings-field-group">
-                        <label for="smtp-pass" class="settings-field-label">SMTP Password</label>
+                        <label for="smtp-pass" class="settings-field-label">SMTP password</label>
                         <div class="cfg-input-group">
                             <input type="password" id="smtp-pass" placeholder="••••••••">
                         </div>
@@ -1090,27 +1059,27 @@
 
                     <div class="settings-field-group">
                         <div class="settings-label-row">
-                            <label for="mailhive-api-key" class="settings-field-label">Mailhive API Key</label>
+                            <label for="mailhive-api-key" class="settings-field-label">Mailhive API key</label>
                             <span class="settings-range-badge">Optional</span>
                         </div>
                         <div class="cfg-input-group">
-                            <input type="password" id="mailhive-api-key" placeholder="Optional: Mailhive Africa API key">
+                            <input type="password" id="mailhive-api-key" placeholder="mhs_…" autocomplete="off">
                         </div>
                         <p id="mailhive-key-note" style="display: none; color: var(--text-secondary); font-size: 12px; margin-top: 6px;">Using the key from the server .env file (MAILHIVE_API_KEY). A key saved here is only used when .env has none.</p>
                     </div>
 
-                    <button class="btn-primary" onclick="saveEmailSettings()" style="width: 100%;">Save Email Settings</button>
+                    <button class="btn-primary" onclick="saveEmailSettings()" style="width: 100%;">Save email settings</button>
 
                     <div class="cfg-test-drawer">
-                        <label for="test-email-target" class="settings-field-label">Test Email Delivery</label>
+                        <label for="test-email-target" class="settings-field-label">Send a test email to</label>
                         <div class="cfg-test-row">
                             <div class="cfg-input-group" style="flex: 1;">
                                 <span class="cfg-affix is-prefix"><i data-lucide="mail" class="ico-sm"></i></span>
-                                <input type="email" id="test-email-target" placeholder="shehukamal6@gmail.com">
+                                <input type="email" id="test-email-target" placeholder="you@example.com">
                             </div>
                             <button class="btn-outline cfg-test-btn" onclick="sendTestEmail()" id="btn-test-email">
                                 <i data-lucide="send"></i>
-                                <span>Send Test</span>
+                                <span>Send test</span>
                             </button>
                         </div>
                     </div>
@@ -1121,13 +1090,12 @@
                 <div class="table-card settings-card">
                     <div class="settings-card-header">
                         <div class="settings-card-header-left">
-                            <div class="stat-icon-sm purple"><i data-lucide="shield-check"></i></div>
+                            <div class="stat-icon-sm navy"><i data-lucide="shield-check"></i></div>
                             <div>
-                                <h3>PAJ Integration</h3>
-                                <p>Solana on-ramp provider session</p>
+                                <h3>PAJ session</h3>
+                                <p>PAJ orders need a signed-in session. Sign in again when it expires.</p>
                             </div>
                         </div>
-                        <span class="settings-card-badge">Solana Rails</span>
                     </div>
 
                     <!-- Status Indicator -->
@@ -1143,7 +1111,7 @@
 
                     <!-- Email -->
                     <div class="settings-field-group">
-                        <label for="paj-email-input" class="settings-field-label">Registered Email</label>
+                        <label for="paj-email-input" class="settings-field-label">PAJ account email</label>
                         <div class="paj-email-row">
                             <div class="cfg-input-group" style="flex: 1;">
                                 <span class="cfg-affix is-prefix"><i data-lucide="mail" class="ico-sm"></i></span>
@@ -1151,7 +1119,7 @@
                             </div>
                             <button class="btn-primary paj-save-btn" id="paj-save-email-btn" onclick="savePajEmail()">Save</button>
                         </div>
-                        <p class="settings-field-hint">OTP will be sent to this email address.</p>
+                        <p class="settings-field-hint">PAJ sends the sign-in code here.</p>
                     </div>
 
                     <!-- Inline Message -->
@@ -1161,9 +1129,9 @@
                     <div id="paj-otp-section" class="hidden paj-otp-card">
                         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
                             <i data-lucide="key-round" style="width: 16px; height: 16px; color: #a16207;"></i>
-                            <span style="font-size: 12px; font-weight: 700; color: #854d0e;">OTP Verification</span>
+                            <span style="font-size: 12px; font-weight: 700; color: #854d0e;">Enter the code</span>
                         </div>
-                        <p style="font-size: 12px; color: #a16207; margin-bottom: 12px;">Enter the 4-digit code sent to your email.</p>
+                        <p style="font-size: 12px; color: #a16207; margin-bottom: 12px;">PAJ emailed you a 4-digit code.</p>
                         <div class="paj-otp-row">
                             <input type="text" id="paj-otp-input" placeholder="0000" maxlength="4" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 4)" class="paj-digit-input">
                             <button class="btn-primary paj-verify-btn" id="paj-verify-btn" onclick="verifyPajOtp()">Verify</button>
@@ -1174,7 +1142,7 @@
                     <div class="cfg-btn-row">
                         <button class="btn-primary" id="paj-initiate-btn" onclick="initiatePajSession()" style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;">
                             <i data-lucide="send" style="width: 16px; height: 16px;"></i>
-                            <span>Initiate Session</span>
+                            <span>Sign in to PAJ</span>
                         </button>
                         <button class="refresh-btn cfg-icon-btn" onclick="fetchPajSession()" title="Refresh">
                             <i data-lucide="rotate-cw"></i>
@@ -1189,46 +1157,45 @@
                     <div class="settings-card-header-left">
                         <div class="stat-icon-sm green"><i data-lucide="wallet-2"></i></div>
                         <div>
-                            <h3>Switch API Withdrawal</h3>
-                            <p>Withdraw any remaining Switch fees to your whitelisted address. PAJ fees are not included.</p>
+                            <h3>Withdraw Switch fees</h3>
+                            <p>Sends the Switch fees still held for you to your approved wallet. PAJ fees aren't included.</p>
                         </div>
                     </div>
-                    <span class="settings-card-badge">Solana Treasury</span>
                 </div>
 
                 <div class="cfg-treasury-panel">
                     <div class="cfg-treasury-top">
                         <button id="btn-withdraw-otp" onclick="requestWithdrawOTP()" title="Request OTP for withdrawal" class="btn-primary cfg-withdraw-trigger">
                             <i data-lucide="arrow-up-right"></i>
-                            <span>Withdraw Switch Fees to Solana</span>
+                            <span>Withdraw to wallet</span>
                         </button>
                         <div class="cfg-recipient-wrap">
-                            <span class="cfg-recipient-label">Whitelisted Recipient:</span>
+                            <span class="cfg-recipient-label">Goes to:</span>
                             <code id="withdraw-recipient-display" class="sol-recipient-badge">—</code>
                         </div>
                     </div>
 
                     <div id="withdraw-security-banner" class="hidden cfg-alert-banner is-danger">
-                        🚫 Withdrawal BLOCKED — This recipient is NOT in your allowed whitelist.
+                        Withdrawals are blocked: this wallet isn't in WITHDRAWAL_ALLOWED_RECIPIENTS in the server's .env.
                     </div>
 
                     <!-- OTP Section -->
                     <div id="withdraw-otp-section" class="hidden cfg-otp-drawer">
                         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
                             <i data-lucide="mail" style="width: 18px; height: 18px; color: #a16207;"></i>
-                            <span style="font-size: 13px; font-weight: 700; color: #854d0e;">2FA Authorization Required</span>
+                            <span style="font-size: 13px; font-weight: 700; color: #854d0e;">Enter the code</span>
                         </div>
-                        <p style="font-size: 12.5px; color: #a16207; margin-bottom: 14px;">A 6-digit verification code was dispatched to your admin email. Enter it below to release the payout.</p>
+                        <p style="font-size: 12.5px; color: #a16207; margin-bottom: 14px;">We emailed a 6-digit code to the admin email. It expires in 5 minutes.</p>
                         <div class="cfg-withdraw-otp-row">
                             <input type="text" id="withdraw-otp-input" placeholder="000000" maxlength="10" class="paj-digit-input" style="max-width: 200px;">
-                            <button class="btn-primary" id="btn-withdraw-confirm" onclick="confirmWithdrawal()" style="width: auto; padding: 0 20px;">Confirm Withdrawal</button>
+                            <button class="btn-primary" id="btn-withdraw-confirm" onclick="confirmWithdrawal()" style="width: auto; padding: 0 20px;">Withdraw</button>
                             <button onclick="cancelWithdrawal()" class="btn-secondary" style="width: auto; padding: 0 16px;">Cancel</button>
                         </div>
                         <p id="withdraw-otp-status" style="font-size: 12px; margin-top: 10px; font-weight: 600;"></p>
                     </div>
 
                     <p class="cfg-whitelist-notice">
-                        ⚠️ Ensure the recipient address matches your intended wallet. To change it, update the <code>DEVELOPER_RECIPIENT</code> variable in your server's <code>.env</code> file and restart the platform.
+                        To change the wallet, edit <code>DEVELOPER_RECIPIENT</code> in the server's <code>.env</code>.
                     </p>
                 </div>
             </div>
@@ -1239,55 +1206,45 @@
                     <div class="settings-card-header-left">
                         <div class="stat-icon-sm amber"><i data-lucide="wrench"></i></div>
                         <div>
-                            <h3>System Diagnostics &amp; Maintenance</h3>
-                            <p>Data consistency tools, transaction remediation, and security audit log</p>
+                            <h3>Repair tools</h3>
+                            <p>One-off fixes for old data. Each is safe to run more than once.</p>
                         </div>
                     </div>
-                    <span class="settings-card-badge">Maintenance</span>
                 </div>
                 <div class="cfg-maint-grid">
                     <div class="cfg-maint-tile">
                         <div class="cfg-maint-tile-head">
                             <div class="cfg-maint-icon is-purple"><i data-lucide="tag"></i></div>
-                            <span class="cfg-maint-title">Fix PAJ Channels</span>
+                            <span class="cfg-maint-title">Tag old PAJ orders</span>
                         </div>
-                        <p class="cfg-maint-desc">Retroactively tag old PAJ transactions that were incorrectly saved with <code>channel: 'BANK'</code>.</p>
-                        <button class="btn-secondary cfg-maint-btn" onclick="fixPajChannels()" id="fix-paj-btn">Fix PAJ Channels</button>
+                        <p class="cfg-maint-desc">Marks old PAJ orders that were saved as Switch (<code>BANK</code>) as PAJ.</p>
+                        <button class="btn-secondary cfg-maint-btn" onclick="fixPajChannels()" id="fix-paj-btn">Run</button>
                         <p id="fix-paj-status" style="font-size: 12px; margin-top: 8px; display: none;"></p>
                     </div>
                     <div class="cfg-maint-tile">
                         <div class="cfg-maint-tile-head">
                             <div class="cfg-maint-icon is-amber"><i data-lucide="tags"></i></div>
-                            <span class="cfg-maint-title">Fix PAJ Statuses</span>
+                            <span class="cfg-maint-title">Fix old PAJ statuses</span>
                         </div>
-                        <p class="cfg-maint-desc">Map old raw PAJ statuses (INIT, PAID) to generic statuses (AWAITING_DEPOSIT, DETECTED).</p>
-                        <button class="btn-secondary cfg-maint-btn" onclick="fixPajStatuses()" id="fix-paj-status-btn">Fix PAJ Statuses</button>
+                        <p class="cfg-maint-desc">Turns PAJ's own words (INIT, PAID) into ours (Awaiting deposit, Detected).</p>
+                        <button class="btn-secondary cfg-maint-btn" onclick="fixPajStatuses()" id="fix-paj-status-btn">Run</button>
                         <p id="fix-paj-status-result" style="font-size: 12px; margin-top: 8px; display: none;"></p>
                     </div>
                     <div class="cfg-maint-tile">
                         <div class="cfg-maint-tile-head">
-                            <div class="cfg-maint-icon is-blue"><i data-lucide="refresh-cw"></i></div>
-                            <span class="cfg-maint-title">Refresh All Data</span>
+                            <div class="cfg-maint-icon is-blue"><i data-lucide="wallet"></i></div>
+                            <span class="cfg-maint-title">Fill in missing wallets</span>
                         </div>
-                        <p class="cfg-maint-desc">Pull the latest transactions, users, stats, and settings directly from the server.</p>
-                        <button class="btn-primary cfg-maint-btn" onclick="fetchData()">Refresh Data</button>
-                    </div>
-                    <div class="cfg-maint-tile">
-                        <div class="cfg-maint-tile-head">
-                            <div class="cfg-maint-icon is-red"><i data-lucide="shield-alert"></i></div>
-                            <span class="cfg-maint-title">Security Audit Log</span>
-                        </div>
-                        <p class="cfg-maint-desc">View recent administrative actions, authentication attempts, and withdrawal logs.</p>
-                        <button class="btn-secondary cfg-maint-btn" onclick="switchSection('audit'); fetchAuditLog()">View Audit Log</button>
-                        <div id="audit-log-container" style="margin-top: 12px; max-height: 200px; overflow-y: auto; font-size: 11px; display: none;"></div>
+                        <p class="cfg-maint-desc">Copies the customer's wallet onto older orders that only had it inside the provider's details, so they show up under that customer.</p>
+                        <button class="btn-secondary cfg-maint-btn" onclick="runFixWalletAddresses()" id="btn-fix-wallets">Run</button>
                     </div>
                     <div class="cfg-maint-tile">
                         <div class="cfg-maint-tile-head">
                             <div class="cfg-maint-icon is-red"><i data-lucide="user-x"></i></div>
-                            <span class="cfg-maint-title">Purge Spam Accounts</span>
+                            <span class="cfg-maint-title">Remove spam sign-ups</span>
                         </div>
-                        <p class="cfg-maint-desc">Clean out bot accounts and unpaid spam orders registered with disposable domains (e.g. <code>@fldubai.com</code>).</p>
-                        <button class="btn-secondary cfg-maint-btn" onclick="cleanSpamAccounts()" id="clean-spam-btn" style="border-color: rgba(239, 68, 68, 0.4); color: #ef4444;">Purge Spam Accounts</button>
+                        <p class="cfg-maint-desc">Deletes merchants, store customers and referrers with an email at one spam domain (like <code>fldubai.com</code>), and their unpaid orders. Completed orders are kept. Common providers such as Gmail are refused.</p>
+                        <button class="btn-secondary cfg-maint-btn" onclick="cleanSpamAccounts()" id="clean-spam-btn" style="border-color: rgba(239, 68, 68, 0.4); color: #ef4444;">Remove…</button>
                         <p id="clean-spam-status" style="font-size: 12px; margin-top: 8px; display: none;"></p>
                     </div>
                 </div>
@@ -1298,11 +1255,17 @@
         <div id="section-analytics" class="view-content">
             <header>
                 <div class="header-title">
-                    <h1>Analytics & Profit</h1>
-                    <p>Revenue calculated at 0.5% per successful transaction. Input costs to see net profit.</p>
+                    <h1>Analytics</h1>
+                    <p>Estimated fee income from completed orders. Store orders use the fee they were placed with; the rest use today's fee settings.</p>
                 </div>
                 <div class="header-actions">
-                    <button class="refresh-btn" onclick="fetchData()"><i data-lucide="rotate-cw"></i></button>
+                    <select id="analytics-period" class="period-select" onchange="renderAnalytics()" aria-label="Period">
+                        <option value="30">Last 30 days</option>
+                        <option value="7">Last 7 days</option>
+                        <option value="90">Last 90 days</option>
+                        <option value="all">All loaded orders</option>
+                    </select>
+                    <button class="refresh-btn" onclick="fetchData()" title="Refresh" aria-label="Refresh"><i data-lucide="rotate-cw"></i></button>
                 </div>
             </header>
 
@@ -1311,33 +1274,33 @@
                 <div class="stat-card-sm">
                     <div class="stat-icon-sm green"><i data-lucide="banknote"></i></div>
                     <div class="stat-info-sm">
-                        <h4>Total Revenue</h4>
+                        <h4>Fee income</h4>
                         <span id="analytic-total-revenue">$0.00</span>
-                        <div class="stat-sub">Fees + Platform cuts</div>
+                        <div class="stat-sub" id="analytic-total-sub"></div>
                     </div>
                 </div>
                 <div class="stat-card-sm">
-                    <div class="stat-icon-sm purple"><i data-lucide="zap"></i></div>
+                    <div class="stat-icon-sm navy"><i data-lucide="repeat"></i></div>
                     <div class="stat-info-sm">
-                        <h4>PAJ Revenue</h4>
-                        <span id="analytic-paj-revenue">$0.00</span>
-                        <div class="stat-sub">Solana onramp fees</div>
-                    </div>
-                </div>
-                <div class="stat-card-sm">
-                    <div class="stat-icon-sm blue"><i data-lucide="repeat"></i></div>
-                    <div class="stat-info-sm">
-                        <h4>Switch Revenue</h4>
+                        <h4>Switch</h4>
                         <span id="analytic-switch-revenue">$0.00</span>
-                        <div class="stat-sub">Switch channel fees</div>
+                        <div class="stat-sub" id="analytic-switch-sub"></div>
                     </div>
                 </div>
                 <div class="stat-card-sm">
-                    <div class="stat-icon-sm teal"><i data-lucide="calculator"></i></div>
+                    <div class="stat-icon-sm navy"><i data-lucide="zap"></i></div>
                     <div class="stat-info-sm">
-                        <h4>Avg Tx Size</h4>
-                        <span id="analytic-avg-tx">$0.00</span>
-                        <div class="stat-sub">Per transaction</div>
+                        <h4>PAJ</h4>
+                        <span id="analytic-paj-revenue">$0.00</span>
+                        <div class="stat-sub" id="analytic-paj-sub"></div>
+                    </div>
+                </div>
+                <div class="stat-card-sm">
+                    <div class="stat-icon-sm navy"><i data-lucide="bitcoin"></i></div>
+                    <div class="stat-info-sm">
+                        <h4>HostFi</h4>
+                        <span id="analytic-hostfi-revenue">$0.00</span>
+                        <div class="stat-sub" id="analytic-hostfi-sub"></div>
                     </div>
                 </div>
             </div>
@@ -1345,47 +1308,47 @@
             <div class="analytics-grid">
                 <!-- Cost Calculator -->
                 <div class="analytics-card">
-                    <h3>Cost & Profit Calculator</h3>
-                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">Input your monthly operational costs to calculate true net profit. Costs are saved in your browser.</p>
+                    <h3>Profit calculator</h3>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">Enter what you spend per month. Costs are scaled to the period above and saved in this browser only.</p>
 
                     <div class="cost-row">
                         <div>
-                            <div class="cost-label">Switch API Costs</div>
-                            <div class="cost-desc">Developer fees paid to Switch</div>
+                            <div class="cost-label">Switch</div>
+                            <div class="cost-desc">Anything Switch bills you</div>
                         </div>
                         <input type="number" id="cost-switch" class="cost-input" placeholder="0" oninput="calculateProfit()">
                     </div>
                     <div class="cost-row">
                         <div>
-                            <div class="cost-label">PAJ API Costs</div>
-                            <div class="cost-desc">Fees paid to PAJ provider</div>
+                            <div class="cost-label">PAJ</div>
+                            <div class="cost-desc">Anything PAJ bills you</div>
                         </div>
                         <input type="number" id="cost-paj" class="cost-input" placeholder="0" oninput="calculateProfit()">
                     </div>
                     <div class="cost-row">
                         <div>
                             <div class="cost-label">Infrastructure</div>
-                            <div class="cost-desc">Server, domain, hosting</div>
+                            <div class="cost-desc">Hosting, domains, email</div>
                         </div>
                         <input type="number" id="cost-infra" class="cost-input" placeholder="0" oninput="calculateProfit()">
                     </div>
                     <div class="cost-row">
                         <div>
-                            <div class="cost-label">Marketing / Ads</div>
-                            <div class="cost-desc">User acquisition spend</div>
+                            <div class="cost-label">Marketing</div>
+                            <div class="cost-desc">Ads and promotions</div>
                         </div>
                         <input type="number" id="cost-marketing" class="cost-input" placeholder="0" oninput="calculateProfit()">
                     </div>
                     <div class="cost-row">
                         <div>
-                            <div class="cost-label">Other Costs</div>
-                            <div class="cost-desc">Miscellaneous expenses</div>
+                            <div class="cost-label">Other</div>
+                            <div class="cost-desc">Everything else</div>
                         </div>
                         <input type="number" id="cost-other" class="cost-input" placeholder="0" oninput="calculateProfit()">
                     </div>
 
                     <div class="profit-box">
-                        <h4>Net Profit</h4>
+                        <h4 id="profit-title">Net profit</h4>
                         <div class="profit-value" id="profit-net">$0.00</div>
                         <div class="profit-margin" id="profit-margin">0% margin</div>
                     </div>
@@ -1394,13 +1357,13 @@
                 <!-- Breakdown -->
                 <div>
                     <div class="analytics-card" style="margin-bottom: 20px;">
-                        <h3>Status Breakdown</h3>
+                        <h3>Orders by status <small>all time</small></h3>
                         <div id="status-breakdown">
                             <!-- Filled by JS -->
                         </div>
                     </div>
                     <div class="analytics-card">
-                        <h3>Channel Breakdown</h3>
+                        <h3>Orders by provider <small>all time</small></h3>
                         <div id="channel-breakdown">
                             <!-- Filled by JS -->
                         </div>
@@ -1413,36 +1376,24 @@
         <div id="section-api-tools" class="view-content">
             <header>
                 <div class="header-title">
-                    <h1>API Tools & Compliance Hub</h1>
-                    <p>Direct testing & screening utilities for Switch API and PAJ Ramp endpoints.</p>
-                </div>
-                <div class="header-actions" style="flex-wrap: wrap; gap: 8px;">
-                    <button class="btn-primary" onclick="runFixPajChannels()" id="btn-fix-paj-channels" style="background: rgba(124, 58, 237, 0.15); color: #7c3aed; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(124, 58, 237, 0.3);">
-                        <i data-lucide="tag" style="width: 14px; height: 14px;"></i> Fix PAJ Channels
-                    </button>
-                    <button class="btn-primary" onclick="runFixPajStatuses()" id="btn-fix-paj-statuses" style="background: rgba(124, 58, 237, 0.15); color: #7c3aed; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(124, 58, 237, 0.3);">
-                        <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Remap PAJ Statuses
-                    </button>
-                    <button class="btn-primary" onclick="runFixWalletAddresses()" id="btn-fix-wallets" style="background: var(--velcro-navy); color: #fff; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 10px;">
-                        <i data-lucide="wrench" style="width: 14px; height: 14px;"></i> Sync Missing Wallets
-                    </button>
-                    <button class="refresh-btn" onclick="fetchData()"><i data-lucide="rotate-cw"></i></button>
+                    <h1>API tools</h1>
+                    <p>Screen a wallet or person, check a bank account, look up an order's live status, or get a live rate.</p>
                 </div>
             </header>
 
             <!-- Navigation Tabs for the 4 Tools -->
             <div class="api-tabs-scroll">
                 <button class="api-tab active" onclick="switchApiTool('aml')" id="tab-tool-aml" style="padding: 8px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; border: 1px solid var(--border); background: var(--velcro-navy); color: #fff; display: inline-flex; align-items: center; gap: 8px;">
-                    <i data-lucide="shield-check" style="width: 16px; height: 16px;"></i> AML Screening
+                    <i data-lucide="shield-check" style="width: 16px; height: 16px;"></i> AML screening
                 </button>
                 <button class="api-tab" onclick="switchApiTool('bank')" id="tab-tool-bank" style="padding: 8px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-main); display: inline-flex; align-items: center; gap: 8px;">
-                    <i data-lucide="landmark" style="width: 16px; height: 16px;"></i> Account Resolver
+                    <i data-lucide="landmark" style="width: 16px; height: 16px;"></i> Bank account check
                 </button>
                 <button class="api-tab" onclick="switchApiTool('status')" id="tab-tool-status" style="padding: 8px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-main); display: inline-flex; align-items: center; gap: 8px;">
-                    <i data-lucide="activity" style="width: 16px; height: 16px;"></i> Live Status Lookup
+                    <i data-lucide="activity" style="width: 16px; height: 16px;"></i> Order status
                 </button>
                 <button class="api-tab" onclick="switchApiTool('quote')" id="tab-tool-quote" style="padding: 8px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-main); display: inline-flex; align-items: center; gap: 8px;">
-                    <i data-lucide="calculator" style="width: 16px; height: 16px;"></i> Live Rate & Quote
+                    <i data-lucide="calculator" style="width: 16px; height: 16px;"></i> Live rate
                 </button>
             </div>
 
@@ -1453,15 +1404,15 @@
                         <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
                             <div class="stat-icon-sm blue"><i data-lucide="shield-alert"></i></div>
                             <div>
-                                <h3 style="font-size: 16px; font-weight: 700; color: var(--text-main);">Screen Subject</h3>
-                                <p style="font-size: 12px; color: var(--text-secondary);">Verify wallet or entity against global sanctions and PEP lists</p>
+                                <h3 style="font-size: 16px; font-weight: 700; color: var(--text-main);">Screen a wallet, person or business</h3>
+                                <p style="font-size: 12px; color: var(--text-secondary);">Checks sanctions and politically exposed person lists through Switch</p>
                             </div>
                         </div>
 
                         <!-- Type Select -->
                         <div style="margin-bottom: 16px;">
-                            <label style="font-size: 12px; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 6px;">SCREENING TYPE</label>
-                            <div style="display: flex; gap: 14px;">
+                            <label style="font-size: 12px; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 6px;">WHAT TO SCREEN</label>
+                            <div class="radio-row">
                                 <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; color: var(--text-main);">
                                     <input type="radio" name="aml_type" value="CRYPTO_WALLET" checked onchange="toggleAmlFields()"> Crypto Wallet
                                 </label>
@@ -1763,7 +1714,7 @@
     <div id="tx-modal" onclick="if(event.target === this) closeTxModal()" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 20px;">
         <div class="tx-modal-content">
             <button onclick="closeTxModal()" aria-label="Close" style="position: absolute; top: 20px; right: 20px; background: none; border: none; cursor: pointer; color: var(--text-main);"><i data-lucide="x"></i></button>
-            <h2 style="margin-bottom: 5px;">Transaction Details</h2>
+            <h2 style="margin-bottom: 5px;">Order details</h2>
             <div class="tx-modal-info">
                 <div>
                     <span>Status</span>
@@ -1777,11 +1728,11 @@
                     <b id="modal-amount">$0</b>
                 </div>
                 <div>
-                    <span>Type</span>
-                    <b id="modal-type">ONRAMP</b>
+                    <span>Order</span>
+                    <b id="modal-type">-</b>
                 </div>
                 <div>
-                    <span>Channel</span>
+                    <span>Provider</span>
                     <b id="modal-channel">-</b>
                 </div>
                 <div>
@@ -1789,6 +1740,7 @@
                     <b id="modal-origin">-</b>
                 </div>
             </div>
+            <div id="modal-warnings" style="display: none;"></div>
             <!-- Amount Breakdown -->
             <div style="margin-bottom: 20px; border: 1px solid var(--border); border-radius: 12px; padding: 16px; background: var(--bg-light);">
                 <label style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 12px;">Amount Breakdown</label>
@@ -1812,11 +1764,11 @@
             </div>
             <div style="margin-bottom: 20px;" id="modal-email-wrap">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                    <label style="font-size: 12px; color: var(--text-secondary); margin: 0; font-weight: 600;">USER EMAIL &amp; RECEIPT</label>
+                    <label style="font-size: 12px; color: var(--text-secondary); margin: 0; font-weight: 600;">CUSTOMER EMAIL AND RECEIPT</label>
                     <span id="modal-receipt-badge" style="font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: rgba(100,100,100,0.1); color: var(--text-secondary);">Receipt: Not sent</span>
                 </div>
                 <div style="display: flex; gap: 8px; align-items: center;">
-                    <input type="email" id="modal-email-input" placeholder="Enter user email..." style="flex: 1; margin-bottom: 0; padding: 8px 12px; font-size: 13px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text-main);">
+                    <input type="email" id="modal-email-input" placeholder="customer@example.com" style="flex: 1; margin-bottom: 0; padding: 8px 12px; font-size: 13px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text-main);">
                     <button id="modal-send-receipt-btn" onclick="sendReceiptFromModal()" class="btn-primary" style="padding: 8px 14px; font-size: 12px; height: auto; white-space: nowrap; border-radius: 8px; display: inline-flex; align-items: center; gap: 5px;">
                         <i data-lucide="mail" style="width: 14px; height: 14px;"></i> Send Receipt
                     </button>
@@ -1825,7 +1777,7 @@
             </div>
             <div style="margin-bottom: 20px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                    <label style="font-size: 12px; color: var(--text-secondary); margin: 0;">TX HASH</label>
+                    <label style="font-size: 12px; color: var(--text-secondary); margin: 0;">TRANSACTION HASH</label>
                     <button id="modal-copy-hash-btn" onclick="copyElementText('modal-hash-link')" class="btn-view" style="padding: 2px 8px; font-size: 11px;">Copy</button>
                 </div>
                 <a id="modal-hash-link" href="#" target="_blank" style="color: var(--primary-link); font-size: 12px; word-break: break-all; display: block; margin-bottom: 4px;">-</a>
@@ -1839,7 +1791,7 @@
             <!-- ONRAMP Details -->
             <div id="modal-onramp-details" style="display: none; margin-bottom: 20px;">
                 <div style="border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 12px;">
-                    <label style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 8px;">Crypto Received</label>
+                    <label style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 8px;">Crypto delivered</label>
                     <div style="font-size: 18px; font-weight: 700; color: var(--text-main); margin-bottom: 4px;">
                         <span id="modal-crypto-amount">-</span> <span id="modal-crypto-asset">-</span>
                     </div>
@@ -1847,7 +1799,7 @@
                 </div>
                 <div style="margin-bottom: 12px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                        <label style="font-size: 12px; color: var(--text-secondary); margin: 0;">DESTINATION WALLET</label>
+                        <label style="font-size: 12px; color: var(--text-secondary); margin: 0;">CUSTOMER'S WALLET</label>
                         <div style="display: flex; gap: 6px;">
                             <button onclick="copyElementText('modal-wallet-address')" class="btn-view" style="padding: 2px 8px; font-size: 11px;">Copy</button>
                             <button id="modal-aml-screen-btn" onclick="openAmlForWallet()" class="btn-view" style="padding: 2px 8px; font-size: 11px; background: rgba(13,13,89,0.08); color: var(--velcro-navy); border: 1px solid rgba(13,13,89,0.2);">🛡️ Screen AML</button>
@@ -1856,7 +1808,7 @@
                     <div id="modal-wallet-address" style="background: var(--code-bg); color: var(--text-main); padding: 8px; border-radius: 6px; font-size: 13px; word-break: break-all; font-family: monospace;">-</div>
                 </div>
                 <div style="border: 1px solid var(--border); border-radius: 8px; padding: 12px;">
-                    <label style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 8px;">Deposit Bank (User sent fiat here)</label>
+                    <label style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 8px;">Deposit bank (customer pays here)</label>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 13px;">
                         <div><span style="color: var(--text-secondary);">Bank:</span> <b id="modal-deposit-bank">-</b></div>
                         <div><span style="color: var(--text-secondary);">Account #:</span> <b id="modal-deposit-number">-</b></div>
@@ -1868,7 +1820,7 @@
             <div id="modal-offramp-details" style="display: none; margin-bottom: 20px;">
                 <div style="margin-bottom: 12px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                        <label style="font-size: 12px; color: var(--text-secondary); margin: 0;">DEPOSIT ADDRESS (User sent crypto here)</label>
+                        <label style="font-size: 12px; color: var(--text-secondary); margin: 0;">DEPOSIT ADDRESS (customer sends crypto here)</label>
                         <button onclick="copyElementText('modal-deposit-address')" class="btn-view" style="padding: 2px 8px; font-size: 11px;">Copy</button>
                     </div>
                     <div id="modal-deposit-address" style="background: var(--code-bg); color: var(--text-main); padding: 8px; border-radius: 6px; font-size: 13px; word-break: break-all; font-family: monospace;">-</div>
@@ -1878,7 +1830,7 @@
                     </a>
                 </div>
                 <div style="border: 1px solid var(--border); border-radius: 8px; padding: 12px;">
-                    <label style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 8px;">Beneficiary Bank (Fiat sent here)</label>
+                    <label style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 8px;">Payout bank (we pay the customer here)</label>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 13px;">
                         <div><span style="color: var(--text-secondary);">Bank:</span> <b id="modal-beneficiary-bank">-</b></div>
                         <div><span style="color: var(--text-secondary);">Account #:</span> <b id="modal-beneficiary-number">-</b></div>
@@ -1902,19 +1854,28 @@
             </div>
             <!-- Admin Confirm Section -->
             <div id="modal-confirm-section" style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); display: none;">
-                <label style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 8px;">Admin Actions</label>
-                <div id="modal-hash-input-wrap" style="margin-bottom: 12px; display: none;">
-                    <label style="font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 4px;">Transaction Hash (TxID / Signature)</label>
-                    <input type="text" id="modal-hash-input" placeholder="0x... or tx hash" style="margin-bottom: 0; font-family: monospace;">
+                <label style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 8px;">Fix this order</label>
+                <div id="modal-hash-input-wrap" style="margin-bottom: 12px;">
+                    <label for="modal-hash-input" style="font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 4px;">Transaction hash <span id="modal-hash-hint">(optional)</span></label>
+                    <input type="text" id="modal-hash-input" placeholder="0x… or Solana signature" style="margin-bottom: 0; font-family: monospace;">
                 </div>
-                <div class="modal-btn-row" style="display: flex; gap: 10px;">
-                    <button id="modal-confirm-btn" onclick="confirmTransactionFromModal()" class="btn-primary" style="padding: 12px; font-size: 13px;">
-                        Confirm Transaction
-                    </button>
-                    <button id="modal-force-confirm-btn" onclick="forceConfirmFromModal()" style="background: var(--input-bg); border: 1px solid var(--border); padding: 12px; border-radius: 12px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--text-main);">
-                        Force Confirm
-                    </button>
+                <div id="modal-provider-check">
+                    <p class="modal-help">Asks the provider to look for the customer's payment now. The status comes from their answer; this never marks an order paid by itself.</p>
+                    <button id="modal-confirm-btn" onclick="confirmTransactionFromModal()" class="btn-primary" style="padding: 12px; font-size: 13px;">Ask provider to check payment</button>
                 </div>
+                <details class="manual-status">
+                    <summary>Set the status by hand</summary>
+                    <p class="modal-help">Only after you've checked the provider's own dashboard. This changes Velcro's record only; no money moves. Completed sends the customer a receipt.</p>
+                    <div class="manual-status-row">
+                        <select id="modal-manual-status" aria-label="New status">
+                            <option value="COMPLETED">Completed</option>
+                            <option value="FAILED">Failed</option>
+                            <option value="CANCELLED">Cancelled</option>
+                            <option value="EXPIRED">Expired</option>
+                        </select>
+                        <button id="modal-manual-btn" onclick="setStatusManually()" class="btn-secondary">Save status</button>
+                    </div>
+                </details>
                 <p id="modal-confirm-status" style="font-size: 12px; margin-top: 8px; display: none; word-break: break-word;"></p>
             </div>
         </div>
@@ -2119,6 +2080,6 @@
         </div>
     </div>
 
-    <script src="admin.js?v=28"></script>
+    <script src="admin.js?v=30"></script>
 </body>
 </html>

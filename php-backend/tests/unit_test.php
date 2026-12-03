@@ -141,6 +141,32 @@ $offrampSwitchUsdt = calculateTxVolumes([
 assertEquals(50.0, $offrampSwitchUsdt['usd'], 'Switch OFFRAMP USDT uses amount as USD');
 assertEquals(75000.0, $offrampSwitchUsdt['ngn'], 'Switch OFFRAMP uses destination_amount as NGN');
 
+// A real Switch sell row: currency is the payout fiat and the asset is "chain:coin".
+$offrampSwitchReal = calculateTxVolumes([
+    'type' => 'OFFRAMP',
+    'channel' => 'BANK',
+    'reference' => 'fdbafb37-e743-4d76-bfa8-06707fce6d64',
+    'amount' => 50,
+    'rate' => 1436,
+    'destination_amount' => 71800,
+    'asset' => 'solana:usdt',
+    'currency' => 'NGN',
+    'destination_currency' => 'NGN',
+]);
+assertEquals(50.0, $offrampSwitchReal['usd'], 'Switch sell with currency NGN is not mistaken for PAJ (USD = coins sold)');
+assertEquals(71800.0, $offrampSwitchReal['ngn'], 'Switch sell with currency NGN uses the naira payout');
+
+$onrampSwitchReal = calculateTxVolumes([
+    'type' => 'ONRAMP',
+    'channel' => 'BANK',
+    'amount' => 5000,
+    'rate' => 1466,
+    'destination_amount' => 3.41,
+    'asset' => 'solana:usdt',
+    'currency' => 'NGN',
+]);
+assertEquals(3.41, $onrampSwitchReal['usd'], 'Switch buy of chain:usdt counts the stablecoin delivered as USD');
+
 // ─── CORS origins ───
 assertTrue(is_array(CORS_ORIGINS), 'CORS_ORIGINS is an array');
 

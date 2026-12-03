@@ -47,6 +47,97 @@ function adminStoreColumns(): string
     return '';
 }
 
+// The Orders page loads this many of the newest orders; the dashboard totals cover every order.
+const ADMIN_ORDER_LIST_LIMIT = 1000;
+
+/** Which provider moved an order's money: PAJ, HostFi or Switch (same rules as the admin page). */
+function adminOrderProvider(array $t): string
+{
+    $channel = strtoupper((string) ($t['channel'] ?? ''));
+    $ref = (string) ($t['reference'] ?? '');
+    if ($channel === 'PAJ' || str_starts_with($ref, 'paj_') || str_starts_with($ref, 'pj_')
+        || str_contains(strtolower((string) ($t['deposit_bank_name'] ?? '')), 'paj')) {
+        return 'PAJ';
+    }
+    return $channel === 'HOSTFI' ? 'HostFi' : 'Switch';
+}
+
+/**
+ * Dashboard numbers over every order (not just the latest page the list loads): counts by status and
+ * provider, open orders, and completed volume per side, all from calculateTxVolumes().
+ */
+function adminOrderStats(): array
+{
+    $rows = Database::safeSelect(
+        'SELECT `type`, `status`, `channel`, `reference`, `currency`, `rate`, `amount`, `destination_amount`, `asset`,
+                `destination_currency`, `deposit_bank_name`, `email`, `wallet_address`, `fee_developer` FROM `transactions`',
+        [],
+        []
+    );
+    $out = [
+        'orders' => count($rows), 'completed' => 0, 'open' => 0, 'users' => 0,
+        'volume' => ['buy' => ['usd' => 0.0, 'ngn' => 0.0, 'count' => 0], 'sell' => ['usd' => 0.0, 'ngn' => 0.0, 'count' => 0]],
+        'by_status' => [], 'by_channel' => ['Switch' => 0, 'PAJ' => 0, 'HostFi' => 0],
+        'paj_fees' => 0.0, // PAJ credits our developer fee (USDC) per completed order
+    ];
+    $users = [];
+    foreach ($rows as $t) {
+        $status = strtoupper((string) ($t['status'] ?? ''));
+        $out['by_status'][$status] = ($out['by_status'][$status] ?? 0) + 1;
+        $out['by_channel'][adminOrderProvider($t)]++;
+        $who = strtolower(trim((string) ($t['email'] ?: $t['wallet_address'])));
+        if ($who !== '') {
+            $users[$who] = true;
+        }
+        if (!in_array($status, FINAL_STATUSES, true)) {
+            $out['open']++;
+        }
+        if ($status !== 'COMPLETED') {
+            continue;
+        }
+        $out['completed']++;
+        $side = strtoupper((string) $t['type']) === 'ONRAMP' ? 'buy' : 'sell';
+        $v = calculateTxVolumes($t);
+        $out['volume'][$side]['usd'] += $v['usd'];
+        $out['volume'][$side]['ngn'] += $v['ngn'];
+        $out['volume'][$side]['count']++;
+        if (adminOrderProvider($t) === 'PAJ') {
+            $out['paj_fees'] += (float) ($t['fee_developer'] ?? 0);
+        }
+    }
+    $out['paj_fees'] = round($out['paj_fees'], 2);
+    foreach (['buy', 'sell'] as $side) {
+        $out['volume'][$side]['usd'] = round($out['volume'][$side]['usd'], 2);
+        $out['volume'][$side]['ngn'] = round($out['volume'][$side]['ngn'], 2);
+    }
+    arsort($out['by_status']);
+    $out['users'] = count($users);
+    return $out;
+}
+
+/** Things waiting on an admin, per section. A missing table (feature never used) counts as 0. */
+function adminAttentionCounts(): array
+{
+    $count = static function (string $sql): int {
+        try {
+            return (int) (Database::safeSelect($sql, [], [])[0]['n'] ?? 0);
+        } catch (Throwable $e) {
+            return 0;
+        }
+    };
+    return [
+        'merchants' => $count("SELECT COUNT(*) AS n FROM `merchants` WHERE `status` = 'PENDING'"),
+        'domains' => $count("SELECT COUNT(*) AS n FROM `merchant_domain_requests` WHERE `status` = 'PENDING'"),
+        'merchant_withdrawals' => $count("SELECT COUNT(*) AS n FROM `merchant_withdrawals` WHERE `status` = 'PENDING'"),
+        'referral_withdrawals' => $count("SELECT COUNT(*) AS n FROM `referral_withdrawals` WHERE `status` = 'PENDING'"),
+        // Same statuses the HostFi page flags.
+        'hostfi_deposits' => $count("SELECT COUNT(*) AS n FROM `hostfi_deposits` WHERE `status` IN ('REVIEW', 'PAYOUT_FAILED', 'PAYOUT_UNCERTAIN', 'SWAP_PENDING', 'RECEIVED')"),
+        'hostfi_buys' => $count("SELECT COUNT(*) AS n FROM `hostfi_buys` WHERE `status` IN ('REVIEW', 'SEND_FAILED', 'SEND_UNCERTAIN', 'SWAP_PENDING', 'RECEIVED')"),
+        // The customer was emailed a "paid" receipt but the order isn't completed: check it and contact them.
+        'receipt_mismatch' => $count("SELECT COUNT(*) AS n FROM `transactions` WHERE `receipt_sent_at` IS NOT NULL AND `status` <> 'COMPLETED'"),
+    ];
+}
+
 // Settings that are passwords or keys: the admin page only learns whether each is set.
 const ADMIN_SECRET_SETTINGS = ['smtp_pass', 'mailhive_api_key'];
 
@@ -96,66 +187,23 @@ function registerAdminRoutes(Router $router): void
 
     $router->get('/api/admin/stats', function () {
         requireAdminAuth();
-        $ip = clientIp();
         try {
-            $statsRows = Database::safeSelect("
-                SELECT 
-                    COUNT(DISTINCT LOWER(COALESCE(NULLIF(TRIM(email), ''), NULLIF(TRIM(wallet_address), '')))) AS total_users,
-                    COUNT(*) AS all_transactions,
-                    COUNT(CASE WHEN status = 'COMPLETED' THEN 1 END) AS completed_transactions,
-                    COALESCE(SUM(CASE 
-                        WHEN status = 'COMPLETED' AND type = 'ONRAMP' THEN 
-                            CASE 
-                                WHEN UPPER(asset) IN ('USDT', 'USDC') AND destination_amount > 0 THEN destination_amount 
-                                ELSE (amount / COALESCE(NULLIF(rate, 0), 1500)) 
-                            END
-                        WHEN status = 'COMPLETED' AND type = 'OFFRAMP' AND (channel = 'PAJ' OR reference LIKE 'paj_%' OR reference LIKE 'pj_%') THEN 
-                            (amount / COALESCE(NULLIF(rate, 0), 1500))
-                        WHEN status = 'COMPLETED' AND type = 'OFFRAMP' THEN 
-                            CASE 
-                                WHEN UPPER(asset) IN ('USDT', 'USDC') AND amount > 0 THEN amount 
-                                WHEN destination_amount > 0 THEN (destination_amount / COALESCE(NULLIF(rate, 0), 1500)) 
-                                ELSE (amount / COALESCE(NULLIF(rate, 0), 1500)) 
-                            END
-                        ELSE 0 
-                    END), 0) AS total_volume_usd,
-                    COALESCE(SUM(CASE 
-                        WHEN status = 'COMPLETED' AND type = 'ONRAMP' THEN amount
-                        WHEN status = 'COMPLETED' AND type = 'OFFRAMP' AND (channel = 'PAJ' OR reference LIKE 'paj_%' OR reference LIKE 'pj_%') THEN amount
-                        WHEN status = 'COMPLETED' AND type = 'OFFRAMP' THEN 
-                            CASE 
-                                WHEN destination_amount > 0 THEN destination_amount 
-                                ELSE (amount * COALESCE(NULLIF(rate, 0), 1500)) 
-                            END
-                        ELSE 0 
-                    END), 0) AS total_volume_ngn
-                FROM `transactions`
-            ");
-            $statsRow = $statsRows[0] ?? [];
-
-            $totalUsers = (int) ($statsRow['total_users'] ?? 0);
-            $allTransactions = (int) ($statsRow['all_transactions'] ?? 0);
-            $completed = (int) ($statsRow['completed_transactions'] ?? 0);
-            $volumeUSD = (float) ($statsRow['total_volume_usd'] ?? 0.0);
-            $volumeNGN = (float) ($statsRow['total_volume_ngn'] ?? 0.0);
-            $pajFeesRows = Database::safeSelect("
-                SELECT COALESCE(SUM(fee_developer), 0) AS paj_developer_fees
-                FROM `transactions`
-                WHERE `status` = 'COMPLETED'
-                  AND (
-                    UPPER(`channel`) = 'PAJ'
-                    OR LEFT(`reference`, 4) = 'paj_'
-                    OR LOWER(COALESCE(`deposit_bank_name`, '')) LIKE '%paj%'
-                  )
-            ");
-            $pajFees = (float) ($pajFeesRows[0]['paj_developer_fees'] ?? 0.0);
+            $s = adminOrderStats();
+            $pajFees = $s['paj_fees'];
 
             jsonResponse([
-                'totalUsers' => $totalUsers,
-                'allTransactions' => $allTransactions,
-                'completedTransactions' => $completed,
-                'totalVolumeUSD' => $volumeUSD,
-                'totalVolumeNGN' => $volumeNGN,
+                'totalUsers' => $s['users'],
+                'allTransactions' => $s['orders'],
+                'completedTransactions' => $s['completed'],
+                'openTransactions' => $s['open'],
+                'totalVolumeUSD' => round($s['volume']['buy']['usd'] + $s['volume']['sell']['usd'], 2),
+                'totalVolumeNGN' => round($s['volume']['buy']['ngn'] + $s['volume']['sell']['ngn'], 2),
+                'volume' => $s['volume'],
+                'byStatus' => $s['by_status'],
+                'byChannel' => $s['by_channel'],
+                'attention' => adminAttentionCounts(),
+                // Stored times carry no zone; the page compares these two to read them correctly.
+                'clock' => ['db' => (string) (Database::safeSelect('SELECT NOW() AS now', [], [])[0]['now'] ?? ''), 'utc' => gmdate('Y-m-d H:i:s')],
                 'developerFees' => [
                     'amount' => round($pajFees, 2),
                     'currency' => 'USDC',
@@ -192,7 +240,7 @@ function registerAdminRoutes(Router $router): void
         requireAdminAuth();
         repairOrderCurrencies();
         try {
-            $rows = Database::safeSelect('SELECT `id`, `reference`, `switch_reference`, `type`, `status`, `country`, `currency`, `source_currency`, `destination_currency`, `asset`, `channel`, `amount`, `rate`, `destination_amount`, `deposit_address`, `deposit_bank_name`, `deposit_account_number`, `deposit_account_name`, `wallet_address`, `hash`, `explorer_url`, `email`, `receipt_sent_at`, `created_at`, `updated_at`, `beneficiary`' . adminStoreColumns() . ' FROM `transactions` ORDER BY `created_at` DESC LIMIT 200', [], []);
+            $rows = Database::safeSelect('SELECT `id`, `reference`, `switch_reference`, `type`, `status`, `country`, `currency`, `source_currency`, `destination_currency`, `asset`, `channel`, `amount`, `rate`, `destination_amount`, `deposit_address`, `deposit_bank_name`, `deposit_account_number`, `deposit_account_name`, `wallet_address`, `hash`, `explorer_url`, `email`, `receipt_sent_at`, `created_at`, `updated_at`, `beneficiary`' . adminStoreColumns() . ' FROM `transactions` ORDER BY `created_at` DESC LIMIT ' . ADMIN_ORDER_LIST_LIMIT, [], []);
             
             // Build wallet -> email lookup map from known transactions & developer recipient
             $walletToEmail = [];
@@ -1081,6 +1129,10 @@ function registerAdminRoutes(Router $router): void
             if (!$tx) {
                 jsonResponse(['success' => false, 'error' => 'Transaction not found'], 404);
             }
+            // A receipt tells the customer their money or crypto was sent, so only completed orders get one.
+            if (strtoupper((string) $tx['status']) !== 'COMPLETED') {
+                jsonResponse(['success' => false, 'error' => 'Only completed orders get a receipt. This one is ' . strtolower(str_replace('_', ' ', (string) $tx['status'])) . '.'], 400);
+            }
 
             if ($targetEmail !== '' && filter_var($targetEmail, FILTER_VALIDATE_EMAIL)) {
                 $tx['email'] = $targetEmail;
@@ -1108,9 +1160,15 @@ function registerAdminRoutes(Router $router): void
     $router->post('/api/admin/clean-spam', function () {
         requireAdminAuth();
         $b = getJsonBody();
-        $domain = strtolower(trim((string) body($b, 'domain', 'fldubai.com')));
-        if ($domain === '') {
-            $domain = 'fldubai.com';
+        $domain = strtolower(trim(ltrim(trim((string) body($b, 'domain', '')), '@')));
+        if (!preg_match('/^[a-z0-9-]+(\.[a-z0-9-]+)+$/', $domain)) {
+            jsonResponse(errorResponse('Enter a domain like spamsite.com'), 400);
+        }
+        // A typo here deletes real accounts, so the big shared providers (and our own domain) are refused.
+        $shared = ['gmail.com', 'googlemail.com', 'yahoo.com', 'ymail.com', 'outlook.com', 'hotmail.com', 'live.com', 'msn.com',
+            'icloud.com', 'me.com', 'aol.com', 'proton.me', 'protonmail.com', 'mail.com', 'gmx.com', 'yandex.com', 'zoho.com', 'usevelcro.com'];
+        if (in_array($domain, $shared, true) || preg_match('/^(yahoo|hotmail|outlook|live)\.[a-z.]+$/', $domain)) {
+            jsonResponse(errorResponse("{$domain} is a shared email provider; real customers use it. Nothing was deleted."), 400);
         }
         $match = '%@' . $domain;
         $purged = [

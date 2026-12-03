@@ -12,11 +12,108 @@ function updateDarkModeIcon() {
     if (!btn) return;
     const isDark = document.documentElement.classList.contains('dark');
     btn.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
-    btn.innerHTML = isDark
+    btn.innerHTML = (isDark
         ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>'
-        : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+        : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>')
+        + `<span>${isDark ? 'Light mode' : 'Dark mode'}</span>`;
 }
 document.addEventListener('DOMContentLoaded', updateDarkModeIcon);
+
+// Sidebar links are list items; let Enter and Space open them like buttons.
+document.addEventListener('keydown', (e) => {
+    const item = e.target.closest && e.target.closest('nav li[role="button"]');
+    if (item && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        item.click();
+    }
+});
+
+// Dates the way people read them here: "3 Dec 2026, 14:05" (and "3 Dec 2026" without the time).
+// Database times carry no zone. /api/admin/stats reports the database clock next to UTC, so the
+// offset is known and every time shows in this browser's zone. Until then they show as stored.
+let dbOffsetMs = null;
+function setDbClock(clock) {
+    if (!clock || !clock.db || !clock.utc) return;
+    const diff = Date.parse(clock.db.replace(' ', 'T') + 'Z') - Date.parse(clock.utc.replace(' ', 'T') + 'Z');
+    if (!isNaN(diff)) dbOffsetMs = Math.round(diff / 900000) * 900000; // zones move in 15-minute steps
+}
+function parseAdminDate(v) {
+    if (!v) return null;
+    if (v instanceof Date) return v;
+    if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/.test(v)) {
+        const iso = v.replace(' ', 'T');
+        const d = dbOffsetMs === null ? new Date(iso) : new Date(Date.parse(iso + 'Z') - dbOffsetMs);
+        return isNaN(d) ? null : d;
+    }
+    const d = new Date(v);
+    return isNaN(d) ? null : d;
+}
+function fmtDate(v) {
+    const d = parseAdminDate(v);
+    return d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+}
+function fmtDateTime(v) {
+    const d = parseAdminDate(v);
+    if (!d) return '—';
+    return `${fmtDate(d)}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+}
+// Recent things read better as "5 min ago"; anything older than a day gets the date.
+function fmtAgo(v) {
+    const d = parseAdminDate(v);
+    if (!d) return '—';
+    const s = Math.round((Date.now() - d.getTime()) / 1000);
+    if (s < 0 || s >= 86400) return fmtDateTime(d);
+    if (s < 60) return 'Just now';
+    if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+    return `${Math.floor(s / 3600)} h ago`;
+}
+
+// "Buy" / "Sell" instead of the provider words ONRAMP / OFFRAMP.
+function sideLabel(type) {
+    return String(type).toUpperCase() === 'ONRAMP' ? 'Buy' : 'Sell';
+}
+
+// Red counters on the sidebar (and phone tabs) for things waiting on an admin.
+function renderAttention(a) {
+    a = a || {};
+    const merchants = (a.merchants || 0) + (a.domains || 0) + (a.merchant_withdrawals || 0);
+    const hostfi = (a.hostfi_deposits || 0) + (a.hostfi_buys || 0);
+    const referrals = a.referral_withdrawals || 0;
+    const orders = a.receipt_mismatch || 0;
+    const setBadge = (id, n) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.hidden = !n;
+        el.textContent = n > 99 ? '99+' : String(n);
+    };
+    setBadge('nav-badge-merchants', merchants);
+    setBadge('tab-badge-merchants', merchants);
+    setBadge('nav-badge-hostfi', hostfi);
+    setBadge('nav-badge-referrals', referrals);
+    setBadge('tab-badge-more', hostfi + referrals);
+    setBadge('nav-badge-transactions', orders);
+
+    const box = document.getElementById('attention-list');
+    if (!box) return;
+    const items = [
+        [orders, 'customer was emailed a receipt for an order', 'customers were emailed receipts for orders', "that isn't completed|that aren't completed", "showReceiptMismatches()", 'mail-warning'],
+        [a.merchants, 'merchant application', 'merchant applications', 'to review', "switchSection('merchants'); setMerchantFilter('PENDING')", 'store'],
+        [a.domains, 'domain payment', 'domain payments', 'to confirm', "switchSection('merchants'); setMerchantFilter('DOMAINS')", 'globe'],
+        [a.merchant_withdrawals, 'merchant payout', 'merchant payouts', 'to send', "switchSection('merchants'); document.getElementById('merchant-withdrawals-card')?.scrollIntoView({ behavior: 'smooth' })", 'banknote'],
+        [a.referral_withdrawals, 'referral payout', 'referral payouts', 'to send', "switchSection('referrals')", 'gift'],
+        [a.hostfi_deposits, 'HostFi sell', 'HostFi sells', 'need a decision', "switchSection('hostfi')", 'bitcoin'],
+        [a.hostfi_buys, 'HostFi buy', 'HostFi buys', 'need a decision', "switchSection('hostfi'); document.getElementById('hostfi-buys-card')?.scrollIntoView({ behavior: 'smooth' })", 'bitcoin'],
+    ].filter(([n]) => n > 0);
+    box.innerHTML = items.length
+        ? items.map(([n, one, many, verb, go, icon]) => `
+            <button type="button" class="attention-item" onclick="${go}">
+                <span class="attention-icon"><i data-lucide="${icon}"></i></span>
+                <span class="attention-text"><b>${n}</b> ${n === 1 ? one : many} ${verb.includes('|') ? verb.split('|')[n === 1 ? 0 : 1] : (n === 1 ? verb.replace(/^need /, 'needs ') : verb)}</span>
+                <i data-lucide="chevron-right" class="attention-go"></i>
+            </button>`).join('')
+        : '<p class="attention-clear"><i data-lucide="check-circle-2"></i> Nothing is waiting on you.</p>';
+    if (window.lucide) lucide.createIcons();
+}
 
 // API Base URL config. All API requests are relative paths so that the panel
 // remains origin-agnostic (e.g. ramp.usevelcro.com/goat).
@@ -68,6 +165,30 @@ function authenticate() {
 
 let currentConfig = {};
 let currentSettings = null;
+let currentStats = null;
+
+const usd0 = v => '$' + safeNum(v).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const ngn0 = v => '₦' + safeNum(v).toLocaleString('en-US', { maximumFractionDigits: 0 });
+
+function renderDashboardStats(st) {
+    const vol = st.volume || { buy: {}, sell: {} };
+    const set = (id, text) => { const el = document.getElementById(id); if (el) el.innerText = text; };
+    set('stat-total-volume', usd0(st.totalVolumeUSD));
+    set('stat-total-volume-ngn', `≈ ${ngn0(st.totalVolumeNGN)}`);
+    set('stat-completed', safeNum(st.completedTransactions).toLocaleString('en-US'));
+    const rate = st.allTransactions ? Math.round(st.completedTransactions / st.allTransactions * 100) : 0;
+    set('stat-success-rate', `of ${safeNum(st.allTransactions).toLocaleString('en-US')} placed · ${rate}%`);
+    set('stat-pending', safeNum(st.openTransactions).toLocaleString('en-US'));
+    set('stat-total-users', safeNum(st.totalUsers).toLocaleString('en-US'));
+    set('stat-onramp-vol', usd0(vol.buy.usd));
+    set('stat-onramp-sub', `≈ ${ngn0(vol.buy.ngn)} · ${safeNum(vol.buy.count).toLocaleString('en-US')} completed`);
+    set('stat-offramp-vol', usd0(vol.sell.usd));
+    set('stat-offramp-sub', `≈ ${ngn0(vol.sell.ngn)} · ${safeNum(vol.sell.count).toLocaleString('en-US')} completed`);
+    const fees = st.developerFees || {};
+    set('stat-total-earned', `${safeNum(fees.paj ?? fees.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${fees.currency || 'USDC'}`);
+    set('dash-updated', `Updated ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`);
+    renderAttention(st.attention);
+}
 
 function showToast(message, type = 'info') {
     let container = document.getElementById('toast-container');
@@ -118,13 +239,11 @@ async function fetchData() {
             throw new Error('Status: 401');
         }
 
-        // 1. Stats
+        // 1. Stats (every order, counted on the server)
         if (statsRes.ok) {
-            const stats = await statsRes.json();
-            document.getElementById('stat-total-users').innerText = stats.totalUsers;
-            document.getElementById('stat-total-txs').innerText = stats.allTransactions;
-            document.getElementById('stat-total-volume').innerText = `$${Number(stats.totalVolumeUSD).toLocaleString(undefined, {maximumFractionDigits: 0})} | ₦${Number(stats.totalVolumeNGN).toLocaleString(undefined, {maximumFractionDigits: 0})}`;
-            document.getElementById('stat-total-earned').innerText = `${Number(stats.developerFees.paj ?? stats.developerFees.amount).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${stats.developerFees.currency || 'USDC'}`;
+            currentStats = await statsRes.json();
+            setDbClock(currentStats.clock);
+            renderDashboardStats(currentStats);
         }
 
         // 2. Config (recipient address, etc.)
@@ -158,8 +277,7 @@ async function fetchData() {
         if (txRes.ok) {
             currentTxs = scrub(await txRes.json());
             fillOriginFilter(currentTxs);
-            renderTransactions(currentTxs);
-            computeStats(currentTxs);
+            applyFilters(true); // keeps whatever the Orders page is filtered to
         }
 
         // 4. Users (Wallets)
@@ -205,6 +323,9 @@ async function fetchData() {
             }
         }
 
+        // Analytics needs both the orders and the fee settings.
+        computeStats(currentTxs);
+
         // 6. PAJ Session
         await fetchPajSession();
 
@@ -219,15 +340,12 @@ async function fetchData() {
         const errMsg = isRateLimit ? 'Rate limit exceeded. Please wait a minute before retrying.' : 'Unable to connect to server.';
         
         // Show connection error in stats area
-        document.getElementById('stat-total-users').innerText = '—';
-        document.getElementById('stat-total-txs').innerText = '—';
+        ['stat-total-users', 'stat-total-earned', 'stat-completed', 'stat-pending', 'stat-onramp-vol', 'stat-offramp-vol'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.innerText = '—';
+        });
         document.getElementById('stat-total-volume').innerText = isRateLimit ? 'Rate limit exceeded' : 'Server unreachable';
-        document.getElementById('stat-total-earned').innerText = '—';
-        document.getElementById('stat-completed').innerText = '—';
-        document.getElementById('stat-success-rate').innerText = '';
-        document.getElementById('stat-pending').innerText = '—';
-        document.getElementById('stat-onramp-vol').innerText = '—';
-        document.getElementById('stat-offramp-vol').innerText = '—';
+        document.getElementById('dash-updated').innerText = errMsg;
         const retryBtn = `<button onclick="fetchData()" class="btn-primary" style="margin-top:10px;">Retry</button>`;
         document.getElementById('tx-summary-body').innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--failed);padding:20px;">${errMsg}<br>${retryBtn}</td></tr>`;
         document.getElementById('all-tx-body').innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--failed);padding:20px;">${errMsg}<br>${retryBtn}</td></tr>`;
@@ -603,9 +721,9 @@ async function fixPajChannels() {
 async function cleanSpamAccounts() {
     const btn = document.getElementById('clean-spam-btn');
     const statusEl = document.getElementById('clean-spam-status');
-    const domain = prompt('Enter the spam domain to purge (e.g. fldubai.com):', 'fldubai.com');
+    const domain = (prompt('Spam email domain to remove (for example fldubai.com):') || '').trim().replace(/^@/, '');
     if (!domain) return;
-    if (!confirm(`Are you sure you want to purge all spam accounts and unpaid fake orders under @${domain}?`)) return;
+    if (!confirm(`Permanently delete every merchant, store customer and referrer with an @${domain} email, plus their unpaid orders?\n\nCompleted orders are kept. This can't be undone.`)) return;
     
     btn.disabled = true;
     btn.innerText = 'Purging...';
@@ -620,7 +738,7 @@ async function cleanSpamAccounts() {
         if (data.success) {
             const p = data.data?.purged || {};
             const total = (p.store_customers || 0) + (p.merchant_accounts || 0) + (p.merchants || 0) + (p.referrers || 0) + (p.transactions || 0);
-            showToast(`Purged ${total} spam records under @${domain}!`, 'success');
+            showToast(`Removed ${total} records under @${domain}`, 'success');
             if (statusEl) {
                 statusEl.style.display = 'block';
                 statusEl.style.color = 'var(--success)';
@@ -634,7 +752,7 @@ async function cleanSpamAccounts() {
         showToast('Spam cleanup failed: ' + e.message, 'error');
     } finally {
         btn.disabled = false;
-        btn.innerText = 'Purge Spam Accounts';
+        btn.innerText = 'Remove…';
     }
 }
 
@@ -673,6 +791,13 @@ function txChain(tx) {
 function assetSymbol(asset) {
     const a = String(asset || '');
     return (a.includes(':') ? a.split(':')[1] : a).toUpperCase();
+}
+
+// "bsc" -> "BNB Smart Chain", "solana" -> "Solana".
+function prettyChain(chain) {
+    const c = String(chain || '').toLowerCase();
+    return { bsc: 'BNB Smart Chain', hyperevm: 'HyperEVM', tron: 'TRON', ethereum: 'Ethereum', bitcoin: 'Bitcoin' }[c]
+        || c.charAt(0).toUpperCase() + c.slice(1);
 }
 
 function getTxExplorerUrl(hash, network) {
@@ -974,60 +1099,89 @@ function fillOriginFilter(txs) {
     sel.value = [...sel.options].some(o => o.value === current) ? current : '';
 }
 
-function renderTransactions(txs) {
+// The Orders table draws this many rows at a time; "Show more" adds another page.
+const TX_PAGE_SIZE = 50;
+let txShown = TX_PAGE_SIZE;
+let txListed = [];
+
+function providerBadge(tx) {
+    const label = txProviderLabel(tx);
+    return `<span class="provider-badge provider-${label.toLowerCase()}">${label}</span>`;
+}
+
+function sideBadge(tx) {
+    const buy = String(tx.type).toUpperCase() === 'ONRAMP';
+    return `<span class="side-badge ${buy ? 'side-buy' : 'side-sell'}">${buy ? 'Buy' : 'Sell'}</span>`;
+}
+
+function customerCell(tx) {
+    const user = getDisplayUser(tx);
+    const userVal = tx.email || tx.wallet_address || tx.deposit_address || '';
+    return `<td data-label="Customer"${userVal ? ` onclick="event.stopPropagation(); viewWalletDetails('${userVal}')" title="Open this customer"` : ''}><div class="user-cell"><div class="avatar">${user.avatar}</div><b class="customer-link">${user.display}</b></div></td>`;
+}
+
+function renderTransactions(txs, keepPage = false) {
     const summaryBody = document.getElementById('tx-summary-body');
     const allBody = document.getElementById('all-tx-body');
-    
-    const channelBadge = (tx) => {
-        const label = txProviderLabel(tx);
-        const color = label === 'PAJ' ? 'background: rgba(124, 58, 237, 0.1); color: #7c3aed;'
-            : label === 'HostFi' ? 'background: rgba(14, 165, 233, 0.12); color: #0369a1;'
-            : 'background: rgba(13, 13, 89, 0.1); color: var(--velcro-navy);';
-        return `<span style="${color} padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;">${label}</span>`;
-    };
-    const summaryRows = txs.map(tx => {
-        const user = getDisplayUser(tx);
-        const userVal = tx.email || tx.wallet_address || tx.deposit_address || '';
-        return `
-        <tr onclick="viewTransaction('${tx.reference}')" style="cursor: pointer;" title="Click to view details">
-            <td data-label="User" onclick="event.stopPropagation(); ${userVal ? `viewWalletDetails('${userVal}')` : ''}" title="${userVal ? 'Click to view user profile' : ''}"><div class="user-cell" style="cursor: pointer;"><div class="avatar">${user.avatar}</div><b style="font-size: 11px; max-width: 150px; display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--primary-link);" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">${user.display}</b></div></td>
-            <td data-label="Type"><b>${tx.type}</b>${storeBadge(tx)}</td>
-            <td data-label="Channel">${channelBadge(tx)}</td>
+    if (!keepPage) txShown = TX_PAGE_SIZE;
+    txListed = txs;
+
+    if (summaryBody) {
+        // The dashboard always shows the newest orders, whatever the Orders page is filtered to.
+        const latest = (currentTxs || []).slice(0, 8);
+        summaryBody.innerHTML = latest.length ? latest.map(tx => `
+        <tr onclick="viewTransaction('${tx.reference}')" title="Open order">
+            ${customerCell(tx)}
+            <td data-label="Side">${sideBadge(tx)}${storeBadge(tx)}</td>
+            <td data-label="Provider">${providerBadge(tx)}</td>
             <td data-label="Amount">${formatTxTableAmount(tx)}</td>
             <td data-label="Status"><span class="status-pill ${tx.status.toLowerCase()}">${statusLabel(tx.status)}</span></td>
-            <td data-label="Time">${new Date(tx.created_at).toLocaleDateString()}</td>
-        </tr>
-        `;
-    });
+            <td data-label="Placed" class="nowrap-cell">${fmtAgo(tx.created_at)}</td>
+        </tr>`).join('') : '<tr><td colspan="6" class="empty-cell">No orders yet</td></tr>';
+    }
 
-    const allRows = txs.map(tx => {
-        const user = getDisplayUser(tx);
-        const userVal = tx.email || tx.wallet_address || tx.deposit_address || '';
-        return `
-        <tr onclick="viewTransaction('${tx.reference}')" style="cursor: pointer;">
-            <td data-label="User" onclick="event.stopPropagation(); ${userVal ? `viewWalletDetails('${userVal}')` : ''}" title="${userVal ? 'Click to view user profile' : ''}"><div class="user-cell" style="cursor: pointer;"><div class="avatar">${user.avatar}</div><b style="font-size: 11px; max-width: 150px; display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--primary-link);" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">${user.display}</b></div></td>
-            <td data-label="Reference" class="hide-mobile">${tx.reference.slice(0, 10)}...</td>
-            <td data-label="Type"><b>${tx.type}</b>${storeBadge(tx)}</td>
-            <td data-label="Channel">${channelBadge(tx)}</td>
+    if (!allBody) return;
+    if (!txs.length) {
+        allBody.innerHTML = '<tr><td colspan="8" class="empty-cell">No orders match these filters</td></tr>';
+    } else {
+        allBody.innerHTML = txs.slice(0, txShown).map(tx => `
+        <tr onclick="viewTransaction('${tx.reference}')" title="Open order">
+            ${customerCell(tx)}
+            <td data-label="Reference" class="hide-mobile"><code class="ref-code" title="${tx.reference}">${tx.reference.length > 14 ? tx.reference.slice(0, 12) + '…' : tx.reference}</code></td>
+            <td data-label="Side" class="hide-mobile">${sideBadge(tx)}${storeBadge(tx)}</td>
+            <td data-label="Provider">${providerBadge(tx)}</td>
             <td data-label="Amount">${formatTxTableAmount(tx)}</td>
             <td data-label="Status"><span class="status-pill ${tx.status.toLowerCase()}">${statusLabel(tx.status)}</span></td>
-            <td data-label="Date" class="hide-mobile">${new Date(tx.created_at).toLocaleDateString()}</td>
-            <td data-label="Action"><button class="btn-view">Details</button></td>
-        </tr>
-        `;
-    });
-
-    if (summaryRows.length === 0) {
-        summaryBody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-secondary);font-size:13px;">No transactions found</td></tr>';
-    } else {
-        summaryBody.innerHTML = summaryRows.slice(0, 8).join('');
+            <td data-label="Placed" class="hide-mobile nowrap-cell">${fmtDateTime(tx.created_at)}</td>
+            <td data-label="Action"><button class="btn-view">Open</button></td>
+        </tr>`).join('');
     }
-
-    if (allRows.length === 0) {
-        allBody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-secondary);font-size:13px;">No transactions found</td></tr>';
-    } else {
-        allBody.innerHTML = allRows.join('');
+    const more = document.getElementById('tx-more');
+    if (more) {
+        const left = txs.length - Math.min(txShown, txs.length);
+        more.hidden = left <= 0;
+        more.innerText = `Show ${Math.min(left, TX_PAGE_SIZE)} more (${left.toLocaleString('en-US')} left)`;
     }
+    updateTxCount(txs.length);
+}
+
+function showMoreTransactions() {
+    txShown += TX_PAGE_SIZE;
+    renderTransactions(txListed, true);
+}
+
+// "Showing 50 of 90 orders", plus a note when the newest-1,000 cap hides older ones.
+function updateTxCount(matching) {
+    const el = document.getElementById('filter-count');
+    if (!el) return;
+    const total = currentTxs.length;
+    const all = currentStats ? safeNum(currentStats.allTransactions) : total;
+    const shown = Math.min(txShown, matching);
+    let text = matching === total
+        ? `Showing ${shown.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} orders`
+        : `Showing ${shown.toLocaleString('en-US')} of ${matching.toLocaleString('en-US')} matching orders`;
+    if (all > total) text += ` · only the newest ${total.toLocaleString('en-US')} of ${all.toLocaleString('en-US')} are loaded; export the CSV for older ones`;
+    el.innerText = text;
 }
 
 function filterUsers() {
@@ -1047,7 +1201,7 @@ function filterUsers() {
 
 function renderUsers(users) {
     const countLabel = document.getElementById('user-count-label');
-    if (countLabel) countLabel.innerText = `${users.length} users found.`;
+    if (countLabel) countLabel.innerText = `${users.length.toLocaleString('en-US')} ${users.length === 1 ? 'customer' : 'customers'}, by completed volume`;
     const body = document.getElementById('user-body');
     if (!body) return;
 
@@ -1100,7 +1254,7 @@ function renderUsers(users) {
         <tr>
             <td data-label="User Email">${emailHtml}</td>
             <td data-label="Addresses Used">${walletHtml}</td>
-            <td data-label="First Seen">${new Date(u.created_at).toLocaleDateString()}</td>
+            <td data-label="First seen">${fmtDate(u.created_at)}</td>
             <td data-label="Total Volume">
                 <div><b>$${volUSD.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</b></div>
                 <div style="font-size: 11px; color: var(--text-secondary); font-weight: 500;">~₦${volNGN.toLocaleString(undefined, {maximumFractionDigits: 0})}</div>
@@ -1118,145 +1272,101 @@ function safeNum(val, fallback = 0) {
     return isNaN(n) ? fallback : n;
 }
 
+// The dashboard cards come from the server (every order); this only feeds the Analytics page.
 function computeStats(txs) {
-    if (!txs || !txs.length) {
-        document.getElementById('stat-completed').innerText = '0';
-        document.getElementById('stat-success-rate').innerText = '0% success';
-        document.getElementById('stat-pending').innerText = '0';
-        document.getElementById('stat-onramp-vol').innerText = '$0 | ~₦0';
-        document.getElementById('stat-offramp-vol').innerText = '$0 | ~₦0';
-        renderAnalytics(txs);
-        return;
-    }
+    renderAnalytics(txs || []);
+}
 
-    const completed = txs.filter(t => t.status === 'COMPLETED');
-    const pending = txs.filter(t => ['PENDING', 'AWAITING_DEPOSIT', 'DETECTED', 'PROCESSING', 'INITIATED'].includes(t.status));
-    const successRate = txs.length ? Math.round((completed.length / txs.length) * 100) : 0;
+const usd2 = v => '$' + safeNum(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let analyticsRevenue = 0;
+let analyticsDays = 30;
 
-    let onrampUSD = 0, onrampNGN = 0;
-    let offrampUSD = 0, offrampNGN = 0;
-
-    completed.forEach(t => {
-        const vols = getTxVolumes(t);
-        if (t.type === 'ONRAMP') {
-            onrampNGN += vols.ngn;
-            onrampUSD += vols.usd;
-        } else if (t.type === 'OFFRAMP') {
-            offrampNGN += vols.ngn;
-            offrampUSD += vols.usd;
-        }
-    });
-
-    document.getElementById('stat-completed').innerText = completed.length.toLocaleString();
-    document.getElementById('stat-success-rate').innerText = `${successRate}% success rate`;
-    document.getElementById('stat-pending').innerText = pending.length.toLocaleString();
-    document.getElementById('stat-onramp-vol').innerText = `$${safeNum(onrampUSD).toLocaleString(undefined, {maximumFractionDigits: 2})} | ~₦${safeNum(onrampNGN).toLocaleString(undefined, {maximumFractionDigits: 0})}`;
-    document.getElementById('stat-offramp-vol').innerText = `$${safeNum(offrampUSD).toLocaleString(undefined, {maximumFractionDigits: 2})} | ~₦${safeNum(offrampNGN).toLocaleString(undefined, {maximumFractionDigits: 0})}`;
-
-    renderAnalytics(txs);
+// The fee Velcro keeps on an order: store orders recorded theirs; the rest use today's provider fee.
+function txFeePercent(tx) {
+    if (tx.store && tx.velcro_fee_percent !== null && tx.velcro_fee_percent !== undefined) return safeNum(tx.velcro_fee_percent);
+    const s = currentSettings || {};
+    const provider = txProviderLabel(tx);
+    if (provider === 'PAJ') return safeNum(s.paj_fee, 0.5);
+    if (provider === 'HostFi') return safeNum(s.hostfi_fee, 0.5);
+    return safeNum(s.platform_fee, 0.5);
 }
 
 function renderAnalytics(txs) {
     if (!txs) txs = currentTxs || [];
-    const completed = txs.filter(t => t.status === 'COMPLETED');
+    const period = document.getElementById('analytics-period')?.value || '30';
+    const since = period === 'all' ? 0 : Date.now() - Number(period) * 86400000;
+    const inPeriod = txs.filter(t => t.status === 'COMPLETED' && (!since || (parseAdminDate(t.created_at)?.getTime() || 0) >= since));
 
-    // Calculate revenue using dynamic platform fee from settings (or default 0.5%)
-    const feePercent = (currentSettings && currentSettings.platform_fee !== undefined) ? Number(currentSettings.platform_fee) : 0.5;
-    const feeRate = feePercent / 100;
-
-    function txRevenueUSD(t) {
-        const vols = getTxVolumes(t);
-        return vols.usd * feeRate;
+    const by = { Switch: { fee: 0, vol: 0, n: 0 }, PAJ: { fee: 0, vol: 0, n: 0 }, HostFi: { fee: 0, vol: 0, n: 0 } };
+    inPeriod.forEach(t => {
+        const usd = getTxVolumes(t).usd;
+        const b = by[txProviderLabel(t)];
+        b.vol += usd;
+        b.fee += usd * txFeePercent(t) / 100;
+        b.n++;
+    });
+    const total = by.Switch.fee + by.PAJ.fee + by.HostFi.fee;
+    const totalVol = by.Switch.vol + by.PAJ.vol + by.HostFi.vol;
+    const set = (id, text) => { const el = document.getElementById(id); if (el) el.innerText = text; };
+    set('analytic-total-revenue', usd2(total));
+    set('analytic-total-sub', inPeriod.length
+        ? `${inPeriod.length.toLocaleString('en-US')} orders · ${usd0(totalVol)} volume · avg ${usd0(totalVol / inPeriod.length)}`
+        : 'No completed orders in this period');
+    for (const [name, b] of Object.entries(by)) {
+        set(`analytic-${name.toLowerCase()}-revenue`, usd2(b.fee));
+        set(`analytic-${name.toLowerCase()}-sub`, b.n ? `${b.n.toLocaleString('en-US')} orders · ${usd0(b.vol)} volume` : 'No orders');
     }
 
-    const totalRevenueUSD = completed.reduce((s, t) => s + txRevenueUSD(t), 0);
-
-    const pajCompleted = completed.filter(t => isPajTx(t));
-    const switchCompleted = completed.filter(t => !isPajTx(t));
-    const pajRevenueUSD = pajCompleted.reduce((s, t) => s + txRevenueUSD(t), 0);
-    const switchRevenueUSD = switchCompleted.reduce((s, t) => s + txRevenueUSD(t), 0);
-
-    // Avg transaction size in USD
-    const avgTx = completed.length ? (completed.reduce((s, t) => s + getTxVolumes(t).usd, 0) / completed.length) : 0;
-
-    document.getElementById('analytic-total-revenue').innerText = `$${safeNum(totalRevenueUSD).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-    document.getElementById('analytic-paj-revenue').innerText = `$${safeNum(pajRevenueUSD).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-    document.getElementById('analytic-switch-revenue').innerText = `$${safeNum(switchRevenueUSD).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-    document.getElementById('analytic-avg-tx').innerText = `$${safeNum(avgTx).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-
-    renderBreakdowns(txs);
+    analyticsRevenue = total;
+    analyticsDays = period === 'all' ? null : Number(period);
+    renderBreakdowns();
     calculateProfit();
 }
 
-function renderBreakdowns(txs) {
-    const statuses = {};
-    const channels = { PAJ: 0, Switch: 0 };
-    txs.forEach(t => {
-        statuses[t.status] = (statuses[t.status] || 0) + 1;
-        channels[isPajTx(t) ? 'PAJ' : 'Switch']++;
-    });
-    const total = txs.length || 1;
+const STATUS_COLORS = {
+    COMPLETED: '#a8cf45', PENDING: '#f59e0b', AWAITING_DEPOSIT: '#fbbf24', DETECTED: '#0ea5e9', PROCESSING: '#0369a1',
+    FAILED: '#ee5d50', CANCELLED: '#94a3b8', EXPIRED: '#cbd5e1', INITIATED: '#38bdf8',
+};
+const PROVIDER_COLORS = { Switch: '#0d0d59', PAJ: '#a8cf45', HostFi: '#0ea5e9' };
 
-    const statusColors = {
-        COMPLETED: '#A8CF45',
-        PENDING: '#ffb547',
-        AWAITING_DEPOSIT: '#f59e0b',
-        DETECTED: '#3b82f6',
-        PROCESSING: '#8b5cf6',
-        FAILED: '#ee5d50',
-        CANCELLED: '#94a3b8',
-        INITIATED: '#06b6d4'
-    };
-
-    const statusHtml = Object.entries(statuses).sort((a, b) => b[1] - a[1]).map(([status, count]) => {
-        const pct = Math.round((count / total) * 100);
-        const color = statusColors[status] || '#64748b';
+// Counts over every order, from the server, so they match the dashboard.
+function renderBreakdowns() {
+    const st = currentStats || {};
+    const bar = (label, count, total, color) => {
+        const pct = total ? Math.round(count / total * 100) : 0;
         return `
             <div class="breakdown-row">
-                <div class="label"><span class="dot" style="background:${color}"></span>${status.replace(/_/g, ' ')}</div>
-                <div class="value">${count} <span style="color:var(--text-secondary);font-weight:500">(${pct}%)</span></div>
+                <div class="label"><span class="dot" style="background:${color}"></span>${label}</div>
+                <div class="value">${count.toLocaleString('en-US')} <span>(${pct}%)</span></div>
             </div>
-            <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%;background:${color}"></div></div>
-        `;
-    }).join('');
-    document.getElementById('status-breakdown').innerHTML = statusHtml || '<p style="color:var(--text-secondary);font-size:13px">No data</p>';
-
-    const channelTotal = (channels.PAJ + channels.Switch) || 1;
-    const pajPct = Math.round((channels.PAJ / channelTotal) * 100);
-    const switchPct = Math.round((channels.Switch / channelTotal) * 100);
-    const channelHtml = `
-        <div class="breakdown-row">
-            <div class="label"><span class="dot" style="background:#7c3aed"></span>PAJ</div>
-            <div class="value">${channels.PAJ} <span style="color:var(--text-secondary);font-weight:500">(${pajPct}%)</span></div>
-        </div>
-        <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pajPct}%;background:#7c3aed"></div></div>
-        <div class="breakdown-row" style="margin-top:16px">
-            <div class="label"><span class="dot" style="background:var(--velcro-navy)"></span>Switch</div>
-            <div class="value">${channels.Switch} <span style="color:var(--text-secondary);font-weight:500">(${switchPct}%)</span></div>
-        </div>
-        <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${switchPct}%;background:var(--velcro-navy)"></div></div>
-    `;
-    document.getElementById('channel-breakdown').innerHTML = channelHtml;
+            <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%;background:${color}"></div></div>`;
+    };
+    const statuses = Object.entries(st.byStatus || {});
+    const statusTotal = statuses.reduce((s, [, n]) => s + n, 0);
+    document.getElementById('status-breakdown').innerHTML = statuses.length
+        ? statuses.map(([status, n]) => bar(statusLabel(status), n, statusTotal, STATUS_COLORS[status] || '#64748b')).join('')
+        : '<p class="muted-note">No orders yet</p>';
+    const providers = Object.entries(st.byChannel || {});
+    const providerTotal = providers.reduce((s, [, n]) => s + n, 0);
+    document.getElementById('channel-breakdown').innerHTML = providerTotal
+        ? providers.map(([name, n]) => bar(name, n, providerTotal, PROVIDER_COLORS[name] || '#64748b')).join('')
+        : '<p class="muted-note">No orders yet</p>';
 }
 
 function calculateProfit() {
-    const revenueText = document.getElementById('analytic-total-revenue').innerText.replace(/[^0-9.]/g, '');
-    const revenue = parseFloat(revenueText) || 0;
+    const monthly = ['cost-switch', 'cost-paj', 'cost-infra', 'cost-marketing', 'cost-other']
+        .reduce((sum, id) => sum + (parseFloat(document.getElementById(id)?.value) || 0), 0);
+    // Monthly costs scaled to the chosen period; "all loaded orders" compares against one month.
+    const costs = analyticsDays ? monthly * analyticsDays / 30 : monthly;
+    const net = analyticsRevenue - costs;
+    const margin = analyticsRevenue > 0 ? (net / analyticsRevenue) * 100 : 0;
+    const period = analyticsDays ? `last ${analyticsDays} days` : 'all loaded orders vs one month of costs';
 
-    const costs = ['cost-switch', 'cost-paj', 'cost-infra', 'cost-marketing', 'cost-other'].map(id => {
-        const val = document.getElementById(id)?.value;
-        return parseFloat(val) || 0;
-    });
-    const totalCost = costs.reduce((a, b) => a + b, 0);
-    const net = revenue - totalCost;
-    const margin = revenue > 0 ? ((net / revenue) * 100) : 0;
-
+    document.getElementById('profit-title').innerText = `Net profit (${period})`;
     const netEl = document.getElementById('profit-net');
-    const marginEl = document.getElementById('profit-margin');
-
-    netEl.innerText = `${net >= 0 ? '$' : '-$'}${Math.abs(net).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+    netEl.innerText = `${net >= 0 ? '' : '-'}${usd2(Math.abs(net))}`;
     netEl.style.color = net >= 0 ? '#A8CF45' : '#ee5d50';
-    marginEl.innerText = `${margin >= 0 ? '+' : ''}${margin.toFixed(1)}% margin · $${totalCost.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} total costs`;
+    document.getElementById('profit-margin').innerText = `${margin >= 0 ? '+' : ''}${margin.toFixed(1)}% margin · ${usd2(costs)} costs`;
 }
 
 // Load saved costs
@@ -1326,28 +1436,26 @@ function viewTransaction(ref) {
         modalApprox = `~${formatAdminFiat(approxVal, curr)} ${curr}`;
     }
     document.getElementById('modal-amount').innerHTML = `${modalPrimary} <span style="font-size: 13px; font-weight: normal; color: var(--text-secondary); margin-left: 6px;">(${modalApprox})</span>`;
-    document.getElementById('modal-type').innerText = tx.type;
+    document.getElementById('modal-type').innerText = `${sideLabel(tx.type)} ${assetSymbol(tx.asset)}${tx.asset && tx.asset.includes(':') ? ' on ' + prettyChain(txChain(tx)) : ''}`;
     document.getElementById('modal-channel').innerText = txProviderLabel(tx);
     document.getElementById('modal-origin').innerHTML = tx.store
         ? `🏪 ${escapeHtml(tx.store.name)} <span style="font-weight: 500; color: var(--text-secondary); font-size: 12px;">/m/${escapeHtml(tx.store.slug)} · ${tx.store.markup_percent}% markup</span>`
         : 'Velcro (main site)';
     const hashLink = document.getElementById('modal-hash-link');
     const walletExplorerLink = document.getElementById('modal-wallet-explorer-link');
+    hashLink.classList.toggle('no-link', !tx.hash);
     if (tx.hash) {
         hashLink.innerText = tx.hash;
         hashLink.href = tx.explorer_url || getTxExplorerUrl(tx.hash, txChain(tx));
         walletExplorerLink.style.display = 'none';
-    } else if (tx.wallet_address) {
-        hashLink.innerText = 'No hash available';
-        hashLink.href = '#';
-        walletExplorerLink.href = getWalletExplorerUrl(tx.wallet_address, txChain(tx));
-        walletExplorerLink.style.display = 'block';
     } else {
-        hashLink.innerText = 'No hash available';
-        hashLink.href = '#';
-        walletExplorerLink.style.display = 'none';
+        hashLink.innerText = 'No transaction hash yet';
+        hashLink.removeAttribute('href');
+        walletExplorerLink.style.display = tx.wallet_address ? 'block' : 'none';
+        if (tx.wallet_address) walletExplorerLink.href = getWalletExplorerUrl(tx.wallet_address, txChain(tx));
     }
-    document.getElementById('modal-date').innerText = new Date(tx.created_at).toLocaleString();
+    document.getElementById('modal-copy-hash-btn').style.visibility = tx.hash ? 'visible' : 'hidden';
+    document.getElementById('modal-date').innerText = fmtDateTime(tx.created_at);
 
     // Amount Breakdown
     const sentEl = document.getElementById('modal-sent');
@@ -1359,7 +1467,7 @@ function viewTransaction(ref) {
     } else {
         // OFFRAMP
         if (isPajTx(tx)) {
-            sentEl.innerText = `${formatAdminFiat(tx.amount, 'NGN')} NGN (${assetSymbol(tx.asset) || 'Crypto'})`;
+            sentEl.innerText = `${assetSymbol(tx.asset) || 'Crypto'} worth ${formatAdminFiat(tx.amount, 'NGN')}`;
             const dest = safeNum(tx.destination_amount || tx.amount);
             receivedEl.innerText = formatAdminFiat(dest, 'NGN');
         } else {
@@ -1373,7 +1481,7 @@ function viewTransaction(ref) {
     const rateEl = document.getElementById('modal-rate');
     const feesEl = document.getElementById('modal-fees');
     if (tx.rate) {
-        rateEl.innerText = `1 ${tx.asset || 'USD'} = ${sym}${Number(tx.rate).toLocaleString()}`;
+        rateEl.innerText = `1 ${assetSymbol(tx.asset) || 'USD'} = ${sym}${Number(tx.rate).toLocaleString('en-US')}`;
     } else {
         rateEl.innerText = '-';
     }
@@ -1409,8 +1517,8 @@ function viewTransaction(ref) {
         // Crypto received
         const destAmount = tx.destination_amount || 0;
         document.getElementById('modal-crypto-amount').innerText = destAmount > 0 ? Number(destAmount).toLocaleString(undefined, {minimumFractionDigits: 4, maximumFractionDigits: 4}) : '-';
-        document.getElementById('modal-crypto-asset').innerText = tx.asset || '-';
-        document.getElementById('modal-rate-display').innerText = tx.rate ? `1 ${tx.asset} = ${sym}${Number(tx.rate).toLocaleString()}` : '-';
+        document.getElementById('modal-crypto-asset').innerText = assetSymbol(tx.asset) || '-';
+        document.getElementById('modal-rate-display').innerText = tx.rate ? `1 ${assetSymbol(tx.asset)} = ${sym}${Number(tx.rate).toLocaleString('en-US')}` : '-';
         // Wallet
         document.getElementById('modal-wallet-address').innerText = resolvedWallet || 'Not provided';
         // Deposit bank
@@ -1490,14 +1598,26 @@ function viewTransaction(ref) {
     confirmStatus.textContent = '';
     hashInput.value = tx.hash || '';
 
-    const canConfirm = ['AWAITING_DEPOSIT', 'PENDING', 'INITIATED', 'DETECTED', 'EXPIRED'].includes((tx.status || '').toUpperCase());
-    confirmSection.style.display = canConfirm ? 'block' : 'none';
+    // Anything not completed can be fixed; asking the provider only makes sense before it has paid out.
+    const st = (tx.status || '').toUpperCase();
+    confirmSection.style.display = st === 'COMPLETED' ? 'none' : 'block';
+    document.getElementById('modal-provider-check').style.display =
+        ['AWAITING_DEPOSIT', 'PENDING', 'INITIATED', 'DETECTED', 'EXPIRED'].includes(st) ? 'block' : 'none';
+    hashInputWrap.style.display = 'block';
+    document.getElementById('modal-hash-hint').innerText = tx.type === 'OFFRAMP' ? "(the customer's deposit, needed to ask the provider)" : '(optional)';
+    document.querySelector('#modal-confirm-section .manual-status').open = false;
 
-    if (tx.type === 'OFFRAMP' || (tx.status || '').toUpperCase() === 'EXPIRED') {
-        hashInputWrap.style.display = 'block';
-    } else {
-        hashInputWrap.style.display = 'none';
+    // Say plainly when something about this order needs a person.
+    const warnings = [];
+    if (tx.receipt_sent_at && st !== 'COMPLETED') {
+        warnings.push(`The customer was emailed a receipt saying this ${sideLabel(tx.type).toLowerCase()} went through, but it's ${statusLabel(st).toLowerCase()}. Check with ${txProviderLabel(tx)}, then tell the customer what happened.`);
     }
+    if (tx.type === 'OFFRAMP' && tx.hash && ['FAILED', 'CANCELLED', 'EXPIRED'].includes(st)) {
+        warnings.push(`A deposit hash is on file, so the customer may have sent crypto. ${txProviderLabel(tx)} still has it if it wasn't paid out: ask them to pay out or refund it (for example when the wrong coin was sent).`);
+    }
+    const warnEl = document.getElementById('modal-warnings');
+    warnEl.innerHTML = warnings.map(w => `<p class="modal-warning"><i data-lucide="alert-triangle"></i><span>${escapeHtml(w)}</span></p>`).join('');
+    warnEl.style.display = warnings.length ? 'block' : 'none';
 
     document.getElementById('tx-modal').style.display = 'flex';
     lucide.createIcons();
@@ -1520,14 +1640,14 @@ async function confirmTransactionFromModal() {
         if (!hash) {
             statusEl.style.display = 'block';
             statusEl.style.color = 'var(--failed)';
-            statusEl.textContent = 'Transaction hash is required for sell (OFFRAMP) confirmations.';
+            statusEl.textContent = "Paste the customer's deposit transaction hash first.";
             return;
         }
     } else {
         hash = (hashInput?.value || '').trim();
     }
 
-    btn.innerText = 'Confirming...';
+    btn.innerText = 'Checking…';
     btn.disabled = true;
 
     try {
@@ -1561,7 +1681,7 @@ async function confirmTransactionFromModal() {
                 statusEl.style.display = 'block';
                 statusEl.style.color = '#f59e0b';
                 statusEl.textContent = '⚠️ Hash submitted to provider, but status is still Awaiting Deposit. Payout has not been completed by provider.';
-                btn.innerText = 'Confirm Transaction';
+                btn.innerText = 'Ask provider to check payment';
                 btn.disabled = false;
                 showToast('Provider status still Awaiting Deposit', 'warning');
                 fetchData();
@@ -1569,7 +1689,7 @@ async function confirmTransactionFromModal() {
                 statusEl.style.display = 'block';
                 statusEl.style.color = 'var(--text-secondary)';
                 statusEl.textContent = `Provider status: ${txStatus || 'Submitted'}`;
-                btn.innerText = 'Confirm Transaction';
+                btn.innerText = 'Ask provider to check payment';
                 btn.disabled = false;
                 showToast(`Provider status: ${txStatus || 'Submitted'}`, 'info');
                 fetchData();
@@ -1578,77 +1698,37 @@ async function confirmTransactionFromModal() {
             statusEl.style.display = 'block';
             statusEl.style.color = 'var(--failed)';
             statusEl.textContent = data.message || 'Confirmation failed.';
-            btn.innerText = 'Confirm Transaction';
+            btn.innerText = 'Ask provider to check payment';
             btn.disabled = false;
         }
     } catch (err) {
         statusEl.style.display = 'block';
         statusEl.style.color = 'var(--failed)';
-        statusEl.textContent = err.message || 'Network error. Try Force Confirm.';
-        btn.innerText = 'Confirm Transaction';
+        statusEl.textContent = err.message || 'Network error. Try again.';
+        btn.innerText = 'Ask provider to check payment';
         btn.disabled = false;
     }
 }
 
-async function forceConfirmFromModal() {
-    if (!currentModalTx) return;
-    const btn = document.getElementById('modal-force-confirm-btn') || document.querySelector('#modal-confirm-section button:last-child');
-    const statusEl = document.getElementById('modal-confirm-status');
-    const hashInput = document.getElementById('modal-hash-input');
-    const hash = (hashInput?.value || '').trim();
-
-    btn.innerText = 'Retrying...';
+// Sets the order's status in Velcro's records (audit-logged); Completed also emails the receipt.
+async function setStatusManually() {
+    const tx = currentModalTx;
+    if (!tx) return;
+    const status = document.getElementById('modal-manual-status').value;
+    const hash = document.getElementById('modal-hash-input').value.trim();
+    const receipt = status === 'COMPLETED' ? '\n\nThe customer gets a receipt email.' : '';
+    if (!confirm(`Mark this ${sideLabel(tx.type).toLowerCase()} as ${statusLabel(status)}?${receipt}\n\nOnly Velcro's record changes. No money moves.`)) return;
+    const btn = document.getElementById('modal-manual-btn');
+    btn.disabled = true;
     try {
-        const body = { reference: currentModalTx.reference };
-        if (hash) body.hash = hash;
-
-        const res = await fetch(`${API_BASE}/api/confirm`, {
-            method: 'POST',
-            headers: { 'Authorization': adminKey, 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        });
-        const data = await res.json();
-
-        if (res.ok && data.success) {
-            const txStatus = (data.data?.status || data.status || '').toUpperCase();
-            if (txStatus === 'COMPLETED') {
-                statusEl.style.display = 'block';
-                statusEl.style.color = 'var(--success)';
-                statusEl.textContent = 'Force confirm completed!';
-                showToast('Transaction confirmed and completed!', 'success');
-                setTimeout(() => { closeTxModal(); fetchData(); }, 1500);
-            } else if (txStatus === 'PROCESSING') {
-                statusEl.style.display = 'block';
-                statusEl.style.color = '#3b82f6';
-                statusEl.textContent = 'Force confirm submitted. Provider is processing payout...';
-                showToast('Provider is processing payout', 'info');
-                setTimeout(() => { closeTxModal(); fetchData(); }, 1500);
-            } else if (txStatus === 'AWAITING_DEPOSIT') {
-                statusEl.style.display = 'block';
-                statusEl.style.color = '#f59e0b';
-                statusEl.textContent = '⚠️ Request sent, but provider status is still Awaiting Deposit.';
-                btn.innerText = 'Force Confirm';
-                showToast('Provider status still Awaiting Deposit', 'warning');
-                fetchData();
-            } else {
-                statusEl.style.display = 'block';
-                statusEl.style.color = 'var(--text-secondary)';
-                statusEl.textContent = `Provider status: ${txStatus || 'Submitted'}`;
-                btn.innerText = 'Force Confirm';
-                showToast(`Provider status: ${txStatus || 'Submitted'}`, 'info');
-                fetchData();
-            }
-        } else {
-            statusEl.style.display = 'block';
-            statusEl.style.color = 'var(--failed)';
-            statusEl.textContent = data.message || 'Force confirm failed.';
-            btn.innerText = 'Force Confirm';
-        }
-    } catch (err) {
-        statusEl.style.display = 'block';
-        statusEl.style.color = 'var(--failed)';
-        statusEl.textContent = err.message || 'Network error.';
-        btn.innerText = 'Force Confirm';
+        await adminPost('/api/admin/transactions/resolve', { reference: tx.reference, status, hash });
+        showToast(`Order marked ${statusLabel(status).toLowerCase()}`, 'success');
+        await fetchData();
+        viewTransaction(tx.reference);
+    } catch (e) {
+        showToast(e.message, 'error');
+    } finally {
+        btn.disabled = false;
     }
 }
 
@@ -1667,9 +1747,7 @@ function updateReceiptDisplay(tx) {
     }
     if (badge) {
         if (tx.receipt_sent_at) {
-            const d = new Date(tx.receipt_sent_at);
-            const dateStr = !isNaN(d.getTime()) ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : tx.receipt_sent_at;
-            badge.textContent = `Receipt sent (${dateStr})`;
+            badge.textContent = `Receipt sent ${fmtDateTime(tx.receipt_sent_at)}`;
             badge.style.background = 'rgba(16, 185, 129, 0.15)';
             badge.style.color = 'var(--success)';
         } else {
@@ -1679,9 +1757,22 @@ function updateReceiptDisplay(tx) {
         }
     }
     if (btn) {
-        btn.innerHTML = `<i data-lucide="mail" style="width: 14px; height: 14px;"></i> ${tx.receipt_sent_at ? 'Resend Receipt' : 'Send Receipt'}`;
+        // A receipt says the money or crypto was sent, so only completed orders can send one.
+        const done = String(tx.status).toUpperCase() === 'COMPLETED';
+        btn.disabled = !done;
+        btn.title = done ? '' : 'Receipts can only be sent for completed orders';
+        btn.innerHTML = `<i data-lucide="mail" style="width: 14px; height: 14px;"></i> ${tx.receipt_sent_at ? 'Resend receipt' : 'Send receipt'}`;
         if (window.lucide) lucide.createIcons();
     }
+}
+
+// Dashboard link: the orders whose customers got a receipt although the order isn't completed.
+function showReceiptMismatches() {
+    switchSection('transactions');
+    clearFilters();
+    document.getElementById('filter-status').value = 'RECEIPT_MISMATCH';
+    document.getElementById('tx-filters')?.classList.add('is-open');
+    applyFilters();
 }
 
 async function sendReceiptFromModal() {
@@ -1741,7 +1832,8 @@ async function sendReceiptFromModal() {
     }
 }
 
-function applyFilters() {
+// keepPage: a background refresh keeps the filters and how far the list was expanded.
+function applyFilters(keepPage = false) {
     const search = document.getElementById('filter-search').value.trim().toLowerCase();
     const type = document.getElementById('filter-type').value;
     const status = document.getElementById('filter-status').value;
@@ -1754,7 +1846,10 @@ function applyFilters() {
         // Search: reference, amount, wallet address, email
         const matchesSearch = !search ||
             tx.reference.toLowerCase().includes(search) ||
+            String(tx.switch_reference || '').toLowerCase().includes(search) ||
             tx.wallet_address?.toLowerCase().includes(search) ||
+            String(tx.deposit_address || '').toLowerCase().includes(search) ||
+            String(tx.hash || '').toLowerCase().includes(search) ||
             tx.email?.toLowerCase().includes(search) ||
             tx.store?.name?.toLowerCase().includes(search) ||
             String(tx.amount).includes(search) ||
@@ -1763,18 +1858,22 @@ function applyFilters() {
         // Type filter
         const matchesType = !type || tx.type === type;
 
-        // Status filter
-        const matchesStatus = !status || tx.status === status;
+        // Status filter ("open" = anything not finished yet)
+        const matchesStatus = !status || (status === 'OPEN'
+            ? !['COMPLETED', 'FAILED', 'CANCELLED', 'EXPIRED'].includes(tx.status)
+            : status === 'RECEIPT_MISMATCH'
+                ? !!tx.receipt_sent_at && tx.status !== 'COMPLETED'
+                : tx.status === status);
 
-        // Channel filter
-        const matchesChannel = !channel || tx.channel === channel;
+        // Provider filter, by the same rule the badge uses (a Switch order's channel can be BANK or MOBILEMONEY)
+        const matchesChannel = !channel || txProviderLabel(tx) === channel;
 
         // Where it was placed: main site, any store, or one store
         const matchesOrigin = !origin || (origin === 'main' ? !tx.store : origin === 'stores' ? !!tx.store : (tx.store && String(tx.store.id) === origin));
 
         // Date filter
         let matchesDate = true;
-        const txDate = new Date(tx.created_at);
+        const txDate = parseAdminDate(tx.created_at) || new Date(0);
         if (dateFrom) {
             const from = new Date(dateFrom);
             from.setHours(0, 0, 0, 0);
@@ -1789,9 +1888,8 @@ function applyFilters() {
         return matchesSearch && matchesType && matchesStatus && matchesChannel && matchesOrigin && matchesDate;
     });
 
-    renderTransactions(filtered);
+    renderTransactions(filtered, keepPage === true);
     updateFiltersToggle(document.getElementById('tx-filters')?.classList.contains('is-open') || false);
-    document.getElementById('filter-count').innerText = `Showing ${filtered.length} of ${currentTxs.length} transactions`;
 }
 
 function clearFilters() {
@@ -1804,7 +1902,6 @@ function clearFilters() {
     document.getElementById('filter-date-to').value = '';
     renderTransactions(currentTxs);
     updateFiltersToggle(document.getElementById('tx-filters')?.classList.contains('is-open') || false);
-    document.getElementById('filter-count').innerText = 'Showing all transactions';
 }
 
 async function viewWalletDetails(wallet) {
@@ -1868,8 +1965,8 @@ async function viewWalletDetails(wallet) {
     const isEmail = Boolean(displayEmail);
     const headerTitle = document.getElementById('detail-header-title');
     const activityTitle = document.getElementById('detail-activity-title');
-    if (headerTitle) headerTitle.innerText = isEmail ? 'User Insights' : 'Wallet Insights';
-    if (activityTitle) activityTitle.innerText = isEmail ? 'User Activity' : 'Wallet Activity';
+    if (headerTitle) headerTitle.innerText = isEmail ? 'Customer' : 'Wallet';
+    if (activityTitle) activityTitle.innerText = 'Orders';
     
     const profileIconEl = document.querySelector('.user-profile-lg');
     if (profileIconEl) {
@@ -1884,7 +1981,7 @@ async function viewWalletDetails(wallet) {
         if (usernameEl) usernameEl.innerText = displayEmail;
         if (subTitleEl) {
             const count = knownWallets.length;
-            subTitleEl.innerText = `Active User · ${count} destination address${count === 1 ? '' : 'es'} used`;
+            subTitleEl.innerText = `${count} wallet${count === 1 ? '' : 's'} used`;
         }
     } else {
         if (usernameEl) usernameEl.innerText = knownWallets[0] || wallet;
@@ -1910,7 +2007,7 @@ async function viewWalletDetails(wallet) {
         } else {
             addrsListEl.innerHTML = knownWallets.map((addr, idx) => {
                 const addrTxs = userTxs.filter(t => t.wallet_address && t.wallet_address.toLowerCase() === addr.toLowerCase());
-                const assets = [...new Set(addrTxs.map(t => t.asset).filter(Boolean))];
+                const assets = [...new Set(addrTxs.map(t => t.asset).filter(Boolean).map(a => a.includes(':') ? `${assetSymbol(a)} · ${prettyChain(a.split(':')[0])}` : assetSymbol(a)))];
                 let addrVolUSD = 0;
                 addrTxs.forEach(t => {
                     if (t.status === 'COMPLETED') {
@@ -1954,7 +2051,7 @@ async function viewWalletDetails(wallet) {
             <td data-label="Amount">${formatTxTableAmount(tx)}</td>
             <td data-label="Destination / Wallet">${addrDisplay}</td>
             <td data-label="Status"><span class="status-pill ${tx.status.toLowerCase()}">${statusLabel(tx.status)}</span></td>
-            <td data-label="Date">${new Date(tx.created_at).toLocaleDateString()}</td>
+            <td data-label="Date">${fmtDateTime(tx.created_at)}</td>
         </tr>
         `;
     }).join('');
@@ -2218,11 +2315,27 @@ async function fetchMailStatus() {
         if (!res.ok) { line.innerText = ''; return; }
         const d = scrub(await res.json());
         const ok = d.mailhive_key_loaded || d.smtp_configured;
+        const via = d.mailhive_key_loaded
+            ? `Mailhive, key ${escapeHtml(d.mailhive_key_hint)} from ${d.mailhive_key_source === 'env' ? "the server's .env" : 'Settings'}`
+            : 'SMTP';
         line.innerHTML = ok
-            ? `<span style="color: var(--success);">●</span> Email sending via ${d.mailhive_key_loaded ? 'Mailhive (' + d.mailhive_key_hint + ')' : 'SMTP'}`
-            : '<span style="color: var(--failed);">●</span> Email is not sending: the server has no Mailhive key loaded. Details below.';
+            ? `<span class="mail-dot ok"></span> Sending with ${via}`
+            : '<span class="mail-dot bad"></span> Email is not sending. See below.';
         detail.style.display = ok ? 'none' : 'block';
-        detail.textContent = ok ? '' : JSON.stringify(d, null, 2);
+        if (!ok) {
+            const yes = v => v ? 'Yes' : 'No';
+            const keyLines = (d.mailhive_lines_in_env || []).map(l => `<li>Line ${l.line}: <code>${escapeHtml(l.shape)}</code>${l.has_invisible_chars ? ' (has hidden characters, retype it)' : ''}</li>`).join('');
+            detail.innerHTML = `
+                <h3 style="font-size: 15px; margin-bottom: 8px;">Why email isn't sending</h3>
+                <p class="muted-note" style="margin-bottom: 12px;">Add <code>MAILHIVE_API_KEY=mhs_…</code> to <code>php-backend/.env</code> on Hostinger, or save a key under Settings → Email sending.</p>
+                <dl class="kv-list">
+                    <dt>.env file found</dt><dd>${yes(d.env_exists)}${d.env_modified ? ` · changed ${escapeHtml(d.env_modified)}` : ''}</dd>
+                    <dt>Mailhive key</dt><dd>${keyLines ? `Found in .env but not loaded:<ul>${keyLines}</ul>` : 'Not set'}</dd>
+                    <dt>SMTP set up</dt><dd>${yes(d.smtp_configured)}</dd>
+                    <dt>Sends from</dt><dd>${escapeHtml(d.mail_from || '—')}</dd>
+                    <dt>Admin email</dt><dd>${escapeHtml(d.admin_email || '—')}</dd>
+                </dl>`;
+        }
     } catch (e) { line.innerText = ''; }
 }
 
@@ -2249,7 +2362,7 @@ function renderCampaigns(data) {
         const total = Number(c.total) || 0, sent = Number(c.sent) || 0, failed = Number(c.failed) || 0;
         const pct = total ? Math.round(((sent + failed) / total) * 100) : 0;
         return `<tr>
-            <td data-label="Started">${new Date(String(c.created_at).replace(' ', 'T')).toLocaleString()}</td>
+            <td data-label="Started">${fmtDateTime(c.created_at)}</td>
             <td data-label="Subject">${c.subject}</td>
             <td data-label="Status"><span class="status-pill ${c.status.toLowerCase()}">${statusLabel(c.status)}</span></td>
             <td data-label="Progress"><span>${sent.toLocaleString()} / ${total.toLocaleString()} sent${failed ? ` · <span style="color: var(--failed);">${failed} failed</span>` : ''}${c.status === 'SENDING' ? ` · ${pct}%` : ''}</span></td>
@@ -2330,7 +2443,8 @@ const shortAddr = a => a && a.length > 14 ? a.slice(0, 6) + '…' + a.slice(-6) 
 async function adminPost(path, body) {
     const res = await fetch(`${API_BASE}${path}`, { method: 'POST', headers: { 'Authorization': adminKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || data.success === false) throw new Error(data.error || `Request failed (${res.status})`);
+    if (res.status === 401) { logout(); throw new Error('Your session ended. Sign in again.'); }
+    if (!res.ok || data.success === false) throw new Error(data.error || data.message || `Request failed (${res.status})`);
     return data;
 }
 
@@ -2382,7 +2496,7 @@ async function fetchMerchantWithdrawals() {
                 : `<span style="color: var(--text-secondary); font-size: 12px;">${escapeHtml(w.payout_ref || w.note || '')}</span>`;
             return `<tr><td><b>${escapeHtml(w.store)}</b><br><span style="color: var(--text-secondary); font-size: 12px;">${escapeHtml(w.merchant_email)}</span></td>
                 <td><b>${amount}</b>${w.currency === 'USDC' ? `<br><span style="color: var(--text-secondary); font-size: 12px;">${ngn(w.amount_ngn)} earned</span>` : ''}</td>
-                <td style="font-size: 13px;">${to}</td><td style="font-size: 12px;">${escapeHtml(w.created_at)}</td>
+                <td style="font-size: 13px;">${to}</td><td style="font-size: 12px; white-space: nowrap;">${fmtDateTime(w.created_at)}</td>
                 <td><span class="status-pill ${status[0]}">${status[1]}</span></td><td style="white-space: nowrap;">${actions}</td></tr>`;
         }).join('') : '<tr><td colspan="6" style="text-align: center; padding: 24px; color: var(--text-secondary);">No withdrawal requests yet.</td></tr>';
     } catch (e) {
@@ -2555,16 +2669,13 @@ function renderMerchantsTable(rows) {
             ${Number(m.orders_count) > 0 ? `<div style="font-size: 11px; color: var(--success); margin-top: 2px;">⚡ ${m.orders_count} orders (${ngn(m.completed_volume)})</div>` : muted('No trades yet')}
         `;
 
-        // Action buttons
+        // The row keeps the one decision that's usually needed; everything else is in "Open".
         const actions = {
-            PENDING: [['APPROVED', 'Approve', 'm-btn-approve'], ['REJECTED', 'Disapprove', 'm-btn-reject']],
-            APPROVED: [['REJECTED', 'Disapprove', 'm-btn-reject'], ['SUSPENDED', 'Suspend', 'm-btn-suspend']],
-            SUSPENDED: [['APPROVED', 'Reinstate', 'm-btn-approve'], ['REJECTED', 'Disapprove', 'm-btn-reject']],
-            REJECTED: [['APPROVED', 'Approve', 'm-btn-approve']],
-            DRAFT: [['APPROVED', 'Approve (VIP)', 'm-btn-approve']],
+            PENDING: [['APPROVED', 'Approve', 'm-btn-approve'], ['REJECTED', 'Reject', 'm-btn-reject']],
+            SUSPENDED: [['APPROVED', 'Reinstate', 'm-btn-approve']],
         }[m.status] || [];
 
-        const statusPill = `<span class="status-pill ${String(m.status).toLowerCase()}">${statusLabel(m.status === 'DRAFT' ? 'Not submitted' : (m.status === 'REJECTED' ? 'Disapproved' : m.status))}</span>${m.review_note ? `<div class="hostfi-note" style="margin-top: 4px;">${escapeHtml(m.review_note)}</div>` : ''}`;
+        const statusPill = `<span class="status-pill ${String(m.status).toLowerCase()}">${statusLabel(m.status === 'DRAFT' ? 'Not submitted' : m.status)}</span>${m.review_note ? `<div class="hostfi-note" style="margin-top: 4px;">${escapeHtml(m.review_note)}</div>` : ''}`;
 
         return `
         <tr>
@@ -2578,26 +2689,20 @@ function renderMerchantsTable(rows) {
                     </div>
                 </div>
             </td>
-            <td data-label="Business & KYB">
-                <div style="display: flex; align-items: center; gap: 6px;">
-                    <b>${escapeHtml(m.business_name || storeName)}</b>
-                    <button class="m-btn-action" style="padding: 1px 5px; font-size: 10px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-card); cursor: pointer;" onclick="editMerchantTradingName(${m.id})" title="Edit trading name">✏️</button>
-                </div>
+            <td data-label="Business">
+                <b style="display: block; white-space: normal;">${escapeHtml(m.business_name || storeName)}</b>
                 ${m.business_type ? `<span style="font-size: 10px; padding: 1px 6px; border-radius: 4px; background: rgba(0,0,0,0.05); color: var(--text-secondary);">${escapeHtml(merchantLookups.business_types[m.business_type] || m.business_type)}</span>` : ''}
                 ${m.registration_number ? muted('Reg: ' + escapeHtml(m.registration_number)) : ''}
                 ${m.website ? `<div style="margin-top: 2px;"><a href="${escapeHtml(m.website)}" target="_blank" rel="noopener" style="font-size: 11px; color: var(--primary-link);">${escapeHtml(m.website)}</a></div>` : ''}
             </td>
-            <td data-label="Domain Address">${domHtml}</td>
-            <td data-label="Shoppers & Trades">${activityHtml}</td>
+            <td data-label="Address">${domHtml}</td>
+            <td data-label="Shoppers">${activityHtml}</td>
             <td data-label="Status">${statusPill}</td>
             <td data-label="Actions" class="m-actions-cell">
                 <div class="m-action-group">
-                    <button class="m-btn-action m-btn-inspect" onclick="openMerchantDetailModal(${m.id})">Inspect 🔍</button>
-                    <button class="m-btn-action" style="background: rgba(255,255,255,0.06); border: 1px solid var(--border);" onclick="editMerchantTradingName(${m.id})" title="Edit Trading / Business Name">Name ✏️</button>
+                    <button class="m-btn-action m-btn-inspect" onclick="openMerchantDetailModal(${m.id})" title="Details, pricing, domain, rename, delete">Open</button>
                     ${actions.map(([s, l, c]) => `<button class="m-btn-action ${c}" onclick="setMerchantStatus(${Number(m.id)}, '${s}', '${l}')">${l}</button>`).join('')}
-                    ${liveStoreUrl ? `<a href="${liveStoreUrl}" target="_blank" rel="noopener" class="m-btn-action m-btn-visit" title="Open live storefront">Visit ↗</a>` : ''}
-                    <button class="m-btn-action m-btn-domain" onclick="openDomainModal(${m.id})" title="Configure or activate dedicated subdomain">Domain</button>
-                    <button class="m-btn-action" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.08);" onclick="deleteMerchant(${Number(m.id)}, '${escapeAttr(m.email)}')" title="Permanently delete merchant account">Delete</button>
+                    ${liveStoreUrl && m.status === 'APPROVED' ? `<a href="${liveStoreUrl}" target="_blank" rel="noopener" class="m-btn-action m-btn-visit" title="Open the live store">Visit ↗</a>` : ''}
                 </div>
             </td>
         </tr>`;
@@ -2715,42 +2820,25 @@ function openMerchantDetailModal(id) {
     document.getElementById('md-dom-plan').textContent = m.domain_plan === 'LIFETIME' ? 'Lifetime VIP' : (m.domain_plan === 'PASSED' ? 'VIP Pass (Waived)' : (m.domain_plan === 'MONTHLY' ? 'Monthly (₦10,000)' : 'None'));
     document.getElementById('md-dom-ref').textContent = m.domain_payment_ref || '—';
     document.getElementById('md-dom-amt').textContent = m.domain_paid_amount ? '₦' + Number(m.domain_paid_amount).toLocaleString('en-NG') : '—';
-    document.getElementById('md-dom-expires').textContent = m.domain_expires_at ? m.domain_expires_at.slice(0, 10) : (m.domain_plan === 'LIFETIME' || m.domain_plan === 'PASSED' ? 'Permanent' : '—');
+    document.getElementById('md-dom-expires').textContent = m.domain_expires_at ? fmtDate(m.domain_expires_at) : (m.domain_plan === 'LIFETIME' || m.domain_plan === 'PASSED' ? 'Permanent' : '—');
 
     // Actions Footer
     const actionsBar = document.getElementById('md-actions-bar');
     if (actionsBar) {
-        let actBtns = '';
-        if (m.status === 'PENDING') {
-            actBtns += `
-                <button type="button" class="btn-primary" style="width: auto; padding: 8px 16px; font-size: 13px;" onclick="closeMerchantDetailModal(); setMerchantStatus(${m.id}, 'APPROVED', 'Approve')">Approve Business</button>
-                <button type="button" class="btn-secondary" style="width: auto; padding: 8px 16px; font-size: 13px; color: #dc2626; border-color: rgba(220, 38, 38, 0.3);" onclick="closeMerchantDetailModal(); setMerchantStatus(${m.id}, 'REJECTED', 'Disapprove')">Disapprove</button>
-            `;
-        } else if (m.status === 'APPROVED') {
-            actBtns += `
-                <button type="button" class="btn-secondary" style="width: auto; padding: 8px 16px; font-size: 13px; color: #dc2626; border-color: rgba(220, 38, 38, 0.3);" onclick="closeMerchantDetailModal(); setMerchantStatus(${m.id}, 'REJECTED', 'Disapprove')">Disapprove</button>
-                <button type="button" class="btn-secondary" style="width: auto; padding: 8px 16px; font-size: 13px; color: #b45309; border-color: rgba(180, 83, 9, 0.3);" onclick="closeMerchantDetailModal(); setMerchantStatus(${m.id}, 'SUSPENDED', 'Suspend')">Suspend Merchant</button>
-            `;
-        } else if (m.status === 'SUSPENDED') {
-            actBtns += `
-                <button type="button" class="btn-primary" style="width: auto; padding: 8px 16px; font-size: 13px;" onclick="closeMerchantDetailModal(); setMerchantStatus(${m.id}, 'APPROVED', 'Reinstate')">Reinstate Merchant</button>
-                <button type="button" class="btn-secondary" style="width: auto; padding: 8px 16px; font-size: 13px; color: #dc2626; border-color: rgba(220, 38, 38, 0.3);" onclick="closeMerchantDetailModal(); setMerchantStatus(${m.id}, 'REJECTED', 'Disapprove')">Disapprove</button>
-            `;
-        } else if (m.status === 'REJECTED') {
-            actBtns += `
-                <button type="button" class="btn-primary" style="width: auto; padding: 8px 16px; font-size: 13px;" onclick="closeMerchantDetailModal(); setMerchantStatus(${m.id}, 'APPROVED', 'Approve')">Approve Business</button>
-            `;
-        } else if (m.status === 'DRAFT') {
-            actBtns += `
-                <button type="button" class="btn-primary" style="width: auto; padding: 8px 16px; font-size: 13px;" onclick="closeMerchantDetailModal(); setMerchantStatus(${m.id}, 'APPROVED', 'Approve (VIP)')">Approve (VIP)</button>
-            `;
-        }
-        actBtns += `
-            <button type="button" class="btn-secondary" style="width: auto; padding: 8px 16px; font-size: 13px; color: #dc2626; border-color: rgba(220, 38, 38, 0.4); background: rgba(220, 38, 38, 0.08); margin-right: auto;" onclick="closeMerchantDetailModal(); deleteMerchant(${m.id}, '${escapeAttr(m.email)}')">Delete Merchant</button>
-            <button type="button" class="btn-secondary" style="width: auto; padding: 8px 16px; font-size: 13px;" onclick="closeMerchantDetailModal(); openDomainModal(${m.id})">Configure Subdomain</button>
-            <button type="button" class="btn-secondary" style="width: auto; padding: 8px 16px; font-size: 13px;" onclick="closeMerchantDetailModal()">Close</button>
-        `;
-        actionsBar.innerHTML = actBtns;
+        const btn = (cls, label, call, tone = '') => `<button type="button" class="${cls} md-act${tone ? ' md-act-' + tone : ''}" onclick="closeMerchantDetailModal(); ${call}">${label}</button>`;
+        const status = (to, label, cls = 'btn-secondary', tone = '') => btn(cls, label, `setMerchantStatus(${m.id}, '${to}', '${label}')`, tone);
+        const byStatus = {
+            PENDING: [status('APPROVED', 'Approve', 'btn-primary'), status('REJECTED', 'Reject', 'btn-secondary', 'danger')],
+            APPROVED: [status('SUSPENDED', 'Suspend', 'btn-secondary', 'warn'), status('REJECTED', 'Reject', 'btn-secondary', 'danger')],
+            SUSPENDED: [status('APPROVED', 'Reinstate', 'btn-primary'), status('REJECTED', 'Reject', 'btn-secondary', 'danger')],
+            REJECTED: [status('APPROVED', 'Approve', 'btn-primary')],
+            DRAFT: [status('APPROVED', 'Approve without application', 'btn-primary')],
+        }[m.status] || [];
+        actionsBar.innerHTML = [
+            btn('btn-secondary', 'Delete', `deleteMerchant(${m.id}, '${escapeAttr(m.email)}')`, 'danger delete'),
+            btn('btn-secondary', 'Subdomain', `openDomainModal(${m.id})`),
+            ...byStatus,
+        ].join('');
     }
 
     switchMerchantDetailTab('kyb');
@@ -2809,7 +2897,7 @@ function renderDomainUpgrades(merchants, requests) {
             const statusPill = isPending
                 ? `<span class="status-pill pending">Pending Payment</span>`
                 : (isActive
-                    ? `<span class="status-pill completed">Active</span>${m.domain_expires_at ? muted('Renews ' + escapeHtml(m.domain_expires_at.slice(0, 10))) : muted('Lifetime')}`
+                    ? `<span class="status-pill completed">Active</span>${m.domain_expires_at ? muted('Renews ' + fmtDate(m.domain_expires_at)) : muted('Lifetime')}`
                     : `<span class="status-pill draft">Standard (/m/)</span>`);
 
             let actions = '';
@@ -2837,7 +2925,7 @@ function renderDomainUpgrades(merchants, requests) {
                 <td data-label="Store"><b>${store}</b>${muted(escapeHtml(m.email))}</td>
                 <td data-label="Domain Address"><code>https://${sub}</code></td>
                 <td data-label="Plan & Amount"><b>${planName}</b>${m.domain_paid_amount ? muted(ngn(m.domain_paid_amount)) : ''}</td>
-                <td data-label="Sender / Reference">${ref}${m.domain_requested_at ? muted(escapeHtml(m.domain_requested_at)) : ''}</td>
+                <td data-label="Sender / Reference">${ref}${m.domain_requested_at ? muted(fmtDateTime(m.domain_requested_at)) : ''}</td>
                 <td data-label="Status">${statusPill}</td>
                 <td data-label="Action" class="m-actions-cell"><div class="m-action-group">${actions}</div></td>
             </tr>`;
@@ -3003,7 +3091,7 @@ async function setMerchantStatus(id, status, label) {
     }
     try {
         const res = await adminPost(`/api/admin/merchants/${id}/status`, { status, note });
-        const labelText = status === 'REJECTED' ? 'disapproved' : statusLabel(status).toLowerCase();
+        const labelText = statusLabel(status).toLowerCase();
         const done = `Merchant ${labelText}`;
         res.email_sent
             ? showToast(`${done} · email sent`, 'success')
@@ -3337,7 +3425,7 @@ function renderHostfi(data, settings) {
         const label = `${fmt(d.amount)} ${d.currency}`;
         return `
         <tr>
-            <td data-label="Received">${new Date(String(d.created_at).replace(' ', 'T')).toLocaleString()}</td>
+            <td data-label="Received">${fmtDateTime(d.created_at)}</td>
             <td data-label="Customer">${d.email || '<span style="color: var(--text-secondary);">—</span>'}<div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">${d.order_ref || 'No order'}</div></td>
             <td data-label="Deposit"><span><b>${fmt(d.amount)}</b> ${d.currency}</span>${d.tx_hash ? `<div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;" title="${d.tx_hash}">tx ${shortAddr(d.tx_hash)}</div>` : ''}</td>
             <td data-label="Payout">${d.payout_amount ? '₦' + fmt(d.payout_amount, 2) : '<span style="color: var(--text-secondary);">—</span>'}</td>
@@ -3385,7 +3473,7 @@ function renderHostfiBuys(buys, fmt) {
         const hostfiFee = Number(paid) - Number(b.ngn_amount);
         return `
         <tr>
-            <td data-label="Paid">${new Date(String(b.created_at).replace(' ', 'T')).toLocaleString()}</td>
+            <td data-label="Paid">${fmtDateTime(b.created_at)}</td>
             <td data-label="Customer">${b.email || '<span style="color: var(--text-secondary);">—</span>'}<div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">${b.order_ref || 'No order'}</div></td>
             <td data-label="Payment"><span><b>${label}</b></span>${hostfiFee > 0.004 ? `<div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">₦${fmt(b.ngn_amount, 2)} after HostFi's ₦${fmt(hostfiFee, 2)}</div>` : ''}${b.currency ? `<div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">for ${b.currency} on ${b.network || '?'}</div>` : ''}</td>
             <td data-label="Sent">${Number(b.send_amount) > 0 ? `<span><b>${fmt(b.send_amount)}</b> ${b.currency}</span>${sent ? '' : '<div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">not sent yet</div>'}` : '<span style="color: var(--text-secondary);">—</span>'}${b.wallet ? `<div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;" title="${b.wallet}">to ${shortAddr(b.wallet)}</div>` : ''}${b.tx_hash ? `<div style="font-size: 11px; color: var(--text-secondary);" title="${b.tx_hash}">tx ${shortAddr(b.tx_hash)}</div>` : ''}</td>
@@ -3483,7 +3571,7 @@ function renderReferrals(data) {
     const wBody = document.getElementById('ref-withdrawals-body');
     wBody.innerHTML = data.withdrawals.length ? data.withdrawals.map(w => `
         <tr>
-            <td data-label="Requested">${new Date(String(w.created_at).replace(' ', 'T')).toLocaleString()}</td>
+            <td data-label="Requested">${fmtDateTime(w.created_at)}</td>
             <td data-label="Referrer">${w.email}</td>
             <td data-label="Amount"><span><b>${usdFmt(w.amount_usd)}</b> USDC</span></td>
             <td data-label="Network">${data.chains[w.chain] || w.chain}</td>
@@ -3502,7 +3590,7 @@ function renderReferrals(data) {
             <td data-label="Referrer">${r.email}</td>
             <td data-label="Code"><code>${r.code}</code></td>
             <td data-label="Fee">
-                <div style="display: flex; align-items: center; gap: 6px; justify-content: flex-end; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                     <input type="number" class="ref-fee-input" id="ref-fee-${r.code}" value="${r.fee_percent}" step="0.01" min="0" max="10" aria-label="Fee for ${r.email}">%
                     <button class="btn-view" style="padding: 4px 10px;" onclick="saveReferrerFee('${r.code}')">Save</button>
                     ${r.fee_is_custom ? `<button class="btn-view" style="padding: 4px 10px;" title="Use the default fee" onclick="saveReferrerFee('${r.code}', true)">Reset</button>` : '<span style="font-size: 11px; color: var(--text-secondary);">default</span>'}
@@ -3580,19 +3668,22 @@ function renderAuditLogs(logs) {
     }
 
     body.innerHTML = logs.map(log => {
-        const dateStr = log.created_at || log.timestamp ? new Date(log.created_at || log.timestamp).toLocaleString() : 'N/A';
         const action = log.action || 'EVENT';
-        const ip = log.ip || '-';
-        const detailsStr = typeof log.details === 'object' ? JSON.stringify(log.details) : (log.details || '-');
-        const isWarning = action.includes('BLOCK') || action.includes('FAIL') || action.includes('REJECT');
-        const badgeColor = isWarning ? 'background: rgba(220,38,38,0.1); color: #dc2626;' : 'background: rgba(16,185,129,0.1); color: #059669;';
+        const tone = /BLOCK|FAIL|LOCKOUT|REJECT|DELETE|SPAM/.test(action) ? 'audit-bad' : /LOGIN|SETTINGS|UPDATED/.test(action) ? 'audit-info' : 'audit-ok';
+        const raw = typeof log.details === 'object' && log.details ? log.details : null;
+        const detailsStr = raw ? JSON.stringify(raw) : String(log.details || '');
+        // "key: value" pairs, leaving out empties and the IP (it has its own column).
+        const pairs = raw ? Object.entries(raw)
+            .filter(([k, v]) => k !== 'ip' && v !== null && v !== '' && !(typeof v === 'object' && !Object.keys(v).length))
+            .map(([k, v]) => `<span class="kv"><b>${escapeHtml(k.replace(/_/g, ' '))}</b> ${escapeHtml(typeof v === 'object' ? JSON.stringify(v) : String(v))}</span>`)
+            .join('') : escapeHtml(detailsStr);
 
         return `
             <tr>
-                <td data-label="Timestamp" style="font-size: 12px; font-weight: 500;">${dateStr}</td>
-                <td data-label="Action"><span style="${badgeColor} padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;">${action}</span></td>
-                <td data-label="IP Address" style="font-family: monospace; font-size: 12px;">${ip}</td>
-                <td data-label="Details" style="font-size: 11px; font-family: monospace; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeAttr(detailsStr)}">${escapeHtml(detailsStr)}</td>
+                <td data-label="When" class="nowrap-cell">${fmtDateTime(log.created_at || log.timestamp)}</td>
+                <td data-label="Event"><span class="audit-badge ${tone}">${escapeHtml(statusLabel(action))}</span></td>
+                <td data-label="IP" style="font-family: monospace; font-size: 12px;">${escapeHtml(log.ip || '—')}</td>
+                <td data-label="Details" class="audit-details" title="${escapeAttr(detailsStr)}">${pairs || '<span class="muted-note">—</span>'}</td>
             </tr>
         `;
     }).join('');
@@ -3782,50 +3873,6 @@ function setFilterPreset(preset) {
     applyFilters();
 }
 
-async function runFixPajChannels() {
-    const btn = document.getElementById('btn-fix-paj-channels');
-    if (btn) { btn.innerText = 'Fixing...'; btn.disabled = true; }
-    try {
-        const res = await fetch(`${API_BASE}/api/admin/fix-paj-channels`, {
-            method: 'POST',
-            headers: { 'Authorization': adminKey }
-        });
-        const data = await res.json();
-        if (data.success) {
-            showToast(`Fixed ${data.fixed} PAJ channel labels!`, 'success');
-            await fetchData();
-        } else {
-            showToast(data.error || 'Fix failed', 'error');
-        }
-    } catch (e) {
-        showToast('Error: ' + e.message, 'error');
-    } finally {
-        if (btn) { btn.innerHTML = '<i data-lucide="tag" style="width: 14px; height: 14px;"></i> Fix PAJ Channels'; btn.disabled = false; if (window.lucide) lucide.createIcons(); }
-    }
-}
-
-async function runFixPajStatuses() {
-    const btn = document.getElementById('btn-fix-paj-statuses');
-    if (btn) { btn.innerText = 'Remapping...'; btn.disabled = true; }
-    try {
-        const res = await fetch(`${API_BASE}/api/admin/fix-paj-statuses`, {
-            method: 'POST',
-            headers: { 'Authorization': adminKey }
-        });
-        const data = await res.json();
-        if (data.success) {
-            showToast(`Remapped ${data.fixed} PAJ status codes!`, 'success');
-            await fetchData();
-        } else {
-            showToast(data.error || 'Remap failed', 'error');
-        }
-    } catch (e) {
-        showToast('Error: ' + e.message, 'error');
-    } finally {
-        if (btn) { btn.innerHTML = '<i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Remap PAJ Statuses'; btn.disabled = false; if (window.lucide) lucide.createIcons(); }
-    }
-}
-
 function escapeAttr(str) {
     if (!str) return '';
     return String(str).replace(/"/g, '&quot;').replace(/'/g, '&#039;');
@@ -3933,12 +3980,12 @@ async function refreshTransactionStatus() {
             }
             document.getElementById('modal-status').innerText = statusLabel(data.status);
             document.getElementById('modal-status').className = `status-pill ${data.status.toLowerCase()}`;
-            if (data.status !== data.previousStatus) {
-                showToast(`Status updated: ${data.previousStatus} → ${data.status}`, 'success');
+            if (data.previousStatus && data.status !== data.previousStatus) {
+                showToast(`Status changed: ${statusLabel(data.previousStatus)} → ${statusLabel(data.status)}`, 'success');
                 await fetchData();
                 if (currentModalTx) viewTransaction(currentModalTx.reference);
             } else {
-                showToast('Status verified: ' + data.status, 'info');
+                showToast(`Checked the provider: still ${statusLabel(data.status).toLowerCase()}`, 'info');
             }
         } else {
             showToast(data.error || 'Refresh failed', 'error');
@@ -4286,7 +4333,7 @@ async function runQuoteFetch() {
 async function runFixWalletAddresses() {
     const btn = document.getElementById('btn-fix-wallets');
     const originalText = btn.innerHTML;
-    btn.innerHTML = 'Syncing...';
+    btn.innerHTML = 'Running…';
     btn.disabled = true;
 
     try {
@@ -4296,7 +4343,7 @@ async function runFixWalletAddresses() {
         });
         const data = await res.json();
         if (data.success) {
-            showToast(`Successfully synced ${data.fixed} transaction wallet addresses!`, 'success');
+            showToast(data.fixed ? `Filled in the wallet on ${data.fixed} orders` : 'No orders were missing a wallet', 'success');
             await fetchData();
         } else {
             showToast(data.error || 'Failed to sync wallet addresses', 'error');
