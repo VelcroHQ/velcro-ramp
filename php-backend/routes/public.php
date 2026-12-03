@@ -807,21 +807,25 @@ function registerPublicRoutes(Router $router): void
                     throw $e;
                 }
             }
-            $d = $data['data'] ?? [];
-            
-            // Always query live status from Switch immediately after confirm to get authoritative status
-            try {
-                $liveStatusData = switchApi()->getPaymentStatus($reference);
-                if (!empty($liveStatusData['data']['status'])) {
-                    $d = array_merge($d, $liveStatusData['data']);
-                    $data = $liveStatusData;
+            // The confirm reply only says Switch got the request; the order's status comes from Switch's
+            // status lookup alone. Reading it from the confirm reply once marked an unpaid sell (the
+            // customer had sent the wrong coin) Completed, which emailed them a "paid" receipt. If the
+            // lookup doesn't answer, the status stays as it was and the next check updates it.
+            $live = null;
+            foreach ([10, 15] as $timeout) {
+                try {
+                    $res = switchApi()->getPaymentStatus($reference, $timeout);
+                    if (!empty($res['data']['status'])) {
+                        $live = $res;
+                        break;
+                    }
+                } catch (Throwable $e) {
+                    error_log("Status lookup after confirm failed for {$reference}: " . $e->getMessage());
                 }
-            } catch (Throwable $e) {
-                error_log("Failed to fetch live status immediately after confirm for {$reference}: " . $e->getMessage());
             }
-
-            if (!empty($d['status'])) {
-                updateSwitchTransactionFromData($reference, $d);
+            if ($live) {
+                updateSwitchTransactionFromData($reference, $live['data']);
+                $data = $live;
             }
 
             if ($hash && $tx) {
