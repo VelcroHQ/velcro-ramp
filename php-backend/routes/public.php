@@ -841,6 +841,7 @@ function registerPublicRoutes(Router $router): void
         if (!$email) {
             jsonResponse(successResponse([]));
         }
+        repairOrderCurrencies();
         $type = query('type');
         $country = query('country');
         $status = query('status');

@@ -987,7 +987,7 @@ function startStatusPoll(reference, type = 'buy', statusUrl = `/api/status?refer
               cryptoAmount: cryptoVal,
               fiatAmount: fiatVal,
               paidAmount: isBuy ? fiatVal : null,
-              currency: data.currency || data.destination?.currency || data.source?.currency || (typeof currentCurrency !== 'undefined' ? currentCurrency : 'NGN'),
+              currency: pickFiatCurrency(data.currency, isBuy ? data.source?.currency : data.destination?.currency, typeof currentCurrency !== 'undefined' ? currentCurrency : 'NGN'),
               bankName: currentTxDetails.bankName,
               accountNumber: currentTxDetails.accountNumber,
               accountName: currentTxDetails.accountName,

@@ -1415,6 +1415,56 @@ function getCurrencySymbol(?string $currency): string
     };
 }
 
+/** Fiat currencies an order can be priced or paid out in. Anything else (USDT, SOL, …) is a coin. */
+const FIAT_CURRENCIES = ['NGN', 'GHS', 'KES', 'ZAR', 'XOF', 'XAF', 'EGP', 'MAD', 'UGX', 'TZS', 'RWF', 'USD', 'EUR', 'GBP'];
+
+function isFiatCurrency($code): bool
+{
+    return is_string($code) && in_array(strtoupper(trim($code)), FIAT_CURRENCIES, true);
+}
+
+/**
+ * The fiat side of an order: what a buyer pays in, or what a seller is paid out in.
+ * Falls back to the source/destination currency, then NGN, if `currency` holds a coin.
+ */
+function txFiatCurrency(array $t): string
+{
+    if (isFiatCurrency($t['currency'] ?? null)) {
+        return strtoupper(trim((string) $t['currency']));
+    }
+    $side = strtoupper((string) ($t['type'] ?? '')) === 'ONRAMP' ? 'source_currency' : 'destination_currency';
+    if (isFiatCurrency($t[$side] ?? null)) {
+        return strtoupper(trim((string) $t[$side]));
+    }
+    return 'NGN';
+}
+
+/**
+ * One-time fix for orders whose `currency` was overwritten with the coin (e.g. USDT) by Switch
+ * status updates: buys take the fiat from source_currency, sells from destination_currency, else NGN.
+ */
+function repairOrderCurrencies(): void
+{
+    $flag = BASE_PATH . '/data/.currency_repair_v1';
+    if (file_exists($flag)) {
+        return;
+    }
+    try {
+        $fiat = "'" . implode("','", FIAT_CURRENCIES) . "'";
+        $fixed = Database::execute(
+            "UPDATE `transactions` SET `currency` = CASE
+                WHEN `type` = 'ONRAMP' AND UPPER(`source_currency`) IN ({$fiat}) THEN UPPER(`source_currency`)
+                WHEN `type` <> 'ONRAMP' AND UPPER(`destination_currency`) IN ({$fiat}) THEN UPPER(`destination_currency`)
+                ELSE 'NGN' END
+             WHERE `currency` IS NULL OR UPPER(`currency`) NOT IN ({$fiat})"
+        );
+        auditLog('ORDER_CURRENCIES_REPAIRED', ['orders_fixed' => $fixed]);
+        @file_put_contents($flag, gmdate('c'));
+    } catch (Throwable $e) {
+        error_log('[Orders] currency repair failed: ' . $e->getMessage());
+    }
+}
+
 /**
  * Format fiat amount with its appropriate currency symbol.
  */
@@ -1498,7 +1548,11 @@ function updateSwitchTransactionFromData(string $reference, array $d): ?array
     }
 
     $isOfframp = ($tx && strtoupper((string)$tx['type']) === 'OFFRAMP') || $direction === 'OFFRAMP';
-    $currency = $d['currency'] ?? ($destination['currency'] ?? ($source['currency'] ?? null));
+    // Only ever store a fiat code here. On a buy Switch's destination currency is the coin (USDT),
+    // which used to overwrite NGN and label naira amounts as USDT in receipts and the admin.
+    $fiatSide = $isOfframp ? ($destination['currency'] ?? null) : ($source['currency'] ?? null);
+    $currency = isFiatCurrency($d['currency'] ?? null) ? strtoupper((string) $d['currency'])
+        : (isFiatCurrency($fiatSide) ? strtoupper((string) $fiatSide) : null);
     $country = $d['country'] ?? null;
     $switchRef = !empty($d['id']) ? (string)$d['id'] : (!empty($d['reference']) ? (string)$d['reference'] : null);
 

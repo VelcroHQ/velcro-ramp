@@ -322,6 +322,17 @@ function setFmt(id, num, decimals) {
   el.value = fmtNum(num.toFixed(decimals), decimals);
 }
 
+// First argument that is a fiat currency code, else NGN. Order data can carry the coin (USDT)
+// in a "currency" field, which must never be used to label a naira amount.
+const FIAT_CODES = ['NGN', 'GHS', 'KES', 'ZAR', 'XOF', 'XAF', 'EGP', 'MAD', 'UGX', 'TZS', 'RWF', 'USD', 'EUR', 'GBP'];
+function pickFiatCurrency(...candidates) {
+  for (const c of candidates) {
+    const code = String(c || '').toUpperCase().trim();
+    if (FIAT_CODES.includes(code)) return code;
+  }
+  return 'NGN';
+}
+
 // Switch sends chain names in capitals ("SOLANA"); show them the way people write them.
 const CHAIN_LABELS = { bsc: 'BNB Smart Chain', hyperevm: 'HyperEVM' };
 function prettyChainName(key, name) {

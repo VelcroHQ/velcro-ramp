@@ -236,7 +236,7 @@ function renderHistoryList(txs) {
 
     const sentCrypto = tx.source_amount || (tx.channel !== 'PAJ' ? tx.amount : null);
     const receivedFiat = tx.destination_amount || (tx.channel === 'PAJ' ? tx.amount : null);
-    const txCurr = tx.currency || meta.currency || 'NGN';
+    const txCurr = pickFiatCurrency(tx.currency, isBuy ? tx.source_currency : tx.destination_currency, meta.currency);
     const sent = isBuy ? formatFiat(tx.amount, txCurr) : (sentCrypto ? crypto(sentCrypto, assetName) : assetName);
     const received = isBuy ? (tx.destination_amount ? crypto(tx.destination_amount, assetName) : '—') : (receivedFiat ? formatFiat(receivedFiat, txCurr) : '—');
 
@@ -453,7 +453,7 @@ function showSuccessModal(type, data) {
   const statusBadge = document.getElementById('success-badge-status');
 
   const isBuy = (type === 'buy');
-  const txCurr = data.currency || (typeof currentCurrency !== 'undefined' ? currentCurrency : 'NGN');
+  const txCurr = pickFiatCurrency(data.currency, typeof currentCurrency !== 'undefined' ? currentCurrency : 'NGN');
   const rawAsset = (data.asset || (isBuy ? currentBuyAsset : currentSellAsset) || (isBuy ? 'SOL' : 'USDT')).toUpperCase();
   
   let rawCrypto = isBuy ? (data.cryptoAmount || data.destinationAmount) : (data.cryptoAmount || data.amount);

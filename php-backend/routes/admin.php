@@ -189,8 +189,9 @@ function registerAdminRoutes(Router $router): void
 
     $router->get('/api/admin/transactions', function () {
         requireAdminAuth();
+        repairOrderCurrencies();
         try {
-            $rows = Database::safeSelect('SELECT `id`, `reference`, `switch_reference`, `type`, `status`, `country`, `currency`, `asset`, `channel`, `amount`, `rate`, `destination_amount`, `deposit_address`, `deposit_bank_name`, `deposit_account_number`, `deposit_account_name`, `wallet_address`, `hash`, `explorer_url`, `email`, `receipt_sent_at`, `created_at`, `updated_at`, `beneficiary`' . adminStoreColumns() . ' FROM `transactions` ORDER BY `created_at` DESC LIMIT 200', [], []);
+            $rows = Database::safeSelect('SELECT `id`, `reference`, `switch_reference`, `type`, `status`, `country`, `currency`, `source_currency`, `destination_currency`, `asset`, `channel`, `amount`, `rate`, `destination_amount`, `deposit_address`, `deposit_bank_name`, `deposit_account_number`, `deposit_account_name`, `wallet_address`, `hash`, `explorer_url`, `email`, `receipt_sent_at`, `created_at`, `updated_at`, `beneficiary`' . adminStoreColumns() . ' FROM `transactions` ORDER BY `created_at` DESC LIMIT 200', [], []);
             
             // Build wallet -> email lookup map from known transactions & developer recipient
             $walletToEmail = [];

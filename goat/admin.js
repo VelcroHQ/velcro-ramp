@@ -753,6 +753,19 @@ function getCurrencySym(curr) {
     return ADMIN_CURRENCY_SYMBOLS[c] || (c ? `${c} ` : '₦');
 }
 
+const ADMIN_FIAT_CODES = ['NGN', 'GHS', 'KES', 'ZAR', 'XOF', 'XAF', 'EGP', 'MAD', 'UGX', 'TZS', 'RWF', 'USD', 'EUR', 'GBP'];
+
+// The fiat side of an order (what a buyer pays in / a seller is paid in). Some older buys had
+// `currency` overwritten with the coin (USDT), so never trust a non-fiat value there.
+function txFiatCurrency(tx) {
+    const pick = (v) => {
+        const c = String(v || '').toUpperCase().trim();
+        return ADMIN_FIAT_CODES.includes(c) ? c : '';
+    };
+    if (!tx) return 'NGN';
+    return pick(tx.currency) || pick(tx.type === 'ONRAMP' ? tx.source_currency : tx.destination_currency) || 'NGN';
+}
+
 function formatAdminFiat(val, curr = 'NGN') {
     const sym = getCurrencySym(curr);
     return `${sym}${safeNum(val).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
@@ -760,7 +773,7 @@ function formatAdminFiat(val, curr = 'NGN') {
 
 function getTxCurrencySymbol(tx) {
     if (!tx) return '$';
-    if (tx.type === 'ONRAMP') return getCurrencySym(tx.currency || 'NGN');
+    if (tx.type === 'ONRAMP') return getCurrencySym(txFiatCurrency(tx));
     if (isPajTx(tx)) return '\u20A6'; // PAJ OFFRAMP amounts are in NGN
     return '$'; // Switch OFFRAMP amounts are in crypto (USD)
 }
@@ -829,7 +842,7 @@ function formatTxTableAmount(tx) {
     const isPaj = isPajTx(tx);
     const coin = getTxCoinSymbol(tx);
     const isDollarAsset = ['USDT', 'USDC', 'USD'].includes(coin);
-    const curr = (tx.currency || 'NGN').toUpperCase();
+    const curr = txFiatCurrency(tx);
 
     // 1. ONRAMP (User pays fiat)
     if (tx.type === 'ONRAMP') {
@@ -840,6 +853,8 @@ function formatTxTableAmount(tx) {
         if (dest > 0 && coin && !isDollarAsset) {
             const digits = dest < 0.01 ? 6 : (dest < 1 ? 4 : 2);
             approx = `~${dest.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: digits})} ${coin} ($${vols.usd.toFixed(2)})`;
+        } else if (dest > 0 && coin) {
+            approx = `~${dest.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${coin}`;
         } else {
             approx = `~$${vols.usd.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} USD`;
         }
@@ -1262,7 +1277,7 @@ function viewTransaction(ref) {
     const modalVols = getTxVolumes(tx);
     const modalCoin = getTxCoinSymbol(tx);
     const modalIsDollar = ['USDT', 'USDC', 'USD'].includes(modalCoin);
-    const curr = (tx.currency || 'NGN').toUpperCase();
+    const curr = txFiatCurrency(tx);
     const sym = getCurrencySym(curr);
     let modalPrimary = '';
     let modalApprox = '';
@@ -1273,6 +1288,8 @@ function viewTransaction(ref) {
         if (dest > 0 && modalCoin && !modalIsDollar) {
             const digits = dest < 0.01 ? 6 : (dest < 1 ? 4 : 2);
             modalApprox = `~${dest.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: digits})} ${modalCoin} ($${modalVols.usd.toFixed(2)})`;
+        } else if (dest > 0 && modalCoin) {
+            modalApprox = `~${dest.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${modalCoin}`;
         } else {
             modalApprox = `~$${modalVols.usd.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} USD`;
         }
@@ -3609,7 +3626,7 @@ function exportTransactionsCSV() {
             `"${t.type || ''}"`,
             `"${isPajTx(t) ? 'PAJ' : 'Switch'}"`,
             safeNum(t.amount),
-            `"${t.currency || ''}"`,
+            `"${txFiatCurrency(t)}"`,
             safeNum(t.destination_amount),
             safeNum(t.rate),
             `"${t.status || ''}"`,

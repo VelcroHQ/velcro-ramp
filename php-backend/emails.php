@@ -183,7 +183,7 @@ function receiptEmail(array $t): array
 {
     $asset = (string) $t['asset'];
     $symbol = strtoupper(str_contains($asset, ':') ? explode(':', $asset)[1] : $asset);
-    $curr = strtoupper((string) ($t['currency'] ?? 'NGN'));
+    $curr = txFiatCurrency($t);
     $fiat = static fn ($v): string => formatFiatAmount($v, $curr);
     $crypto = static fn ($v): string => rtrim(rtrim(number_format((float) $v, 6, '.', ','), '0'), '.') . ' ' . $symbol;
     $short = static fn (string $s): string => strlen($s) > 18 ? substr($s, 0, 8) . '…' . substr($s, -6) : $s;
@@ -286,7 +286,7 @@ function orderInitiatedEmail(array $t): array
 {
     $asset = (string) ($t['asset'] ?? 'USDT');
     $symbol = strtoupper(str_contains($asset, ':') ? explode(':', $asset)[1] : $asset);
-    $curr = strtoupper((string) ($t['currency'] ?? 'NGN'));
+    $curr = txFiatCurrency($t);
     $fiat = static fn ($v): string => formatFiatAmount($v, $curr);
     $crypto = static fn ($v): string => rtrim(rtrim(number_format((float) $v, 6, '.', ','), '0'), '.') . ' ' . $symbol;
     $short = static fn (string $s): string => strlen($s) > 18 ? substr($s, 0, 8) . '…' . substr($s, -6) : $s;
@@ -433,7 +433,7 @@ function notifyMerchantOrderIssue(array $t, string $what): void
     $asset = (string) ($t['asset'] ?? '');
     $coin = strtoupper(str_contains($asset, ':') ? explode(':', $asset)[1] : $asset);
     $customer = (string) ($t['email'] ?? '') ?: 'a customer';
-    $curr = strtoupper((string) ($t['currency'] ?? 'NGN'));
+    $curr = txFiatCurrency($t);
     try {
         merchantMail((string) $s['merchant']['email'], "{$s['brand']['name']}: a customer's order {$what}", [
             'preheader' => "{$customer}'s " . ($buy ? 'buy' : 'sell') . " of {$coin} {$what}. We're on it.",
@@ -479,7 +479,7 @@ function orderReminderEmail(array $t): array
 {
     $asset = (string) ($t['asset'] ?? 'USDT');
     $symbol = strtoupper(str_contains($asset, ':') ? explode(':', $asset)[1] : $asset);
-    $curr = strtoupper((string) ($t['currency'] ?? 'NGN'));
+    $curr = txFiatCurrency($t);
     $fiat = static fn ($v): string => formatFiatAmount($v, $curr);
     $crypto = static fn ($v): string => rtrim(rtrim(number_format((float) $v, 6, '.', ','), '0'), '.') . ' ' . $symbol;
     $short = static fn (string $s): string => strlen($s) > 18 ? substr($s, 0, 8) . '…' . substr($s, -6) : $s;
