@@ -216,6 +216,8 @@
   flex-direction: column;
 }
 #history-list {
+  /* Beats .asset-picker-list's zero side padding, which pushed the order cards against the edges. */
+  padding: 12px 16px 32px;
   flex: 1 1 0% !important;
   min-height: 0 !important;
   overflow-x: hidden !important;
