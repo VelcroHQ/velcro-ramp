@@ -28,7 +28,9 @@ async function fetchSettings() {
       calculateSell();
       calculateBuy();
       if (data.data.buy_max_limit !== undefined) {
-        BUY_MAX_LIMIT = Math.max(parseInt(data.data.buy_max_limit) || 1000000, 1000000);
+        // The admin's limit as set (the server keeps it between ₦1,000 and ₦10,000,000). A floor of
+        // ₦1,000,000 here used to ignore any lower limit.
+        BUY_MAX_LIMIT = parseInt(data.data.buy_max_limit, 10) || 1000000;
         const maxLabel = document.getElementById('buy-max-label');
         const errMsg = document.getElementById('buy-limit-error');
         if (maxLabel) maxLabel.textContent = `Max: ₦${BUY_MAX_LIMIT.toLocaleString()}`;
