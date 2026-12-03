@@ -263,7 +263,7 @@ async function generateWalletAddress() {
   const receive = getNum('sell-receive');
   const anyAmount = currentProvider === 'hostfi'; // HostFi pays out whatever arrives
   if (!anyAmount && (!amount || amount <= 0)) { showToast('Please enter a valid amount', 'warning'); return; }
-  if (!anyAmount && !validateSellLimit(amount)) { showToast(`Maximum sell amount is $${SELL_MAX_LIMIT.toLocaleString()} per transaction`, 'warning'); return; }
+  if (!anyAmount && !validateSellLimit(amount)) { showToast(`The maximum per order is $${SELL_MAX_LIMIT.toLocaleString()}`, 'warning'); return; }
   
   const bankNum = document.getElementById('sell-bank-number').value.trim();
   const accountName = document.getElementById('sell-account-name').value.trim();
@@ -363,7 +363,7 @@ async function generateWalletAddress() {
       });
       const responseBody = await res.text();
       if (!res.ok) {
-        let errorMsg = 'Failed to initiate sell transaction';
+        let errorMsg = 'Could not start your order';
         try { const err = JSON.parse(responseBody); errorMsg = err.message || errorMsg; } catch { }
         throw new Error(errorMsg);
       }
@@ -538,10 +538,10 @@ async function generateBankAccount() {
   if (!amount || amount < minBuyLimit) {
     const tmp = document.createElement('textarea');
     tmp.innerHTML = fiatSymbol;
-    showToast(`Minimum buy amount is $${buyMinUsd()} worth (${tmp.value}${minBuyLimit.toLocaleString()})`, 'warning');
+    showToast(`The minimum is $${buyMinUsd()} worth (${tmp.value}${minBuyLimit.toLocaleString()})`, 'warning');
     return;
   }
-  if (currentCountry === 'NG' && amount > BUY_MAX_LIMIT) { showToast(`Maximum buy amount is ₦${BUY_MAX_LIMIT.toLocaleString()} per transaction`, 'warning'); return; }
+  if (currentCountry === 'NG' && amount > BUY_MAX_LIMIT) { showToast(`The maximum per order is ₦${BUY_MAX_LIMIT.toLocaleString()}`, 'warning'); return; }
   const wallet = document.getElementById('buy-wallet').value.trim();
   if (!wallet) { showToast('Please enter your wallet address', 'warning'); return; }
 
@@ -665,9 +665,9 @@ async function generateBankAccount() {
   // Switch Provider flow
   const resetSwitchBtn = () => { btn.innerHTML = '<i data-lucide="landmark" class="w-5 h-5"></i> Get payment details'; safeLucideInit(); };
   if (!currentBuyNetwork || document.getElementById('buy-network-display').textContent.trim() === 'Choose network') { showToast('Please select a network', 'warning'); resetSwitchBtn(); return; }
-  if (!canBuyIn(currentCountry)) { showToast(`Buying crypto with ${currentCurrency} isn't available yet`, 'warning'); resetSwitchBtn(); return; }
+  if (!canBuyIn(currentCountry)) { showToast(`${currentCurrency} isn't available for bank to crypto yet`, 'warning'); resetSwitchBtn(); return; }
   const minDollars = buyMinUsd();
-  if (receive < minDollars) { showToast(`Minimum buy amount is $${minDollars} worth`, 'warning'); resetSwitchBtn(); return; }
+  if (receive < minDollars) { showToast(`The minimum is $${minDollars} worth`, 'warning'); resetSwitchBtn(); return; }
   if (!validateWalletAddress(wallet, currentBuyNetwork)) {
     showToast(`Invalid ${currentBuyNetwork} wallet address`, 'warning'); resetSwitchBtn(); return;
   }

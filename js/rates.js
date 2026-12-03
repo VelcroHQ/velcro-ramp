@@ -34,7 +34,7 @@ async function fetchSettings() {
         const maxLabel = document.getElementById('buy-max-label');
         const errMsg = document.getElementById('buy-limit-error');
         if (maxLabel) maxLabel.textContent = `Max: ₦${BUY_MAX_LIMIT.toLocaleString()}`;
-        if (errMsg) errMsg.textContent = `Maximum buy amount is ₦${BUY_MAX_LIMIT.toLocaleString()} per transaction.`;
+        if (errMsg) errMsg.textContent = `The maximum per order is ₦${BUY_MAX_LIMIT.toLocaleString()}.`;
       }
       if (typeof data.data.sell_min_limit === 'number') {
         SELL_MIN_LIMIT = data.data.sell_min_limit;
@@ -888,7 +888,7 @@ function renderCountryPicker(filter = '') {
     const isSelected = c.code === currentCountry;
     const isEnabled = isCountryEnabled(c.code);
     const sellOnly = isEnabled && onBuy && c.buy === false;
-    const status = !isEnabled ? 'Coming soon' : (sellOnly ? 'Sell only' : 'Available');
+    const status = !isEnabled ? 'Coming soon' : (sellOnly ? 'Crypto to bank only' : 'Available');
 
     return `
       <div onclick="selectCountry('${c.code}')"
@@ -948,7 +948,7 @@ async function selectCountry(code) {
   }
   if (isBuy && cfg.buy === false) {
     if (typeof showToast === 'function') {
-      showToast(`Buying crypto with ${cfg.currency} isn't available yet. You can sell crypto for ${cfg.currency}.`, 'info');
+      showToast(`${cfg.currency} isn't available for bank to crypto yet. You can still send crypto and get paid in ${cfg.currency}.`, 'info');
     }
     return;
   }

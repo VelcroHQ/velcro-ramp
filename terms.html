@@ -1,730 +1,221 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>try { if (localStorage.getItem('velcro-theme') === 'dark') document.documentElement.classList.add('dark'); } catch (e) {}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Terms of Use — Velcro Convert</title>
-  <meta name="description" content="How orders, payments, digital asset transfers and account use work on Velcro Convert.">
+  <title>Terms of Use · Velcro</title>
+  <meta name="description" content="The terms for moving money between crypto and bank accounts with Velcro: how orders work, what can go wrong on-chain, and what each side is responsible for.">
   <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://ramp.usevelcro.com/terms.html">
-  <link rel="icon" type="image/png" href="/velcro_logo.png">
+  <link rel="canonical" href="https://ramp.usevelcro.com/terms">
+  <link rel="icon" type="image/png" href="/velcro_favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --navy: #0D0D59;
-      --navy-deep: #070738;
-      --navy-light: #161678;
-      --green: #A8CF45;
-      --green-dark: #82a829;
-      --green-subtle: rgba(168, 207, 69, 0.12);
-      --slate-50: #f8fafc;
-      --slate-100: #f1f5f9;
-      --slate-200: #e2e8f0;
-      --slate-300: #cbd5e1;
-      --slate-400: #94a3b8;
-      --slate-500: #64748b;
-      --slate-600: #475569;
-      --slate-700: #334155;
-      --slate-800: #1e293b;
-      --slate-900: #0f172a;
-      --card-bg: #ffffff;
-      --font: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-      --mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-    body {
-      background: var(--slate-50);
-      color: var(--slate-700);
-      font-family: var(--font);
-      line-height: 1.7;
-      font-size: 15px;
-      -webkit-font-smoothing: antialiased;
-      padding-bottom: 96px;
-    }
-
-    a { color: var(--navy); text-decoration: underline; text-decoration-color: var(--slate-300); text-underline-offset: 3px; }
-    a:hover { color: var(--green-dark); text-decoration-color: var(--green-dark); }
-
-    /* Top Navigation */
-    .v-nav {
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      background: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--slate-200);
-    }
-    .v-nav-in {
-      max-width: 1140px;
-      margin: 0 auto;
-      padding: 0 24px;
-      height: 68px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .v-brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      text-decoration: none !important;
-      font-weight: 800;
-      font-size: 17px;
-      color: var(--navy);
-    }
-    .v-brand img { height: 28px; width: auto; }
-    .v-brand-tag {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-      padding: 2px 8px;
-      border-radius: 6px;
-      background: var(--green-subtle);
-      color: var(--navy);
-      border: 1px solid rgba(168, 207, 69, 0.4);
-    }
-    .v-nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-    .v-nav-link {
-      font-size: 13.5px;
-      font-weight: 600;
-      color: var(--slate-600);
-      text-decoration: none !important;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: color .15s;
-    }
-    .v-nav-link:hover { color: var(--navy); }
-
-    /* Hero Header */
-    .v-hero {
-      background: linear-gradient(180deg, #ffffff 0%, var(--slate-50) 100%);
-      border-bottom: 1px solid var(--slate-200);
-      padding: 56px 24px 44px;
-    }
-    .v-hero-in {
-      max-width: 1140px;
-      margin: 0 auto;
-    }
-    .v-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--navy);
-      background: var(--green-subtle);
-      border: 1px solid rgba(168, 207, 69, 0.45);
-      border-radius: 999px;
-      padding: 4px 14px;
-      margin-bottom: 16px;
-      letter-spacing: .02em;
-    }
-    .v-pill-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #16a34a;
-      box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.2);
-    }
-    .v-hero h1 {
-      font-size: clamp(32px, 4.4vw, 46px);
-      font-weight: 800;
-      letter-spacing: -.03em;
-      color: var(--navy);
-      line-height: 1.18;
-      margin-bottom: 12px;
-    }
-    .v-hero p {
-      font-size: 16px;
-      color: var(--slate-600);
-      max-width: 760px;
-      line-height: 1.6;
-    }
-    .v-hero-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 20px;
-      margin-top: 20px;
-      padding-top: 20px;
-      border-top: 1px solid var(--slate-200);
-      font-size: 13px;
-      color: var(--slate-500);
-    }
-    .v-hero-meta strong { color: var(--slate-800); }
-
-    /* Layout: Sidebar TOC + Main Content */
-    .v-layout {
-      max-width: 1140px;
-      margin: 40px auto 0;
-      padding: 0 24px;
-      display: grid;
-      grid-template-columns: 280px 1fr;
-      gap: 40px;
-      align-items: start;
-    }
-
-    /* Table of contents sticky sidebar */
-    .v-toc-wrap {
-      position: sticky;
-      top: 92px;
-      max-height: calc(100vh - 110px);
-      overflow-y: auto;
-      background: #ffffff;
-      border: 1px solid var(--slate-200);
-      border-radius: 16px;
-      padding: 20px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
-    }
-    .v-toc-title {
-      font-size: 12px;
-      font-weight: 800;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-      color: var(--navy);
-      margin-bottom: 12px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .v-toc-list {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .v-toc-link {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--slate-600);
-      text-decoration: none !important;
-      display: block;
-      padding: 6px 10px;
-      border-radius: 8px;
-      transition: all .15s;
-      line-height: 1.4;
-    }
-    .v-toc-link:hover {
-      background: var(--slate-100);
-      color: var(--navy);
-      padding-left: 14px;
-    }
-    .v-toc-num {
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--slate-400);
-      margin-right: 6px;
-    }
-
-    /* Content Cards */
-    .v-content {
-      display: flex;
-      flex-direction: column;
-      gap: 28px;
-    }
-    .v-card {
-      background: #ffffff;
-      border: 1px solid var(--slate-200);
-      border-radius: 16px;
-      padding: 36px 32px;
-      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.03);
-      scroll-margin-top: 88px;
-    }
-    .v-card-header {
-      display: flex;
-      align-items: baseline;
-      gap: 12px;
-      margin-bottom: 18px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid var(--slate-100);
-    }
-    .v-card-num {
-      font-family: var(--mono);
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--navy);
-      background: var(--green-subtle);
-      border: 1px solid rgba(168, 207, 69, 0.4);
-      padding: 3px 9px;
-      border-radius: 6px;
-    }
-    .v-card h2 {
-      font-size: 21px;
-      font-weight: 700;
-      color: var(--navy);
-      letter-spacing: -.02em;
-    }
-    .v-card p {
-      margin-bottom: 14px;
-      color: var(--slate-700);
-      line-height: 1.75;
-    }
-    .v-card p:last-child { margin-bottom: 0; }
-    .v-card strong { color: var(--slate-900); font-weight: 600; }
-
-    .v-card ul, .v-card ol {
-      margin: 14px 0 16px 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .v-card li {
-      color: var(--slate-700);
-      line-height: 1.7;
-    }
-
-    /* High-contrast callout boxes */
-    .v-callout {
-      background: #f8fafc;
-      border: 1.5px solid var(--slate-200);
-      border-left: 4px solid var(--navy);
-      border-radius: 10px;
-      padding: 16px 20px;
-      margin: 18px 0;
-      font-size: 14px;
-      color: var(--slate-800);
-    }
-    .v-callout.warning {
-      background: #fffbeb;
-      border-color: #fde68a;
-      border-left-color: #f59e0b;
-      color: #92400e;
-    }
-    .v-callout.info {
-      background: #f0fdf4;
-      border-color: #bbf7d0;
-      border-left-color: #16a34a;
-      color: #166534;
-    }
-    .v-summary {
-      margin: 0 0 2px;
-      background: #f0f4e7;
-      border: 0;
-      border-left: 3px solid var(--green-dark);
-      color: var(--slate-800);
-      font-size: 14px;
-    }
-
-    /* Definitions list */
-    .v-defs {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      margin-top: 14px;
-    }
-    .v-def-item {
-      padding: 10px 14px;
-      background: var(--slate-50);
-      border-radius: 8px;
-      border: 1px solid var(--slate-200);
-      font-size: 14px;
-    }
-    .v-def-term {
-      font-weight: 700;
-      color: var(--navy);
-      font-family: var(--mono);
-      margin-right: 6px;
-    }
-
-    /* Footer */
-    .v-footer {
-      max-width: 1140px;
-      margin: 64px auto 0;
-      padding: 28px 24px 0;
-      border-top: 1px solid var(--slate-200);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13px;
-      color: var(--slate-500);
-      flex-wrap: wrap;
-      gap: 16px;
-    }
-    .v-footer-links {
-      display: flex;
-      gap: 20px;
-    }
-    .v-footer-links a {
-      color: var(--slate-600);
-      text-decoration: none;
-      font-weight: 500;
-    }
-    .v-footer-links a:hover { color: var(--navy); text-decoration: underline; }
-
-    @media (max-width: 900px) {
-      .v-layout {
-        grid-template-columns: 1fr;
-        gap: 20px;
-      }
-      .v-toc-wrap {
-        position: static;
-        max-height: none;
-        padding: 16px;
-      }
-      .v-toc-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .v-card {
-        padding: 26px 20px;
-      }
-    }
-    @media (max-width: 520px) {
-      .v-toc-list { grid-template-columns: 1fr; }
-      .v-hero { padding: 40px 18px 32px; }
-      .v-layout { margin-top: 24px; padding: 0 16px; }
-      .v-hero-meta { gap: 10px 18px; }
-      .v-card-header { align-items: flex-start; }
-      .v-card h2 { font-size: 19px; }
-    }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="/css/pages.css?v=1" rel="stylesheet">
 </head>
 <body>
-
-  <!-- Navigation -->
-  <nav class="v-nav">
-    <div class="v-nav-in">
-      <a href="/" class="v-brand">Velcro Convert</a>
-      <div class="v-nav-actions">
-        <a href="/privacy.html" class="v-nav-link">Privacy</a>
-        <a href="/" class="v-nav-link">Back to Convert</a>
-      </div>
-    </div>
-  </nav>
-
-  <!-- Hero Header -->
-  <header class="v-hero">
-    <div class="v-hero-in">
-      <h1>Terms of Use</h1>
-      <p>These terms explain how Velcro Convert works when you buy or sell digital assets with naira. Please read them before placing an order.</p>
-      <div class="v-hero-meta">
-        <div><strong>Entity:</strong> Velcro Technologies Limited</div>
-        <div><strong>Based in:</strong> Abuja, Nigeria</div>
-        <div><strong>Last updated:</strong> 12 November 2026</div>
-      </div>
+  <header class="site-head">
+    <div class="wrap">
+      <a class="logo" href="/" aria-label="Velcro home"><img src="/velcro_logo.png" alt="Velcro" width="112" height="28"></a>
+      <nav aria-label="Main">
+        <a href="/about" class="hide-sm">About</a>
+        <a href="/contact">Contact</a>
+        <a href="/" class="cta">Open Velcro</a>
+      </nav>
     </div>
   </header>
 
-  <!-- Main Layout -->
-  <div class="v-layout">
-    
-    <!-- Table of Contents -->
-    <aside class="v-toc-wrap">
-      <div class="v-toc-title">On this page</div>
-      <ol class="v-toc-list">
-        <li><a href="#s1" class="v-toc-link"><span class="v-toc-num">01.</span> Using Convert</a></li>
-        <li><a href="#s2" class="v-toc-link"><span class="v-toc-num">02.</span> Terms we use</a></li>
-        <li><a href="#s3" class="v-toc-link"><span class="v-toc-num">03.</span> Who runs Convert</a></li>
-        <li><a href="#s4" class="v-toc-link"><span class="v-toc-num">04.</span> Who can use it</a></li>
-        <li><a href="#s5" class="v-toc-link"><span class="v-toc-num">05.</span> Other policies</a></li>
-        <li><a href="#s6" class="v-toc-link"><span class="v-toc-num">06.</span> Changes to Terms</a></li>
-        <li><a href="#s7" class="v-toc-link"><span class="v-toc-num">07.</span> Your account</a></li>
-        <li><a href="#s8" class="v-toc-link"><span class="v-toc-num">08.</span> How orders work</a></li>
-        <li><a href="#s9" class="v-toc-link"><span class="v-toc-num">09.</span> Digital asset risks</a></li>
-        <li><a href="#s10" class="v-toc-link"><span class="v-toc-num">10.</span> What you must not do</a></li>
-        <li><a href="#s11" class="v-toc-link"><span class="v-toc-num">11.</span> Checks and legal requirements</a></li>
-        <li><a href="#s12" class="v-toc-link"><span class="v-toc-num">12.</span> Our content</a></li>
-        <li><a href="#s13" class="v-toc-link"><span class="v-toc-num">13.</span> Feedback</a></li>
-        <li><a href="#s14" class="v-toc-link"><span class="v-toc-num">14.</span> Banks and networks</a></li>
-        <li><a href="#s15" class="v-toc-link"><span class="v-toc-num">15.</span> Your information</a></li>
-        <li><a href="#s16" class="v-toc-link"><span class="v-toc-num">16.</span> Account safety</a></li>
-        <li><a href="#s17" class="v-toc-link"><span class="v-toc-num">17.</span> Pausing or closing access</a></li>
-        <li><a href="#s18" class="v-toc-link"><span class="v-toc-num">18.</span> Availability and quotes</a></li>
-        <li><a href="#s19" class="v-toc-link"><span class="v-toc-num">19.</span> Limits on liability</a></li>
-        <li><a href="#s20" class="v-toc-link"><span class="v-toc-num">20.</span> Claims involving your use</a></li>
-        <li><a href="#s21" class="v-toc-link"><span class="v-toc-num">21.</span> Events outside our control</a></li>
-        <li><a href="#s22" class="v-toc-link"><span class="v-toc-num">22.</span> Disputes</a></li>
-        <li><a href="#s23" class="v-toc-link"><span class="v-toc-num">23.</span> Notices</a></li>
-        <li><a href="#s24" class="v-toc-link"><span class="v-toc-num">24.</span> General</a></li>
-      </ol>
-    </aside>
+  <main class="wrap">
+    <div class="intro">
+      <p class="eyebrow">Legal</p>
+      <h1>Terms of Use</h1>
+      <p class="lead">The agreement between you and Velcro when you move money between crypto and a bank account or mobile money wallet with us.</p>
+      <p class="meta-line"><span><b>Last updated</b> 3 December 2026</span><span><b>Provider</b> Velcro Technologies Limited, Abuja, Nigeria</span></p>
+    </div>
 
-    <!-- Content Sections -->
-    <main class="v-content">
+    <div class="doc">
+      <nav class="toc" aria-label="On this page">
+        <p class="toc-title">On this page</p>
+        <ol>
+          <li><a href="#agreement">This agreement</a></li>
+          <li><a href="#eligibility">Who can use Velcro</a></li>
+          <li><a href="#orders">How an order works</a></li>
+          <li><a href="#rates">Rates, fees and timing</a></li>
+          <li><a href="#mistakes">Wrong address, network or amount</a></li>
+          <li><a href="#risks">Crypto risks</a></li>
+          <li><a href="#checks">Checks and holds</a></li>
+          <li><a href="#not-allowed">What you must not do</a></li>
+          <li><a href="#account">Your sign-in and safety</a></li>
+          <li><a href="#partners">Banks, networks and partners</a></li>
+          <li><a href="#merchant">Merchant pages and Rewards</a></li>
+          <li><a href="#ours">Our name and software</a></li>
+          <li><a href="#suspension">Pausing or ending access</a></li>
+          <li><a href="#liability">Limits on our liability</a></li>
+          <li><a href="#indemnity">Claims caused by misuse</a></li>
+          <li><a href="#outside">Events outside our control</a></li>
+          <li><a href="#complaints">Complaints and governing law</a></li>
+          <li><a href="#general">General</a></li>
+        </ol>
+      </nav>
 
-      <!-- Section 1 -->
-      <div class="v-callout v-summary"><strong>Before you place an order:</strong> Check the rate, amount, payment details and network shown on the order screen. Crypto sent to the wrong address or network usually cannot be recovered.</div>
-
-      <section id="s1" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">01</span>
-          <h2>Using Velcro Convert</h2>
+      <article class="prose doc-body">
+        <div class="short">
+          <h2>The short version</h2>
+          <ul>
+            <li>Check the coin, network and address or account before you send. Crypto sent to the wrong place usually can't be recovered.</li>
+            <li>The amount shown when you start an order is what that order pays, as long as you pay or send within its time window.</li>
+            <li>Use only bank accounts, mobile money wallets and crypto wallets that are yours or that you're allowed to use.</li>
+            <li>We may pause an order to check a payment or meet a legal requirement, and we'll tell you what happens next where the law allows.</li>
+            <li>Nigerian law applies. If something goes wrong, contact <a href="mailto:support@usevelcro.com">support@usevelcro.com</a> with your order reference.</li>
+          </ul>
         </div>
-        <p>These Terms apply when you use Velcro Convert or place an order through it. By continuing to use the service, you agree to these Terms and our <a href="/privacy.html">Privacy Policy</a>. If you do not agree, please do not place an order.</p>
-        <p>If you use the service for a business or another person, you confirm that you have permission to act for them.</p>
-      </section>
 
-      <!-- Section 2 -->
-      <section id="s2" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">02</span>
-          <h2>A few terms we use</h2>
-        </div>
-        <p>For clarity, these words have the following meanings in this document:</p>
-        <div class="v-defs">
-          <div class="v-def-item"><span class="v-def-term">Order:</span> A request to buy or sell a supported digital asset using the instructions shown in Convert.</div>
-          <div class="v-def-item"><span class="v-def-term">Digital asset:</span> A cryptocurrency or token that Convert currently supports, such as USDT, USDC, BTC, ETH or SOL.</div>
-          <div class="v-def-item"><span class="v-def-term">You:</span> The person placing or managing an order through Convert.</div>
-        </div>
-      </section>
+        <section id="agreement">
+          <h2>This agreement</h2>
+          <p>These terms apply when you use Velcro at ramp.usevelcro.com or start an order through it. Velcro is run by Velcro Technologies Limited, a company in Nigeria ("Velcro", "we", "us"). By starting an order you agree to these terms and to our <a href="/privacy">Privacy Policy</a>. If you don't agree, please don't start an order.</p>
+          <p>If you use Velcro for a business or for someone else, you confirm you're allowed to act for them, and these terms bind them too.</p>
+          <p>We may update these terms as the service changes. The date at the top shows the latest version, and it applies from the day it's posted. An order already in progress stays under the terms that applied when you started it.</p>
+        </section>
 
-      <!-- Section 3 -->
-      <section id="s3" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">03</span>
-          <h2>Who runs Convert</h2>
-        </div>
-        <p>Velcro Convert is operated by Velcro Technologies Limited in Nigeria. For help with an order or a question about these Terms, email <a href="mailto:support@usevelcro.com">support@usevelcro.com</a>.</p>
-      </section>
+        <section id="eligibility">
+          <h2>Who can use Velcro</h2>
+          <p>You must be at least 18 and able to enter a binding agreement. By using Velcro you confirm that:</p>
+          <ul>
+            <li>the bank account, mobile money wallet and crypto wallet you use are yours, or you're authorised to use them;</li>
+            <li>the information you give us is true and current; and</li>
+            <li>you'll follow the laws that apply to you.</li>
+          </ul>
+          <p>Velcro is built for customers in Nigeria, with some services in other African countries. We may limit access where we can't lawfully provide the service.</p>
+        </section>
 
-      <!-- Section 4 -->
-      <section id="s4" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">04</span>
-          <h2>Who can use the service</h2>
-        </div>
-        <p>You must be at least 18 and legally able to enter into an agreement. You also agree that:</p>
-        <ul>
-          <li>The bank account and wallet you use belong to you or you are authorised to use them;</li>
-          <li>The information you provide is accurate and up to date; and</li>
-          <li>You will follow the laws that apply to you and will not use Convert for fraud or other unlawful activity.</li>
-        </ul>
-        <p>Convert is designed primarily for customers in Nigeria. We may limit access in places where the service is not available or where we cannot lawfully provide it.</p>
-      </section>
-
-      <!-- Section 5 -->
-      <section id="s5" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">05</span>
-          <h2>Other terms and policies</h2>
-        </div>
-        <p>These Terms cover Velcro Convert. If you use Velcro Merchant or a branded exchange page, separate terms may apply. Also review our <a href="/privacy.html">Privacy Policy</a> and the order details shown before you pay or send crypto.</p>
-        <p><strong>5.2 Priority:</strong> In the event of an unavoidable conflict between these Terms and specific product disclosures agreed during an order confirmation, the order-specific confirmation terms shall prevail solely with respect to that transaction.</p>
-      </section>
-
-      <!-- Section 6 -->
-      <section id="s6" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">06</span>
-          <h2>Changes to the service or these terms</h2>
-        </div>
-        <p>We may change, pause or remove parts of Convert as the service develops or when a provider, bank or network changes its requirements.</p>
-        <p>When we update these Terms, we will change the date at the top of this page. The updated version applies from the date it is posted. If you do not agree with a change, stop using the service.</p>
-      </section>
-
-      <!-- Section 7 -->
-      <section id="s7" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">07</span>
-          <h2>Your account and use of Convert</h2>
-        </div>
-        <p>Use Convert only for lawful transactions and follow the instructions shown for each order. Keep your sign-in details and device secure, and tell us if you think someone else has accessed your account.</p>
-        <p>You need a working internet connection and a supported device to use the service. Convert may be unavailable during maintenance or when a bank, payment provider or blockchain network is delayed.</p>
-      </section>
-
-      <!-- Section 8 -->
-      <section id="s8" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">08</span>
+        <section id="orders">
           <h2>How an order works</h2>
-        </div>
-        <p>Before you confirm an order, Convert shows the asset, quote, payment or deposit details, and any time limit that applies. Follow the instructions on that order screen.</p>
-        <p>Many orders finish within 1–3 minutes after payment or a crypto deposit is confirmed. Bitcoin network confirmation often takes 10–60 minutes. Bank and provider processing can add time.</p>
-        <p><strong>Buying crypto:</strong></p>
-        <ul>
-          <li>Enter the wallet address and amount you want to buy;</li>
-          <li>Transfer the stated naira amount to the bank details shown for that order, before the payment window closes; and</li>
-          <li>Once the payment is confirmed, the purchased asset is sent to the wallet address you entered.</li>
-        </ul>
-        <p><strong>Selling crypto:</strong></p>
-        <ul>
-          <li>Enter the bank account where you want to receive naira;</li>
-          <li>Send the asset to the address shown, using the network specified on the order; and</li>
-          <li>After the network confirms the deposit, the naira payout is processed to your bank account.</li>
-        </ul>
-        <div class="v-callout warning">
-          <strong>Check before sending:</strong> Blockchain transfers are usually irreversible. A transfer sent to the wrong address or network, or without a required memo, may not be recoverable.
-        </div>
-      </section>
+          <p>Before you commit, the order screen shows the coin, network, rate, the amount you'll pay or receive, where to pay or send, and how long you have. Follow those instructions exactly.</p>
+          <h3>Crypto to bank</h3>
+          <ol>
+            <li>You choose the coin, the network and the bank account or mobile money wallet to pay. We check the account name where the bank allows it.</li>
+            <li>You send the crypto to the deposit address created for that order, on the network shown.</li>
+            <li>When the network confirms the deposit, we pay the account you gave us.</li>
+          </ol>
+          <h3>Bank to crypto</h3>
+          <ol>
+            <li>You enter the amount and the wallet address that should receive the crypto.</li>
+            <li>You pay the exact amount to the account created for that order, or approve the request sent to your mobile money wallet.</li>
+            <li>When your payment is confirmed, we send the crypto to your wallet.</li>
+          </ol>
+          <p>Each deposit address and payment account belongs to one order. Don't reuse it for a later order.</p>
+        </section>
 
-      <!-- Section 9 -->
-      <section id="s9" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">09</span>
-          <h2>Digital asset risks</h2>
-        </div>
-        <p>Digital asset prices can move quickly, and a token may lose value. Blockchain transfers may also be delayed by congestion or service interruptions. Only trade amounts you can afford to lose.</p>
-        <p>Convert provides transaction services, not financial, investment, tax or legal advice. Consider your circumstances before placing an order.</p>
-      </section>
+        <section id="rates">
+          <h2>Rates, fees and timing</h2>
+          <p>Our fee is included in the rate and amounts shown on the order screen. Blockchain network fees for sending crypto to you are taken from the amount sent where the order screen says so.</p>
+          <p>The rate shown when you start an order applies to that order if you pay or send within its time window, usually 60 minutes and 2 hours for Bitcoin. Some crypto-to-bank orders let you send any amount. For those, we work out the payout from the amount that actually arrives, at the rate when the deposit is confirmed.</p>
+          <p>Most orders complete within a few minutes of the payment or deposit being confirmed. Bitcoin confirmations often take 10 to 60 minutes, and banks or networks can add delays we don't control.</p>
+          <p>If a payout to your bank fails, for example because the bank rejects it, it can be retried to the same account from your order history, or we'll contact you. We never pay an order out to a different account or wallet than the one on the order.</p>
+        </section>
 
-      <!-- Section 10 -->
-      <section id="s10" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">10</span>
+        <section id="mistakes">
+          <h2>Wrong address, network or amount</h2>
+          <p>Blockchain transfers can't be reversed. If you send crypto to the wrong address, on a network the order doesn't support, or without a required memo or tag, it may be lost for good. We'll try to help where recovery is possible, but we can't promise it.</p>
+          <p>If you pay a different amount than the order asks for, or pay after the order has expired, the order may be held for review instead of completing automatically. We'll contact you to complete it at the amount received or, where that's possible, return the money to where it came from.</p>
+        </section>
+
+        <section id="risks">
+          <h2>Crypto risks</h2>
+          <p>Crypto prices can move quickly, and a token can lose its value. Networks can slow down, fork or stop. Only move amounts you can afford to be without while an order completes.</p>
+          <p>Velcro moves money. We don't give financial, investment, tax or legal advice.</p>
+        </section>
+
+        <section id="checks">
+          <h2>Checks and holds</h2>
+          <p>We may ask you to confirm your identity, a payment, or where funds came from. We may delay, decline or hold an order to investigate unusual activity, prevent fraud, or meet a legal or regulatory requirement, including reporting to the authorities. Where the law allows, we'll tell you why and what happens next.</p>
+        </section>
+
+        <section id="not-allowed">
           <h2>What you must not do</h2>
-        </div>
-        <p><strong>10.1 Prohibitions:</strong> You agree not to engage in or facilitate any of the following activities on or through the Platform:</p>
-        <ul>
-          <li>Fraud, money laundering, terrorist financing, or other unlawful activity;</li>
-          <li>Using a bank account, wallet or payment method without permission;</li>
-          <li>Trying to disrupt, probe or gain unauthorised access to Convert; or</li>
-          <li>Using the service to deceive another person or manipulate an order.</li>
-        </ul>
-      </section>
+          <ul>
+            <li>Use Velcro for fraud, money laundering, terrorist financing, scams or any other unlawful activity.</li>
+            <li>Use a bank account, mobile money wallet, card or crypto wallet without the owner's permission.</li>
+            <li>Try to break into, overload, probe or interfere with Velcro or another customer's orders.</li>
+            <li>Use Velcro to mislead someone, for example by sending them order details to pay on your behalf under false pretences.</li>
+          </ul>
+        </section>
 
-      <!-- Section 11 -->
-      <section id="s11" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">11</span>
-          <h2>Checks and legal requirements</h2>
-        </div>
-        <p>We may ask for information to verify your identity, payment or source of funds. We may also delay, decline or restrict an order when needed to investigate suspicious activity or meet a legal requirement. Where the law allows, we will explain what happens next.</p>
-      </section>
+        <section id="account">
+          <h2>Your sign-in and safety</h2>
+          <p>You sign in with an email address and a one-time code. Keep your email and device secure, and tell us straight away if you think someone else has used your account.</p>
+          <p>Never share sign-in codes, recovery phrases or private keys. We never need them to process an order, and nobody from Velcro will ask for them.</p>
+        </section>
 
-      <!-- Section 12 -->
-      <section id="s12" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">12</span>
-          <h2>Our content and software</h2>
-        </div>
-        <p>Velcro Technologies Limited owns or licenses the Convert name, logo, software and other materials on the service. These Terms let you use Convert for your own orders; they do not transfer ownership to you.</p>
-        <p>Please do not copy, modify or redistribute our software or materials without permission, except where the law allows.</p>
-      </section>
+        <section id="partners">
+          <h2>Banks, networks and partners</h2>
+          <p>Orders pass through banks, mobile money operators, licensed payment and liquidity partners, and public blockchains. Their rules, outages and processing times can affect when an order completes. We show you the status we can see, but we don't control other companies' systems.</p>
+        </section>
 
-      <!-- Section 13 -->
-      <section id="s13" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">13</span>
-          <h2>Feedback</h2>
-        </div>
-        <p>If you send us a suggestion or report a problem, we may use that feedback to improve Convert. You do not give up ownership of anything else you create or share with us.</p>
-      </section>
+        <section id="merchant">
+          <h2>Merchant pages and Rewards</h2>
+          <p>Some businesses run their own exchange pages on Velcro Merchant. If you use one, that business sets its prices and is responsible for its relationship with you, and its own terms also apply. These terms still cover how the payment itself is handled.</p>
+          <p>Referral earnings and other rewards follow the rules shown in the app at the time. We may withhold rewards earned through abuse, such as referring yourself.</p>
+        </section>
 
-      <!-- Section 14 -->
-      <section id="s14" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">14</span>
-          <h2>Banks, providers and networks</h2>
-        </div>
-        <p>Orders depend on banks, payment providers and blockchain networks. Their processing times, availability and rules can affect when an order completes. We will show the status available to us, but we cannot control another provider's systems.</p>
-      </section>
+        <section id="ours">
+          <h2>Our name and software</h2>
+          <p>Velcro Technologies Limited owns or licenses the Velcro name, logo, software and content. You may use them to place your own orders. Please don't copy, modify or resell them without our permission, except where the law allows. If you send us feedback, we may use it to improve Velcro without owing you anything for it.</p>
+        </section>
 
-      <!-- Section 15 -->
-      <section id="s15" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">15</span>
-          <h2>Your information</h2>
-        </div>
-        <p>Our <a href="/privacy.html">Privacy Policy</a> explains what information we collect, why we use it, and how to contact us about it.</p>
-      </section>
+        <section id="suspension">
+          <h2>Pausing or ending access</h2>
+          <p>We may pause or end your access to protect the service or other customers, to investigate an order, if you break these terms, or to meet a legal requirement. If this affects an open order, contact us with the order reference and we'll explain what happens to the money.</p>
+          <p>We may also change, pause or remove parts of the service, for example when a partner or network changes its rules.</p>
+        </section>
 
-      <!-- Section 16 -->
-      <section id="s16" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">16</span>
-          <h2>Keeping your account safe</h2>
-        </div>
-        <p>Keep access to your email and device private. Do not share sign-in codes, wallet recovery phrases or private keys with anyone claiming to be support. We do not need your wallet recovery phrase to process an order.</p>
-      </section>
+        <section id="liability">
+          <h2>Limits on our liability</h2>
+          <p>As far as the law allows, we aren't responsible for indirect or consequential losses, including lost profits, lost business or changes in crypto prices.</p>
+          <p>As far as the law allows, our total liability for an order is limited to the fee we earned on that order. Nothing here limits liability that the law doesn't allow us to limit.</p>
+        </section>
 
-      <!-- Section 17 -->
-      <section id="s17" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">17</span>
-          <h2>Pausing or closing access</h2>
-        </div>
-        <p>We may pause or restrict your access if we need to protect the service, investigate an order, address a breach of these Terms, or meet a legal requirement. If this affects an open order, contact support and include the order reference.</p>
-      </section>
+        <section id="indemnity">
+          <h2>Claims caused by misuse</h2>
+          <p>If your unlawful use of Velcro or a breach of these terms leads to a claim against Velcro Technologies Limited, you agree to cover the resulting losses and reasonable costs, as far as the law allows.</p>
+        </section>
 
-      <!-- Section 18 -->
-      <section id="s18" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">18</span>
-          <h2>Service availability and quotes</h2>
-        </div>
-        <p>Convert is designed to be available around the clock. Maintenance or a bank, payment provider or blockchain issue can slow or interrupt service. A quote may change or expire; the rate and instructions shown when you place an order apply to that order, subject to its stated time limit.</p>
-      </section>
-
-      <!-- Section 19 -->
-      <section id="s19" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">19</span>
-          <h2>Limits on liability</h2>
-        </div>
-        <p>To the extent the law allows, Velcro Technologies Limited is not responsible for indirect or consequential losses, including lost profits, lost business, lost data or changes in digital asset prices.</p>
-        <p>To the extent the law allows, Velcro's total liability for a particular order is limited to the service fee Velcro received for that order. Nothing in these Terms limits liability where the law does not allow it to be limited.</p>
-      </section>
-
-      <!-- Section 20 -->
-      <section id="s20" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">20</span>
-          <h2>Claims involving your use of Convert</h2>
-        </div>
-        <p>If your unlawful use of Convert or breach of these Terms causes a claim against Velcro Technologies Limited, you agree to cover the losses and reasonable costs that result, to the extent the law allows.</p>
-      </section>
-
-      <!-- Section 21 -->
-      <section id="s21" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">21</span>
+        <section id="outside">
           <h2>Events outside our control</h2>
-        </div>
-        <p>We are not responsible for a delay caused by events outside our reasonable control, such as a bank or network outage, power or telecommunications failure, public emergency or government action. We will resume the affected service when we can.</p>
-      </section>
+          <p>We aren't responsible for delays caused by things outside our reasonable control, such as bank or network outages, power or telecoms failures, public emergencies or government action. We'll resume affected orders as soon as we can.</p>
+        </section>
 
-      <!-- Section 22 -->
-      <section id="s22" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">22</span>
-          <h2>Disputes and governing law</h2>
-        </div>
-        <p><strong>22.1 Governing Law:</strong> These Terms and any disputes or claims arising out of or in connection with them shall be governed by and construed in accordance with the laws of the <strong>Federal Republic of Nigeria</strong>.</p>
-        <p>If you have a complaint, email <a href="mailto:support@usevelcro.com">support@usevelcro.com</a> with your order reference and a description of the issue. We will try to resolve it with you.</p>
-        <p>These Terms are governed by Nigerian law. Any dispute that cannot be resolved directly may be brought before a competent Nigerian court.</p>
-      </section>
+        <section id="complaints">
+          <h2>Complaints and governing law</h2>
+          <p>If something went wrong, email <a href="mailto:support@usevelcro.com">support@usevelcro.com</a> with your order reference and what happened. We'll work with you to resolve it.</p>
+          <p>These terms are governed by the laws of the Federal Republic of Nigeria. A dispute we can't resolve together may be taken to a competent court in Nigeria.</p>
+        </section>
 
-      <!-- Section 23 -->
-      <section id="s23" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">23</span>
-          <h2>Legal Notices</h2>
-        </div>
-        <p>We may contact you through Convert or the email address linked to your account. Keep that address current and check it for order updates.</p>
-        <p>For a legal notice or a question about these Terms, email <a href="mailto:support@usevelcro.com">support@usevelcro.com</a>.</p>
-      </section>
+        <section id="general">
+          <h2>General</h2>
+          <p>We'll contact you through the app or the email address you sign in with, so keep it current. Legal notices to us go to <a href="mailto:support@usevelcro.com">support@usevelcro.com</a>.</p>
+          <p>If a court finds part of these terms unenforceable, the rest still applies. If we don't enforce a term straight away, we haven't given it up. You may not transfer your rights under these terms without our written consent. We may transfer ours as part of a reorganisation or sale of the business, where the law allows.</p>
+          <p>These terms, together with the Privacy Policy and the details on each order screen, are the whole agreement between us about Velcro.</p>
+        </section>
+      </article>
+    </div>
+  </main>
 
-      <!-- Section 24 -->
-      <section id="s24" class="v-card">
-        <div class="v-card-header">
-          <span class="v-card-num">24</span>
-          <h2>General Provisions</h2>
-        </div>
-        <p>These Terms and our <a href="/privacy.html">Privacy Policy</a> describe your agreement with Velcro for use of Convert.</p>
-        <p>If a court finds part of these Terms unenforceable, the rest will continue to apply to the extent permitted by law. If we do not enforce a term right away, that does not mean we have given it up.</p>
-        <p>You may not transfer your rights or obligations under these Terms without our written consent. Velcro may transfer them as part of a business reorganisation or sale, where permitted by law.</p>
-      </section>
-
-    </main>
-  </div>
-
-  <!-- Footer -->
-  <footer class="v-footer">
-    <div>&copy; 2026 Velcro Technologies Limited. All rights reserved. Wuye District, Abuja, FCT, Nigeria.</div>
-    <div class="v-footer-links">
-      <a href="/terms.html">Terms of Use</a>
-      <a href="/privacy.html">Privacy Policy</a>
-      <a href="mailto:support@usevelcro.com">support@usevelcro.com</a>
+  <footer class="site-foot">
+    <div class="wrap">
+      <div class="row">
+        <nav aria-label="Footer">
+          <a href="/">Swap</a>
+          <a href="https://merchant.usevelcro.com">Merchant</a>
+          <a href="/about">About</a>
+          <a href="/contact">Contact</a>
+          <a href="/terms" aria-current="page">Terms</a>
+          <a href="/privacy">Privacy</a>
+        </nav>
+      </div>
+      <p class="legal">&copy; 2026 Velcro Technologies Limited. Plot 1088, Cadastral Zone A01, Central Business District, Abuja, Nigeria.</p>
     </div>
   </footer>
-
 </body>
 </html>

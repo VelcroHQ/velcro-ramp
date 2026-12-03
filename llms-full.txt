@@ -1,33 +1,40 @@
-# Velcro — Full System Specification & Agent Reference
+# Velcro: full description for agents
 
-> Velcro is an automated cryptocurrency onramp and offramp settlement protocol operating in Nigeria. It connects local fiat banking rails with blockchain networks including TRON, Solana, Ethereum, Polygon, and Base.
+> Velcro moves money between crypto wallets and bank accounts. It is run by Velcro Technologies Limited in Abuja, Nigeria.
 
-## 1. System Overview
-Velcro provides two core workflows:
-- **Onramp (Buy Crypto):** The user specifies fiat (NGN) amount and receiving crypto wallet address. The platform provisions a dedicated virtual bank account. Upon receiving bank payment, crypto is purchased and dispatched instantly to the user's destination wallet.
-- **Offramp (Sell Crypto):** The user specifies the crypto amount and destination Nigerian bank account (verified via NUBAN). The platform provisions a unique deposit address. Upon receiving blockchain confirmation, fiat is automatically disbursed to the user's bank account.
+## 1. What a customer can do
 
-## 2. Supported Currencies & Networks
-- **USDT (Tether):** TRC20 (Tron), BEP20 (BNB Chain), Polygon, Solana, Base.
-- **USDC (USD Coin):** Solana, Base, Polygon, Ethereum (ERC20).
-- **BTC (Bitcoin):** Native Bitcoin network.
-- **ETH (Ethereum):** Ethereum mainnet, Base, Arbitrum.
-- **SOL (Solana):** Native Solana blockchain.
+**Crypto to bank.** The customer picks a coin, the network they will send on, and the bank account to pay. Velcro checks the account name with the bank and shows the payout. The customer sends the crypto to a deposit address created for that order only. When the network confirms the deposit, Velcro pays the bank account. Some coins accept any amount; the payout then follows what actually arrives, at the rate when the deposit confirms.
 
-## 3. Merchant Capabilities
-- **Portal:** https://merchant.usevelcro.com
-- **Subdomains:** Merchants can provision custom subdomains (e.g. `{merchant}.usevelcro.com`) with independent branding, contact links, and custom profit margins.
-- **Payment Links:** Generates instant checkout URLs for merchant invoices and digital commerce.
+**Bank to crypto.** The customer enters an amount and the wallet address to receive crypto. Velcro creates a bank account for that order only (or, in mobile money countries, sends a payment request to the customer's mobile money wallet). When the payment is confirmed, Velcro sends the crypto to the wallet.
 
-## 4. Contact & Support
-- **Legal Entity:** Velcro HQ
-- **Support Email:** support@usevelcro.com
-- **Telephone:** +234 703 542 8475
-- **WhatsApp Support:** https://wa.me/2347035428475
-- **Headquarters Address:** Plot 1088, Cadastral Zone A01, Central Business District, Abuja, FCT, Nigeria
+Orders stay open for 60 minutes (2 hours when sending Bitcoin). Customers sign in with an email address and a one-time code, and get an email when an order starts and when it completes.
 
-## 5. Machine Interfaces
-- **MCP Server Card:** https://ramp.usevelcro.com/.well-known/mcp/server-card.json
-- **System Health:** https://ramp.usevelcro.com/api/health
-- **Terms:** https://ramp.usevelcro.com/terms.html
-- **Privacy:** https://ramp.usevelcro.com/privacy.html
+## 2. Coins and networks
+- USDT: Tron, BNB Chain, Polygon, Solana, Base and others
+- USDC: Solana, Base, Polygon, Ethereum and others
+- BTC: Bitcoin
+- ETH: Ethereum, Base, BNB Chain
+- SOL: Solana
+
+The order screen only lists the networks available for each coin at that moment.
+
+## 3. Timing
+Most orders complete within a few minutes of the payment or deposit being confirmed. Bitcoin confirmations often take 10 to 60 minutes. Some banks take longer to post a payout.
+
+## 4. For businesses
+Velcro Merchant (https://merchant.usevelcro.com) lets a business run its own exchange page at `{name}.usevelcro.com` with its own logo, colours and customer accounts. The business sets a margin per coin on top of Velcro's rate. Velcro verifies each business before its page goes live.
+
+Payment links (get paid in crypto with a shareable link) are planned but not available yet.
+
+## 5. Contact
+- Company: Velcro Technologies Limited
+- Email: support@usevelcro.com
+- WhatsApp and phone: +234 703 542 8475
+- Address: Plot 1088, Cadastral Zone A01, Central Business District, Abuja, FCT, Nigeria
+
+## 6. Machine interfaces
+- MCP server card: https://ramp.usevelcro.com/.well-known/mcp/server-card.json
+- Service status: https://ramp.usevelcro.com/api/health
+- Terms: https://ramp.usevelcro.com/terms
+- Privacy: https://ramp.usevelcro.com/privacy

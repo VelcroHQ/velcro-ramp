@@ -96,7 +96,7 @@ function renderEmail(array $o): array
         $footer = $e((string) $store['name']) . ' &middot; Powered by <a href="' . EMAIL_SITE_URL . '" style="color:#6b7280;text-decoration:underline;">Velcro</a>';
     } else {
         $header = '<tr><td style="padding:0 4px 18px;"><img src="' . EMAIL_SITE_URL . '/velcro_logo.png" width="112" alt="Velcro" style="display:block;border:0;height:auto;"></td></tr>';
-        $footer = 'Velcro Convert &middot; Buy &amp; sell crypto with Naira<br><a href="' . EMAIL_SITE_URL . '" style="color:#6b7280;text-decoration:underline;">ramp.usevelcro.com</a>';
+        $footer = 'Velcro &middot; Crypto to your bank account, and back<br><a href="' . EMAIL_SITE_URL . '" style="color:#6b7280;text-decoration:underline;">ramp.usevelcro.com</a>';
     }
 
     $html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -143,7 +143,7 @@ function renderEmail(array $o): array
     if (!empty($o['outro'])) {
         $text[] = $o['outro'];
     }
-    $text[] = ($store ? "--\n{$store['name']} · Powered by Velcro\n" : "--\nVelcro Convert · Buy & sell crypto with Naira\n") . EMAIL_SITE_URL . (!empty($o['unsubscribe']) ? "\nUnsubscribe: " . $o['unsubscribe'] : '');
+    $text[] = ($store ? "--\n{$store['name']} · Powered by Velcro\n" : "--\nVelcro · Crypto to your bank account, and back\n") . EMAIL_SITE_URL . (!empty($o['unsubscribe']) ? "\nUnsubscribe: " . $o['unsubscribe'] : '');
 
     return [$html, implode("\n\n", $text)];
 }
@@ -336,11 +336,11 @@ function orderInitiatedEmail(array $t): array
         }
         $rows[] = ['Reference', $short($ref), true];
 
-        $subject = $momo !== null ? "Order Started: Approve {$fiatPay} for {$expected}" : "Order Started: Pay {$fiatPay} for {$expected}";
+        $subject = $momo !== null ? "Order started: approve {$fiatPay} for {$expected}" : "Order started: pay {$fiatPay} for {$expected}";
         [$html, $text] = renderOrderEmail($t, $momo !== null ? [
             'preheader' => "Approve the {$fiatPay} mobile money request within 60 minutes to complete your order.",
-            'eyebrow' => 'Order Started',
-            'title' => 'Complete your crypto purchase',
+            'eyebrow' => 'Order started',
+            'title' => 'Complete your order',
             'intro' => "We've created your order. Approve the {$fiatPay} mobile money request on your phone ({$momo}) within 60 minutes. Once it's paid, {$expected} will be sent to your wallet automatically.",
             'amount' => ['Approve exactly', $fiatPay],
             'rows' => $rows,
@@ -348,8 +348,8 @@ function orderInitiatedEmail(array $t): array
             'outro' => 'If no prompt appeared on your phone, open your order on Velcro for the payment steps.',
         ] : [
             'preheader' => "Please transfer {$fiatPay} within 60 minutes to complete your order.",
-            'eyebrow' => 'Order Started',
-            'title' => 'Complete your crypto purchase',
+            'eyebrow' => 'Order started',
+            'title' => 'Complete your order',
             'intro' => "We've created your order. Please transfer {$fiatPay} to the dedicated account below within 60 minutes. Once detected, {$expected} will be sent to your wallet automatically.",
             'amount' => ['Transfer exactly', $fiatPay],
             'rows' => $rows,
@@ -392,12 +392,12 @@ function orderInitiatedEmail(array $t): array
     }
     $rows[] = ['Reference', $short($ref), true];
 
-    $subject = "Order Started: Send {$cryptoAmt} for {$payoutFiat} payout";
+    $subject = "Order started: send {$cryptoAmt} to get {$payoutFiat}";
     [$html, $text] = renderOrderEmail($t, [
         'preheader' => "Send {$cryptoAmt} to deposit address within {$window} to receive payout.",
-        'eyebrow' => 'Order Started',
-        'title' => 'Complete your cash payout',
-        'intro' => "We've created your sell order. Please send {$cryptoAmt} on the {$chainLabel} network to the deposit address below within {$window}. Once confirmed, {$payoutWord} will be sent directly to your bank account.",
+        'eyebrow' => 'Order started',
+        'title' => 'Send your crypto to get paid',
+        'intro' => "We've created your order. Please send {$cryptoAmt} on the {$chainLabel} network to the deposit address below within {$window}. Once confirmed, {$payoutWord} will be sent directly to your bank account.",
         'amount' => $open ? ['Send', "Any amount of {$symbol}"] : ['Send exactly', $cryptoAmt],
         'rows' => $rows,
         'cta' => ['View Order Status', EMAIL_SITE_URL],
@@ -468,14 +468,14 @@ function notifyMerchantOrderIssue(array $t, string $what): void
     $curr = txFiatCurrency($t);
     try {
         merchantMail((string) $s['merchant']['email'], "{$s['brand']['name']}: a customer's order {$what}", [
-            'preheader' => "{$customer}'s " . ($buy ? 'buy' : 'sell') . " of {$coin} {$what}. We're on it.",
+            'preheader' => "{$customer}'s {$coin} order (" . ($buy ? 'bank to crypto' : 'crypto to bank') . ") {$what}. We're on it.",
             'eyebrow' => 'Order update',
             'title' => "A customer's order {$what}",
             'intro' => "One of your customers' orders {$what}. Velcro's team is handling it and your customer's money is safe. "
                 . "If they reach out to you, let them know it's being looked into; they'll get an email from us when it's sorted.",
             'rows' => [
                 ['Customer', $customer],
-                ['Order', ($buy ? 'Buy ' : 'Sell ') . $coin],
+                ['Order', $coin . ($buy ? ', bank to crypto' : ', crypto to bank')],
                 ['Amount', $buy ? formatFiatAmount($t['amount'] ?? 0, $curr) : rtrim(rtrim(number_format((float) ($t['amount'] ?? 0), 8, '.', ''), '0'), '.') . ' ' . $coin],
                 ['Reference', (string) ($t['reference'] ?? ''), true],
             ],
@@ -530,9 +530,9 @@ function orderReminderEmail(array $t): array
             $subject = "Reminder: Approve your payment for {$expected}";
             [$html, $text] = renderOrderEmail($t, [
                 'preheader' => "Friendly reminder: your order of {$fiatPay} for {$expected} is awaiting payment.",
-                'eyebrow' => 'Action Required',
+                'eyebrow' => 'Action needed',
                 'title' => 'Your order is waiting for payment',
-                'intro' => "We noticed your purchase of {$expected} hasn't been paid yet. Approve the {$fiatPay} mobile money request on your phone ({$momo}) before your order window expires.",
+                'intro' => "We noticed your order for {$expected} hasn't been paid yet. Approve the {$fiatPay} mobile money request on your phone ({$momo}) before your order window expires.",
                 'amount' => ['Approve exactly', $fiatPay],
                 'rows' => [
                     ['Amount to approve', $fiatPay],
@@ -560,9 +560,9 @@ function orderReminderEmail(array $t): array
         $subject = "Reminder: Complete your transfer for {$expected}";
         [$html, $text] = renderOrderEmail($t, [
             'preheader' => "Friendly reminder: your order of {$fiatPay} for {$expected} is awaiting payment.",
-            'eyebrow' => 'Action Required',
+            'eyebrow' => 'Action needed',
             'title' => 'Your order is waiting for payment',
-            'intro' => "We noticed your purchase of {$expected} hasn't been completed yet. Transfer {$fiatPay} to the account below before your order window expires.",
+            'intro' => "We noticed your order for {$expected} hasn't been paid yet. Transfer {$fiatPay} to the account below before your order window expires.",
             'amount' => ['Transfer exactly', $fiatPay],
             'rows' => $rows,
             'cta' => ['Complete Order on Velcro', EMAIL_SITE_URL],
@@ -596,9 +596,9 @@ function orderReminderEmail(array $t): array
 
     $subject = "Reminder: Send {$cryptoAmt} for {$payoutFiat} payout";
     [$html, $text] = renderOrderEmail($t, [
-        'preheader' => "Friendly reminder: your sell order for {$cryptoAmt} is waiting for deposit.",
-        'eyebrow' => 'Action Required',
-        'title' => 'Your cash payout is waiting',
+        'preheader' => "Your order is still waiting for {$cryptoAmt}.",
+        'eyebrow' => 'Action needed',
+        'title' => 'Your payout is waiting for your crypto',
         'intro' => "We noticed you haven't deposited your {$cryptoAmt} yet. Send to the deposit address below before the order expires to receive {$payoutWord} in your bank account.",
         'amount' => $open ? ['Send', "Any amount of {$symbol}"] : ['Send exactly', $cryptoAmt],
         'rows' => $rows,

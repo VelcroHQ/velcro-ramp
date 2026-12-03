@@ -1,9 +1,9 @@
 {
   "$schema": "https://modelcontextprotocol.io/schemas/server-card.json",
   "name": "velcro-mcp-server",
-  "title": "Velcro Crypto Settlement & Ramp Protocol",
+  "title": "Velcro",
   "version": "1.0.0",
-  "description": "Model Context Protocol (MCP) server for querying real-time crypto-fiat exchange rates, estimating transaction fees, and tracking order fulfillment on Velcro.",
+  "description": "Live rates, quotes and order status for Velcro, which moves money between crypto wallets and bank accounts.",
   "endpoint": "https://ramp.usevelcro.com/api/mcp",
   "transport": "http-post",
   "homepage": "https://ramp.usevelcro.com",
@@ -29,7 +29,7 @@
   "tools": [
     {
       "name": "get_exchange_rates",
-      "description": "Fetch live buy and sell rates in NGN for USDT, USDC, BTC, ETH, and SOL",
+      "description": "Live NGN rates for USDT, USDC, BTC, ETH and SOL, for crypto-to-bank and bank-to-crypto orders",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -42,14 +42,14 @@
     },
     {
       "name": "calculate_quote",
-      "description": "Calculate exact fiat cost or crypto payout including fees",
+      "description": "Work out what an order pays or costs, with Velcro's fee included",
       "inputSchema": {
         "type": "object",
         "properties": {
           "type": {
             "type": "string",
             "enum": ["buy", "sell"],
-            "description": "Transaction type"
+            "description": "Direction: sell is crypto to bank, buy is bank to crypto"
           },
           "currency": {
             "type": "string",
@@ -65,7 +65,7 @@
     },
     {
       "name": "track_order",
-      "description": "Query order status, blockchain transaction confirmation, and bank payout status",
+      "description": "Order status: deposit or payment received, conversion, and payout",
       "inputSchema": {
         "type": "object",
         "properties": {

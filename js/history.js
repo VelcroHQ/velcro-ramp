@@ -30,8 +30,8 @@ function updateHistoryTabCounts() {
   const btnComp = document.getElementById('hist-filter-completed');
 
   if (btnAll) btnAll.textContent = `All (${allCount})`;
-  if (btnBuy) btnBuy.textContent = `Buy (${buyCount})`;
-  if (btnSell) btnSell.textContent = `Sell (${sellCount})`;
+  if (btnBuy) btnBuy.textContent = `To wallet (${buyCount})`;
+  if (btnSell) btnSell.textContent = `To bank (${sellCount})`;
   if (btnComp) btnComp.textContent = `Completed (${compCount})`;
 }
 
@@ -232,7 +232,7 @@ function renderHistoryList(txs) {
 
     const typeLabel = (tx.type || '').toUpperCase();
     const isBuy = typeLabel === 'ONRAMP';
-    const title = `${isBuy ? 'Buy' : typeLabel === 'OFFRAMP' ? 'Sell' : 'Trade'} ${assetName}`;
+    const title = isBuy ? `${assetName} to wallet` : typeLabel === 'OFFRAMP' ? `${assetName} to bank` : `${assetName} swap`;
 
     const sentCrypto = tx.source_amount || (tx.channel !== 'PAJ' ? tx.amount : null);
     const receivedFiat = tx.destination_amount || (tx.channel === 'PAJ' ? tx.amount : null);
@@ -554,7 +554,7 @@ function showSuccessModal(type, data) {
 
     if (secondaryRow && secondaryLabel && secondaryValue) {
       if (rawCrypto && Number(rawCrypto) > 0) {
-        secondaryLabel.textContent = 'You sold';
+        secondaryLabel.textContent = 'You sent';
         secondaryValue.textContent = `${formatCryptoDigits(rawCrypto)} ${rawAsset}`;
         secondaryRow.classList.remove('hidden');
       } else {

@@ -304,7 +304,7 @@ async function generateReferralLink(btn) {
 function shareReferralLink() {
   const link = referralLink();
   if (navigator.share) {
-    navigator.share({ title: 'Velcro Convert', text: 'Buy and sell crypto with Naira on Velcro Convert', url: link }).catch(() => {});
+    navigator.share({ title: 'Velcro', text: 'Send crypto straight to your bank account with Velcro', url: link }).catch(() => {});
   } else {
     copyText(link, 'Referral link copied!');
   }

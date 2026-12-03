@@ -1,12 +1,12 @@
 {
-  "name": "Velcro Ramp — Instant Crypto & Naira Exchange",
+  "name": "Velcro: crypto to your bank account",
   "short_name": "Velcro",
-  "description": "Buy and sell BTC, ETH, SOL, USDT and USDC with instant Nigerian Naira bank payouts.",
+  "description": "Send crypto from any wallet and get paid in your bank account, or pay by bank transfer and receive crypto.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0d0d59",
-  "theme_color": "#6b46ff",
+  "theme_color": "#0d0d59",
   "icons": [
     {
       "src": "/velcro_favicon.png",

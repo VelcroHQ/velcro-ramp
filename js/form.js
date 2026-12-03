@@ -278,7 +278,7 @@ function switchTab(tab) {
   // Some countries are payout only, so Buy falls back to Nigeria there.
   if (tab !== 'sell' && typeof canBuyIn === 'function' && !canBuyIn(currentCountry)) {
     const from = getCountryConfig(currentCountry);
-    showToast(`Buying with ${from.currency} isn't available yet, so Buy is set to NGN.`, 'info');
+    showToast(`${from.currency} isn't available for bank to crypto yet, so we've switched to NGN.`, 'info');
     selectCountry('NG');
   }
   try { localStorage.setItem('velcro-tab', tab); } catch (e) {}
@@ -908,12 +908,12 @@ function validateBuyLimit(amount) {
   const minLimit = getEffectiveBuyMinLimit();
   const fiatSymbol = (typeof getCountryConfig === 'function' ? getCountryConfig(currentCountry)?.symbol : null) || '₦';
   if (amount > 0 && amount < minLimit) {
-    errorEl.innerHTML = `Minimum buy amount is $${buyMinUsd()} worth (${fiatSymbol}${minLimit.toLocaleString()}).`;
+    errorEl.innerHTML = `The minimum is $${buyMinUsd()} worth (${fiatSymbol}${minLimit.toLocaleString()}).`;
     errorEl.classList.remove('hidden');
     return false;
   }
   if (currentCountry === 'NG' && amount > BUY_MAX_LIMIT) {
-    errorEl.textContent = `Maximum buy amount is ₦${BUY_MAX_LIMIT.toLocaleString()} per transaction.`;
+    errorEl.textContent = `The maximum per order is ₦${BUY_MAX_LIMIT.toLocaleString()}.`;
     errorEl.classList.remove('hidden');
     return false;
   }
@@ -941,14 +941,14 @@ function validateSellLimit(amount) {
   const minLimit = getEffectiveSellMinLimit();
   if (amount > 0 && amount < minLimit) {
     if (errorEl) {
-      errorEl.textContent = `Minimum sell amount is ${symbol}${minLimit.toLocaleString()}.`;
+      errorEl.textContent = `The minimum is ${symbol}${minLimit.toLocaleString()}.`;
       errorEl.classList.remove('hidden');
     }
     return false;
   }
   if (amount > SELL_MAX_LIMIT) {
     if (errorEl) {
-      errorEl.textContent = `Maximum sell amount is ${symbol}${SELL_MAX_LIMIT.toLocaleString()} per transaction.`;
+      errorEl.textContent = `The maximum per order is ${symbol}${SELL_MAX_LIMIT.toLocaleString()}.`;
       errorEl.classList.remove('hidden');
     }
     return false;

@@ -1,35 +1,36 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>try { if (localStorage.getItem('velcro-theme') === 'dark') document.documentElement.classList.add('dark'); } catch (e) {}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Contact Velcro - Support, email, telephone, and office address for Velcro crypto onramp and offramp.">
+  <title>Contact Velcro</title>
+  <meta name="description" content="Get help with a Velcro order or a business account. WhatsApp +234 703 542 8475 or email support@usevelcro.com.">
   <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://ramp.usevelcro.com/contact.html">
-  <title>Contact Us - Velcro</title>
-  <link rel="icon" type="image/png" href="/velcro_logo.png">
+  <link rel="canonical" href="https://ramp.usevelcro.com/contact">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Contact Velcro">
+  <meta property="og:description" content="Help with an order, a payout or a business account. WhatsApp is the quickest way to reach us.">
+  <meta property="og:url" content="https://ramp.usevelcro.com/contact">
+  <meta property="og:image" content="https://ramp.usevelcro.com/og-image.png?v=2">
+  <link rel="icon" type="image/png" href="/velcro_favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link href="style.css?v=4" rel="stylesheet">
-  <style>
-    * { font-family: 'Inter', system-ui, sans-serif; }
-    .max-w-4xl { max-width: 56rem; }
-    .max-w-3xl { max-width: 48rem; }
-  </style>
-
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="/css/pages.css?v=1" rel="stylesheet">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "ContactPage",
     "name": "Contact Velcro",
-    "url": "https://ramp.usevelcro.com/contact.html",
-    "description": "Customer support and business inquiries for Velcro.",
+    "url": "https://ramp.usevelcro.com/contact",
     "mainEntity": {
       "@type": ["Organization", "FinancialService"],
       "name": "Velcro",
-      "url": "https://usevelcro.com",
-      "telephone": "+234 703 542 8475",
+      "legalName": "Velcro Technologies Limited",
+      "url": "https://ramp.usevelcro.com",
       "email": "support@usevelcro.com",
+      "telephone": "+234 703 542 8475",
       "address": {
         "@type": "PostalAddress",
         "streetAddress": "Plot 1088, Cadastral Zone A01, Central Business District",
@@ -40,88 +41,92 @@
       },
       "contactPoint": {
         "@type": "ContactPoint",
+        "contactType": "customer support",
         "telephone": "+234 703 542 8475",
         "email": "support@usevelcro.com",
-        "contactType": "customer service",
-        "availableLanguage": "English",
-        "contactOption": "TollFree"
+        "availableLanguage": "English"
       }
     }
   }
   </script>
 </head>
-<body class="bg-gray-50 min-h-screen flex flex-col justify-between">
-  <nav class="bg-white border-b border-gray-100">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between h-16">
-        <a href="/" class="flex items-center gap-3">
-          <img src="/velcro_logo.png" alt="Velcro" class="h-8 w-auto">
-          <span class="text-lg font-bold bg-gradient-to-r from-velcro-green to-lime-400 bg-clip-text text-transparent tracking-tight">Convert</span>
-        </a>
-        <div class="flex items-center gap-4 text-sm">
-          <a href="/" class="text-gray-600 hover:text-velcro-navy transition-colors">Exchange</a>
-          <a href="/about.html" class="text-gray-600 hover:text-velcro-navy transition-colors">About</a>
-        </div>
-      </div>
+<body>
+  <header class="site-head">
+    <div class="wrap">
+      <a class="logo" href="/" aria-label="Velcro home"><img src="/velcro_logo.png" alt="Velcro" width="112" height="28"></a>
+      <nav aria-label="Main">
+        <a href="/about" class="hide-sm">About</a>
+        <a href="/contact" aria-current="page">Contact</a>
+        <a href="/" class="cta">Open Velcro</a>
+      </nav>
     </div>
-  </nav>
+  </header>
 
-  <main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 w-full">
-    <h1 class="text-3xl font-bold text-gray-900 mb-2">Contact & Support</h1>
-    <p class="text-sm text-gray-500 mb-8">Need help with an order or your account? Email us or send a WhatsApp message. Include your order reference if you have one.</p>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <div class="bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
-        <h2 class="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-          <span>Customer Support</span>
-        </h2>
-        <div class="space-y-4 text-sm text-gray-600">
-          <div>
-            <div class="font-medium text-gray-900 mb-1">Email Support</div>
-            <a href="mailto:support@usevelcro.com" class="text-velcro-green hover:underline font-mono">support@usevelcro.com</a>
-            <div class="text-xs text-gray-400 mt-0.5">Average response: &lt; 15 mins</div>
-          </div>
-          <div>
-            <div class="font-medium text-gray-900 mb-1">Telephone Support</div>
-            <a href="tel:+2347035428475" class="text-velcro-navy hover:underline font-mono font-medium">+234 703 542 8475</a>
-          </div>
-          <div>
-            <div class="font-medium text-gray-900 mb-1">WhatsApp Live Desk</div>
-            <a href="https://wa.me/2347035428475" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-emerald-600 hover:underline font-medium">
-              Open WhatsApp (+234 703 542 8475) &rarr;
-            </a>
-          </div>
-        </div>
-      </div>
-
-      <div class="bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
-        <h2 class="text-lg font-semibold text-gray-900 mb-4">Headquarters</h2>
-        <div class="space-y-3 text-sm text-gray-600" itemscope itemtype="https://schema.org/PostalAddress">
-          <div>
-            <div class="font-medium text-gray-900">Velcro HQ</div>
-            <div itemprop="streetAddress">Plot 1088, Cadastral Zone A01</div>
-            <div>Central Business District</div>
-            <div><span itemprop="addressLocality">Abuja</span>, <span itemprop="addressRegion">FCT</span> <span itemprop="postalCode">900001</span></div>
-            <div itemprop="addressCountry">Nigeria</div>
-          </div>
-          <div class="pt-3 border-t border-gray-100">
-            <div class="font-medium text-gray-900 mb-1">Operating Hours</div>
-            <div class="text-xs text-gray-500">Automated settlements run 24 hours a day, 7 days a week. Support agents are active 24/7.</div>
-          </div>
-        </div>
-      </div>
+  <main class="wrap">
+    <div class="intro">
+      <p class="eyebrow">Contact</p>
+      <h1>Talk to a person.</h1>
+      <p class="lead">A payout that hasn't landed, a question before you send, or a business account. WhatsApp is the quickest way to reach us.</p>
     </div>
+
+    <section class="section" aria-label="Ways to reach us">
+      <div class="grid-2">
+        <div class="card channel">
+          <span class="label">WhatsApp</span>
+          <span class="value">+234 703 542 8475</span>
+          <span class="hint">Best for anything about an order.</span>
+          <p style="margin:10px 0 0"><a class="btn" href="https://wa.me/2347035428475?text=Hello%20Velcro%2C%20I%20need%20help%20with%20my%20order" rel="noopener noreferrer">Message us on WhatsApp</a></p>
+        </div>
+        <div class="card channel">
+          <span class="label">Email</span>
+          <span class="value"><a href="mailto:support@usevelcro.com">support@usevelcro.com</a></span>
+          <span class="hint">Good for documents, screenshots and anything that needs a paper trail.</span>
+          <span class="label" style="margin-top:14px">Phone</span>
+          <span class="value"><a href="tel:+2347035428475">+234 703 542 8475</a></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="include">
+      <h2 id="include">Help us find your order quickly</h2>
+      <p>Send these with your first message and we can usually answer without coming back to you:</p>
+      <ul class="checklist">
+        <li>Your order reference. It's on the order screen and in the email we sent when you started the order.</li>
+        <li>The coin and the network you used, for example USDT on Tron.</li>
+        <li>If you sent crypto: the transaction hash, or a screenshot from your wallet.</li>
+        <li>If you paid by bank transfer: the transfer receipt from your bank app.</li>
+      </ul>
+      <div class="note"><p>If an order is still processing, please don't send the same payment again. Message us first and we'll tell you where it is.</p></div>
+    </section>
+
+    <section class="section" aria-labelledby="business">
+      <h2 id="business">Businesses and large orders</h2>
+      <p>For your own branded exchange page, start at <a href="https://merchant.usevelcro.com">merchant.usevelcro.com</a> or email us. For a large single order, ask for a quote on <a href="https://wa.me/2347035428475?text=Hello%20Velcro%2C%20I%27d%20like%20a%20quote%20for%20a%20large%20order" rel="noopener noreferrer">WhatsApp</a>.</p>
+    </section>
+
+    <section class="section" aria-labelledby="office">
+      <h2 id="office">Office</h2>
+      <dl class="facts">
+        <dt>Company</dt><dd>Velcro Technologies Limited</dd>
+        <dt>Address</dt><dd>Plot 1088, Cadastral Zone A01, Central Business District, Abuja, FCT 900001, Nigeria</dd>
+      </dl>
+    </section>
   </main>
 
-  <footer class="border-t border-gray-100 bg-white py-8 text-center text-xs text-gray-500">
-    <div class="flex justify-center gap-6 mb-3">
-      <a href="/" class="hover:text-velcro-navy">Exchange</a>
-      <a href="/about.html" class="hover:text-velcro-navy">About</a>
-      <a href="/contact.html" class="hover:text-velcro-navy font-semibold text-velcro-navy">Contact</a>
-      <a href="/terms.html" class="hover:text-velcro-navy">Terms</a>
-      <a href="/privacy.html" class="hover:text-velcro-navy">Privacy</a>
+  <footer class="site-foot">
+    <div class="wrap">
+      <div class="row">
+        <nav aria-label="Footer">
+          <a href="/">Swap</a>
+          <a href="https://merchant.usevelcro.com">Merchant</a>
+          <a href="/about">About</a>
+          <a href="/contact" aria-current="page">Contact</a>
+          <a href="/terms">Terms</a>
+          <a href="/privacy">Privacy</a>
+        </nav>
+      </div>
+      <p class="legal">&copy; 2026 Velcro Technologies Limited. Abuja, Nigeria.</p>
     </div>
-    <p>&copy; 2026 Velcro. All rights reserved.</p>
   </footer>
 </body>
 </html>
