@@ -195,24 +195,32 @@ class HostfiApiClient
     /** @return array<string,mixed> address object: id, address, network, memo, ... */
     public function createDepositAddress(string $assetId, string $customId, string $network): array
     {
-        $res = self::addressRecord($this->request('POST', '/v1/collections/crypto/addresses', [
+        $raw = $this->request('POST', '/v1/collections/crypto/addresses', [
             'assetId' => $assetId,
             'customId' => $customId,
             'network' => $network,
             'countryCode' => 'NG',
             // With async on, HostFi makes the address in the background and only sends it by webhook.
             'async' => false,
-        ], false));
+        ], false);
+        $res = self::addressRecord($raw);
         // If HostFi still answered before the address existed, read the record back for a few seconds.
-        for ($i = 0; (string) ($res['address'] ?? '') === '' && !empty($res['id']) && $i < 4; $i++) {
+        for ($i = 0; !self::hasAddress($res) && is_scalar($res['id'] ?? null) && (string) $res['id'] !== '' && $i < 4; $i++) {
             usleep(1500000);
-            $res = self::addressRecord($this->request('GET', '/v1/collections/crypto/addresses/' . rawurlencode((string) $res['id'])));
+            $raw = $this->request('GET', '/v1/collections/crypto/addresses/' . rawurlencode((string) $res['id']));
+            $res = self::addressRecord($raw);
         }
-        if ((string) ($res['address'] ?? '') === '') {
-            // Shown only in Admin → Audit Logs, so the next fix can see what HostFi actually sent.
-            throw new RuntimeException('HostFi did not return an address. Response: ' . substr((string) json_encode($res), 0, 400));
+        if (!self::hasAddress($res)) {
+            // Admin → Audit Logs only: HostFi's exact reply and our customId, for their support team.
+            throw new RuntimeException("HostFi did not return an address (customId {$customId}, network {$network}). Response: " . substr((string) json_encode($raw), 0, 1500));
         }
         return $res;
+    }
+
+    /** @param array<string,mixed> $res */
+    private static function hasAddress(array $res): bool
+    {
+        return is_string($res['address'] ?? null) && trim($res['address']) !== '';
     }
 
     /**

@@ -325,6 +325,20 @@ try {
     $mock_('/__test/set', ['async_addresses' => false]);
     $resetLimits();
 
+    // ── Success reply with an empty address: the order fails and Audit Logs keep HostFi's reply ──
+    $mock_('/__test/set', ['empty_addresses' => true]);
+    [$code, $res] = $sellBtc();
+    $sent = end($state()['address_requests']);
+    $failEntry = json_decode((string) $pdo->query("SELECT details FROM audit_logs WHERE action = 'HOSTFI_SELL_FAILED' ORDER BY id DESC LIMIT 1")->fetchColumn(), true) ?: [];
+    $err = (string) ($failEntry['error'] ?? '');
+    check($code >= 400 && ($res['message'] ?? '') === 'Could not create your deposit address. Please try again.',
+        'empty address reply: customer sees only our own message');
+    // PHP decodes HostFi's {} to an empty array, so the logged reply shows it as [].
+    check(str_contains($err, 'customId ' . $sent['customId']) && str_contains($err, '"address":[]'),
+        'empty address reply: Audit Logs show the customId and HostFi\'s exact reply');
+    $mock_('/__test/set', ['empty_addresses' => false]);
+    $resetLimits();
+
     // ── Any amount: no amount on the order, the payout follows what arrives ──
     [$code, $res] = $app_('POST', '/api/hostfi/sell', ['asset' => 'BTC', 'network' => 'BTC', 'bankCode' => '100004', 'bankName' => 'OPay', 'accountNumber' => '0123456789']);
     $openRef = (string) ($res['data']['reference'] ?? '');

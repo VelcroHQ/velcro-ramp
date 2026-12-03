@@ -100,6 +100,10 @@ switch (true) {
 
     case $method === 'POST' && $path === '/v1/collections/crypto/addresses':
         $state['address_requests'][] = $body;
+        // empty_addresses: a success reply with an empty address object and no id.
+        if (!empty($state['empty_addresses'])) {
+            $respond(200, ['address' => new stdClass(), 'identifier' => $body['customId']]);
+        }
         // async_addresses: answer before the address exists, like HostFi's background generation.
         $respond(200, ['id' => 'addr-' . $body['customId'], 'address' => empty($state['async_addresses']) ? 'ADDR_' . $body['customId'] : null, 'network' => $body['network'], 'memo' => null, 'identifier' => $body['customId']]);
 
