@@ -536,11 +536,9 @@ async function generateBankAccount() {
   const countryCfg = typeof getCountryConfig === 'function' ? getCountryConfig(currentCountry) : null;
   const fiatSymbol = (countryCfg && countryCfg.symbol) ? countryCfg.symbol : '₦';
   if (!amount || amount < minBuyLimit) {
-    if (isUsdtOrUsdcOnTrxOrEth()) {
-      showToast(`Minimum buy amount on Ethereum/TRON is $5 worth (${fiatSymbol}${minBuyLimit.toLocaleString()})`, 'warning');
-    } else {
-      showToast(`Minimum buy amount is $1 worth (${fiatSymbol}${minBuyLimit.toLocaleString()})`, 'warning');
-    }
+    const tmp = document.createElement('textarea');
+    tmp.innerHTML = fiatSymbol;
+    showToast(`Minimum buy amount is $${buyMinUsd()} worth (${tmp.value}${minBuyLimit.toLocaleString()})`, 'warning');
     return;
   }
   if (currentCountry === 'NG' && amount > BUY_MAX_LIMIT) { showToast(`Maximum buy amount is ₦${BUY_MAX_LIMIT.toLocaleString()} per transaction`, 'warning'); return; }
@@ -665,13 +663,26 @@ async function generateBankAccount() {
   }
 
   // Switch Provider flow
-  if (!currentBuyNetwork || document.getElementById('buy-network-display').textContent.trim() === 'Choose network') { showToast('Please select a network', 'warning'); return; }
-  const minDollars = isUsdtOrUsdcOnTrxOrEth() ? 5 : 1;
-  if (receive < minDollars) { showToast(`Minimum receive amount for this asset/network is $${minDollars}`, 'warning'); return; }
+  const resetSwitchBtn = () => { btn.innerHTML = '<i data-lucide="landmark" class="w-5 h-5"></i> Get payment details'; safeLucideInit(); };
+  if (!currentBuyNetwork || document.getElementById('buy-network-display').textContent.trim() === 'Choose network') { showToast('Please select a network', 'warning'); resetSwitchBtn(); return; }
+  if (!canBuyIn(currentCountry)) { showToast(`Buying crypto with ${currentCurrency} isn't available yet`, 'warning'); resetSwitchBtn(); return; }
+  const minDollars = buyMinUsd();
+  if (receive < minDollars) { showToast(`Minimum buy amount is $${minDollars} worth`, 'warning'); resetSwitchBtn(); return; }
   if (!validateWalletAddress(wallet, currentBuyNetwork)) {
-    showToast(`Invalid ${currentBuyNetwork} wallet address`, 'warning'); return;
+    showToast(`Invalid ${currentBuyNetwork} wallet address`, 'warning'); resetSwitchBtn(); return;
   }
-  if (!currentSwitchAsset) { showToast('Please select a valid asset and network', 'warning'); return; }
+  if (!currentSwitchAsset) { showToast('Please select a valid asset and network', 'warning'); resetSwitchBtn(); return; }
+  const channel = getCountryConfig(currentCountry).channel || 'BANK';
+  // Mobile money buys bill the buyer's own wallet, so Switch needs its number and network.
+  let payer = null;
+  if (channel === 'MOBILEMONEY') {
+    const network = document.getElementById('buy-payer-network')?.value || '';
+    const number = buyPayerNumber();
+    if (!network) { showToast('Choose the mobile money network you will pay from', 'warning'); resetSwitchBtn(); return; }
+    if (!number) { validateBuyPayer(); showToast('Enter the mobile money number you will pay from', 'warning'); resetSwitchBtn(); return; }
+    payer = { mobile_number: number, mobile_network: network };
+  }
+  setBuyPaymentMode('bank');
   try {
     const res = await fetch(`${API_BASE}/api/initiate`, {
       method: 'POST',
@@ -682,7 +693,7 @@ async function generateBankAccount() {
         country: currentCountry,
         currency: currentCurrency,
         asset: currentSwitchAsset,
-        channel: (typeof getCountryConfig === 'function' ? getCountryConfig(currentCountry)?.channel : null) || ((currentCountry === 'GH' || currentCountry === 'KE') ? 'MOBILEMONEY' : 'BANK'),
+        channel,
         reason: 'PERSONAL_TRANSFER',
         narration: 'Crypto Onramp Settlement',
         wallet_address: wallet,
@@ -691,6 +702,7 @@ async function generateBankAccount() {
           holder_name: 'Customer',
           wallet_address: wallet
         },
+        ...(payer ? { payer } : {}),
         email: localStorage.getItem('velcro_user_email') || '', ref: localStorage.getItem('velcro_ref') || ''
       })
     });
@@ -702,10 +714,17 @@ async function generateBankAccount() {
     }
     const payload = JSON.parse(responseBody);
     const data = payload.data || {};
-    const deposit = data.deposit || {};
-    renderBuyBankDisplay(deposit.bank_name || data.bank_name || '-');
-    document.getElementById('buy-account-number').textContent = deposit.account_number || data.account_number || '-';
-    document.getElementById('buy-account-name').textContent = 'Velcro(switchLabsLtd. checkout)';
+    const deposit = (data.deposit && typeof data.deposit === 'object') ? data.deposit : {};
+    const accountNumber = deposit.account_number || data.account_number || '';
+    if (payer && !accountNumber) {
+      // No bank account to pay into: Switch requests the money from the buyer's mobile money wallet.
+      const netName = document.getElementById('buy-payer-network')?.selectedOptions?.[0]?.textContent || payer.mobile_network;
+      setBuyPaymentMode('momo', { payer: `${netName} · ${payer.mobile_number}`, deposit, data });
+    } else {
+      renderBuyBankDisplay(deposit.bank_name || data.bank_name || '-');
+      document.getElementById('buy-account-number').textContent = accountNumber || '-';
+      document.getElementById('buy-account-name').textContent = deposit.account_name || 'Velcro(switchLabsLtd. checkout)';
+    }
     document.getElementById('buy-reference').textContent = data.reference || '-';
     currentReference = data.reference || '';
     document.getElementById('buy-generated-account').classList.remove('hidden');
@@ -1423,15 +1442,49 @@ async function resetSellTransaction() {
   currentReference = '';
   currentTxDetails = null;
 }
+// The buy order screen shows either a bank account to transfer to, or, for mobile money buys
+// without one, the wallet Switch is billing plus Switch's own instructions.
+function setBuyPaymentMode(mode, info = {}) {
+  const momo = mode === 'momo';
+  document.getElementById('buy-bank-details')?.classList.toggle('hidden', momo);
+  document.getElementById('buy-copy-account-btn')?.classList.toggle('hidden', momo);
+  document.getElementById('buy-momo-details')?.classList.toggle('hidden', !momo);
+  safeSetText('buy-pay-label', momo ? 'Amount to approve' : 'Transfer exactly this amount');
+  safeSetText('buy-expiry-text', momo
+    ? 'Approve the payment request on your phone before it expires. If no prompt appears, follow the steps below.'
+    : 'This account is valid for 60 minutes. Please transfer before expiry.');
+  const notesEl = document.getElementById('buy-momo-notes');
+  const link = document.getElementById('buy-momo-link');
+  if (!momo) {
+    if (notesEl) notesEl.innerHTML = '';
+    link?.classList.add('hidden');
+    return;
+  }
+  safeSetText('buy-momo-payer', info.payer || '-');
+  const dep = info.deposit || {};
+  const data = info.data || {};
+  const rawNotes = dep.note ?? data.note ?? [];
+  const notes = (Array.isArray(rawNotes) ? rawNotes : [rawNotes]).filter(n => typeof n === 'string' && n.trim());
+  if (!notes.length) notes.push('Check your phone for a mobile money prompt and approve it with your PIN.');
+  if (notesEl) notesEl.innerHTML = notes.map(n => `<li>${escapeHtml(n)}</li>`).join('');
+  // Some operators finish the payment on a hosted page instead of a phone prompt.
+  const url = [dep.url, dep.link, dep.payment_url, dep.checkout_url, dep.authorization_url, data.payment_url, data.checkout_url]
+    .find(u => typeof u === 'string' && /^https:\/\//i.test(u));
+  if (link) {
+    link.classList.toggle('hidden', !url);
+    link.href = url || '#';
+  }
+}
+
 function lockBuyForm() {
-  const inputs = document.querySelectorAll('#form-buy input, #form-buy .asset-pill, #form-buy .network-pill, #form-buy .custom-select-trigger, #form-buy .swap-btn');
+  const inputs = document.querySelectorAll('#form-buy input, #form-buy select, #form-buy .asset-pill, #form-buy .network-pill, #form-buy .custom-select-trigger, #form-buy .swap-btn');
   inputs.forEach(el => {
     el.disabled = true;
     el.classList.add('opacity-50', 'pointer-events-none');
   });
 }
 function unlockBuyForm() {
-  const inputs = document.querySelectorAll('#form-buy input, #form-buy .asset-pill, #form-buy .network-pill, #form-buy .custom-select-trigger, #form-buy .swap-btn');
+  const inputs = document.querySelectorAll('#form-buy input, #form-buy select, #form-buy .asset-pill, #form-buy .network-pill, #form-buy .custom-select-trigger, #form-buy .swap-btn');
   inputs.forEach(el => {
     el.disabled = false;
     el.classList.remove('opacity-50', 'pointer-events-none');
@@ -1449,6 +1502,7 @@ async function resetBuyTransaction() {
     } catch (e) { console.error('Failed to cancel transaction:', e); }
   }
   document.getElementById('buy-generated-account').classList.add('hidden');
+  setBuyPaymentMode('bank');
   document.getElementById('buy-btn').disabled = false;
   document.getElementById('buy-btn').classList.remove('opacity-50', 'cursor-not-allowed');
   document.getElementById('buy-btn').innerHTML = '<i data-lucide="landmark" class="w-5 h-5"></i> Get payment details';

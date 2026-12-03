@@ -355,19 +355,30 @@ function updateRateDisplays() {
   }
 }
 
+// Switch's countries (same list as SWITCH_COUNTRIES in php-backend/helpers.php).
+// buy: false where Switch only pays out. minUsd: Switch's smallest order there.
 const SUPPORTED_COUNTRIES = [
-  { code: 'NG', name: 'Nigeria', currency: 'NGN', symbol: '&#8358;', flag: '/flags/ng.svg', channel: 'BANK', hint: 'Bank account' },
-  { code: 'GH', name: 'Ghana', currency: 'GHS', symbol: 'GH&#8373;', flag: '/flags/gh.svg', channel: 'MOBILEMONEY', hint: 'Mobile money number' },
-  { code: 'KE', name: 'Kenya', currency: 'KES', symbol: 'KSh', flag: '/flags/ke.svg', channel: 'MOBILEMONEY', hint: 'M-Pesa / Mobile money' },
-  { code: 'ZA', name: 'South Africa', currency: 'ZAR', symbol: 'R', flag: '/flags/za.svg', channel: 'BANK', hint: 'Bank account' },
-  { code: 'EG', name: 'Egypt', currency: 'EGP', symbol: 'E&#163;', flag: '/flags/eg.svg', channel: 'BANK', hint: 'Bank account' },
-  { code: 'MA', name: 'Morocco', currency: 'MAD', symbol: 'MAD', flag: '/flags/ma.svg', channel: 'BANK', hint: 'Bank account' },
-  { code: 'CI', name: 'Ivory Coast', currency: 'XOF', symbol: 'CFA', flag: '/flags/ci.svg', channel: 'MOBILEMONEY', hint: 'Wave / Orange / MTN' },
-  { code: 'UG', name: 'Uganda', currency: 'UGX', symbol: 'USh', flag: '/flags/ug.svg', channel: 'MOBILEMONEY', hint: 'MTN / Airtel' },
-  { code: 'RW', name: 'Rwanda', currency: 'RWF', symbol: 'FRw', flag: '/flags/rw.svg', channel: 'MOBILEMONEY', hint: 'MTN / Airtel' },
-  { code: 'TZ', name: 'Tanzania', currency: 'TZS', symbol: 'TSh', flag: '/flags/tz.svg', channel: 'MOBILEMONEY', hint: 'M-Pesa / Tigo' },
-  { code: 'CM', name: 'Cameroon', currency: 'XAF', symbol: 'FCFA', flag: '/flags/cm.svg', channel: 'MOBILEMONEY', hint: 'Orange / MTN' },
-  { code: 'SN', name: 'Senegal', currency: 'XOF', symbol: 'CFA', flag: '/flags/sn.svg', channel: 'MOBILEMONEY', hint: 'Wave / Orange' }
+  { code: 'NG', name: 'Nigeria', currency: 'NGN', symbol: '&#8358;', flag: '/flags/ng.svg', channel: 'BANK', buy: true, minUsd: 1, hint: 'Bank account' },
+  { code: 'GH', name: 'Ghana', currency: 'GHS', symbol: 'GH&#8373;', flag: '/flags/gh.svg', channel: 'MOBILEMONEY', buy: true, minUsd: 10, hint: 'MTN / Telecel / AirtelTigo' },
+  { code: 'KE', name: 'Kenya', currency: 'KES', symbol: 'KSh', flag: '/flags/ke.svg', channel: 'MOBILEMONEY', buy: true, minUsd: 10, hint: 'M-Pesa / Airtel' },
+  { code: 'TZ', name: 'Tanzania', currency: 'TZS', symbol: 'TSh', flag: '/flags/tz.svg', channel: 'MOBILEMONEY', buy: true, minUsd: 10, hint: 'Airtel / Tigo / HaloPesa' },
+  { code: 'UG', name: 'Uganda', currency: 'UGX', symbol: 'USh', flag: '/flags/ug.svg', channel: 'MOBILEMONEY', buy: true, minUsd: 10, hint: 'MTN / Airtel' },
+  { code: 'RW', name: 'Rwanda', currency: 'RWF', symbol: 'FRw', flag: '/flags/rw.svg', channel: 'MOBILEMONEY', buy: true, minUsd: 10, hint: 'MTN / Airtel' },
+  { code: 'CI', name: 'Ivory Coast', currency: 'XOF', symbol: 'CFA', flag: '/flags/ci.svg', channel: 'MOBILEMONEY', buy: true, minUsd: 1, hint: 'Orange / MTN / Moov' },
+  { code: 'SN', name: 'Senegal', currency: 'XOF', symbol: 'CFA', flag: '/flags/sn.svg', channel: 'MOBILEMONEY', buy: true, minUsd: 10, hint: 'Wave / Orange' },
+  { code: 'BJ', name: 'Benin', currency: 'XOF', symbol: 'CFA', flag: '/flags/bj.svg', channel: 'MOBILEMONEY', buy: true, minUsd: 10, hint: 'MTN / Moov' },
+  { code: 'ML', name: 'Mali', currency: 'XOF', symbol: 'CFA', flag: '/flags/ml.svg', channel: 'MOBILEMONEY', buy: true, minUsd: 10, hint: 'Sama Money' },
+  { code: 'CM', name: 'Cameroon', currency: 'XAF', symbol: 'FCFA', flag: '/flags/cm.svg', channel: 'MOBILEMONEY', buy: true, minUsd: 10, hint: 'MTN / Orange' },
+  { code: 'CD', name: 'DR Congo', currency: 'CDF', symbol: 'FC', flag: '/flags/cd.svg', channel: 'MOBILEMONEY', buy: true, minUsd: 10, hint: 'M-Pesa / Airtel / Orange' },
+  { code: 'ZM', name: 'Zambia', currency: 'ZMW', symbol: 'ZK', flag: '/flags/zm.svg', channel: 'MOBILEMONEY', buy: true, minUsd: 10, hint: 'MTN / Airtel / Zamtel' },
+  { code: 'MW', name: 'Malawi', currency: 'MWK', symbol: 'MK', flag: '/flags/mw.svg', channel: 'MOBILEMONEY', buy: true, minUsd: 10, hint: 'Airtel' },
+  { code: 'SL', name: 'Sierra Leone', currency: 'SLE', symbol: 'Le', flag: '/flags/sl.svg', channel: 'MOBILEMONEY', buy: true, minUsd: 10, hint: 'Orange' },
+  { code: 'LR', name: 'Liberia', currency: 'LRD', symbol: 'L$', flag: '/flags/lr.svg', channel: 'MOBILEMONEY', buy: true, minUsd: 10, hint: 'MTN' },
+  { code: 'GM', name: 'Gambia', currency: 'GMD', symbol: 'D', flag: '/flags/gm.svg', channel: 'MOBILEMONEY', buy: true, minUsd: 10, hint: 'Africell / QCell' },
+  { code: 'ZA', name: 'South Africa', currency: 'ZAR', symbol: 'R', flag: '/flags/za.svg', channel: 'BANK', buy: false, minUsd: 100, hint: 'Bank account' },
+  { code: 'ET', name: 'Ethiopia', currency: 'ETB', symbol: 'Br', flag: '/flags/et.svg', channel: 'MOBILEMONEY', buy: false, minUsd: 10, hint: 'Ethio Telecom / Safaricom' },
+  { code: 'GA', name: 'Gabon', currency: 'XAF', symbol: 'FCFA', flag: '/flags/ga.svg', channel: 'MOBILEMONEY', buy: false, minUsd: 10, hint: 'Airtel / Moov' },
+  { code: 'GN', name: 'Guinea', currency: 'GNF', symbol: 'FG', flag: '/flags/gn.svg', channel: 'MOBILEMONEY', buy: false, minUsd: 10, hint: 'MTN / Orange' }
 ];
 
 let enabledCountriesMap = { 'NG': true };
@@ -384,6 +395,67 @@ function isMobileMoneyCountry(code) {
 function isCountryEnabled(code) {
   if (code === 'NG') return true;
   return Boolean(enabledCountriesMap && enabledCountriesMap[code]);
+}
+
+// Whether Switch lets people buy crypto with this country's money (some countries are payout only).
+function canBuyIn(code) {
+  return getCountryConfig(code || currentCountry).buy !== false;
+}
+
+// The current country's currency symbol as plain text (the config holds HTML entities).
+function fiatSymbolText() {
+  const t = document.createElement('textarea');
+  t.innerHTML = getCountryConfig(currentCountry).symbol || '&#8358;';
+  return t.value;
+}
+
+// Switch's smallest order in the current country, in USD.
+function countryMinUsd() {
+  return Number(getCountryConfig(currentCountry).minUsd) || 1;
+}
+
+function isBuyTabOpen() {
+  return !document.getElementById('form-buy')?.classList.contains('hidden');
+}
+
+// Mobile money buys charge the buyer's wallet, so the Buy form asks which number and network to bill.
+function updateBuyPayerUI() {
+  const wrap = document.getElementById('buy-payer-wrap');
+  if (!wrap) return;
+  const show = (typeof buyProvider === 'undefined' || buyProvider === 'switch') && isMobileMoneyCountry(currentCountry);
+  wrap.classList.toggle('hidden', !show);
+  const cfg = getCountryConfig(currentCountry);
+  const hint = document.getElementById('buy-payer-hint');
+  if (hint) hint.textContent = cfg.hint ? `${cfg.hint}. We'll request ${cfg.currency} from this wallet.` : `We'll request ${cfg.currency} from this wallet.`;
+}
+
+function populateBuyPayerNetworks() {
+  const sel = document.getElementById('buy-payer-network');
+  if (!sel) return;
+  const prev = sel.value;
+  const nets = isMobileMoneyCountry(currentCountry) ? (cachedBanks || []).filter(b => b && b.code && b.name) : [];
+  sel.innerHTML = '<option value="">Network</option>' + nets
+    .map(b => `<option value="${escapeHtml(b.switchCode || b.code)}">${escapeHtml(b.name)}</option>`)
+    .join('');
+  if (prev && nets.some(b => (b.switchCode || b.code) === prev)) sel.value = prev;
+  else if (nets.length === 1) sel.value = nets[0].switchCode || nets[0].code;
+}
+
+// The digits of the buyer's mobile money number, or '' if it isn't a usable number.
+function buyPayerNumber() {
+  const digits = (document.getElementById('buy-payer-number')?.value || '').replace(/\D+/g, '');
+  return digits.length >= 9 && digits.length <= 15 ? digits : '';
+}
+
+function validateBuyPayer() {
+  const err = document.getElementById('buy-payer-error');
+  const raw = (document.getElementById('buy-payer-number')?.value || '').trim();
+  const bad = raw !== '' && !buyPayerNumber();
+  if (err) {
+    err.textContent = bad ? 'Enter a valid mobile money number (9 to 15 digits)' : '';
+    err.classList.toggle('hidden', !bad);
+  }
+  return !bad;
 }
 
 function updateCurrencyPillState() {
@@ -409,6 +481,7 @@ function updateCurrencyPillState() {
       if (chevron) chevron.style.display = 'none';
     }
   });
+  updateBuyPayerUI();
 }
 
 function updateCurrencySymbols() {
@@ -447,7 +520,7 @@ function updateCurrencySymbols() {
   }
   if (sellNumberLabel) sellNumberLabel.textContent = isMoMo ? 'Mobile money number' : 'Account number';
   if (sellBankNumInput) {
-    sellBankNumInput.placeholder = isMoMo ? (cfg.hint ? `Enter ${cfg.hint.toLowerCase()} number` : 'Enter mobile money number (e.g. 024...)') : 'Enter account number';
+    sellBankNumInput.placeholder = isMoMo ? 'Enter mobile money number' : 'Enter account number';
   }
 
   if (typeof updateBuyMinLimitUI === 'function') {
@@ -619,6 +692,7 @@ function mergeBanks() {
   const merged = Object.values(byNorm).filter(b => b && b.name);
   cachedBanks = (merged.length > 0 ? merged : (currentCountry === 'NG' ? [...DEFAULT_NIGERIAN_BANKS] : [])).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   populateBanks();
+  populateBuyPayerNetworks();
 }
 
 const TOP_BANK_CODES = ['100004', '000014', '000013', '000015', '000016', '000004', '000007', '000018', '000017', '000001', '000010', '000008', '000003', '000012', '000002', '000011'];
@@ -806,18 +880,22 @@ function renderCountryPicker(filter = '') {
     return;
   }
 
+  const onBuy = isBuyTabOpen();
+
   function renderRow(c) {
     const isSelected = c.code === currentCountry;
     const isEnabled = isCountryEnabled(c.code);
+    const sellOnly = isEnabled && onBuy && c.buy === false;
+    const status = !isEnabled ? 'Coming soon' : (sellOnly ? 'Sell only' : 'Available');
 
     return `
-      <div onclick="selectCountry('${c.code}')" 
-        class="asset-picker-item ${isSelected ? 'selected' : ''} ${isEnabled ? '' : 'opacity-60 cursor-not-allowed'}"
-        title="${isEnabled ? c.name : c.name + ' (Coming Soon)'}">
+      <div onclick="selectCountry('${c.code}')"
+        class="asset-picker-item ${isSelected ? 'selected' : ''} ${isEnabled && !sellOnly ? '' : 'opacity-60 cursor-not-allowed'}"
+        title="${c.name} (${status})">
         <img src="${c.flag}" class="asset-picker-logo" alt="${c.code}">
         <div class="asset-picker-info">
           <div class="asset-picker-symbol">${c.name}</div>
-          <div class="asset-picker-name">${isEnabled ? 'Available' : 'Coming soon'}</div>
+          <div class="asset-picker-name">${status}</div>
         </div>
         <div class="flex items-center gap-2">
           <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 font-mono">${c.currency}</span>
@@ -866,9 +944,18 @@ async function selectCountry(code) {
     }
     return;
   }
+  if (isBuy && cfg.buy === false) {
+    if (typeof showToast === 'function') {
+      showToast(`Buying crypto with ${cfg.currency} isn't available yet. You can sell crypto for ${cfg.currency}.`, 'info');
+    }
+    return;
+  }
 
   currentCountry = cfg.code;
   currentCurrency = cfg.currency;
+  const payerNum = document.getElementById('buy-payer-number');
+  if (payerNum) payerNum.value = '';
+  validateBuyPayer();
 
   closeCountryPicker();
 

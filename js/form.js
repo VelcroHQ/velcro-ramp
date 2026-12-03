@@ -275,6 +275,12 @@ function switchTab(tab) {
   }
   sellTab.setAttribute('aria-selected', String(tab === 'sell'));
   buyTab.setAttribute('aria-selected', String(tab !== 'sell'));
+  // Some countries are payout only, so Buy falls back to Nigeria there.
+  if (tab !== 'sell' && typeof canBuyIn === 'function' && !canBuyIn(currentCountry)) {
+    const from = getCountryConfig(currentCountry);
+    showToast(`Buying with ${from.currency} isn't available yet, so Buy is set to NGN.`, 'info');
+    selectCountry('NG');
+  }
   try { localStorage.setItem('velcro-tab', tab); } catch (e) {}
   updateStepIndicators(tab === 'sell' ? 'OFFRAMP' : 'ONRAMP');
   fetchRate();
@@ -744,7 +750,7 @@ function setPreviewRate(type, fiat, crypto, asset) {
   // HostFi sells show no rate line under the preview.
   if (!(fiat > 0 && crypto > 0) || currentProvider === 'hostfi') { el.textContent = ''; return; }
   const fee = currentProvider === 'paj' && typeof currentPajFee === 'number' ? currentPajFee : currentFee;
-  el.textContent = `₦${(fiat / crypto).toLocaleString(undefined, { maximumFractionDigits: 2 })} per ${asset} · ${fee}% fee included`;
+  el.textContent = `${fiatSymbolText()}${(fiat / crypto).toLocaleString(undefined, { maximumFractionDigits: 2 })} per ${asset} · ${fee}% fee included`;
 }
 
 function calculateSell() {
@@ -796,7 +802,7 @@ function calculateSell() {
   const previewFiat = document.getElementById('sell-preview-fiat');
   if (amount > 0 && cryptoToSend > 0) {
     previewCrypto.textContent = `${Number(cryptoToSend).toLocaleString(undefined, {maximumFractionDigits: 4})} ${currentSellAsset}`;
-    previewFiat.textContent = `₦${receiveAfterFee.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+    previewFiat.textContent = `${fiatSymbolText()}${receiveAfterFee.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
     setPreviewRate('sell', receiveAfterFee, cryptoToSend, currentSellAsset);
     preview.classList.remove('hidden');
   } else {
@@ -877,12 +883,14 @@ function getEffectiveBuyMinLimit() {
     const ngn = (Number(n.min) + Number(n.fee)) / (Number(a.coin_per_ngn) * (1 - Number(n.fee_percent || 0) / 100)) + Number(a.collection_fee_ngn || 0);
     return Math.max(Math.ceil(1 * rate), Math.ceil(ngn / 100) * 100);
   }
-  if (isUsdtOrUsdcOnTrxOrEth()) {
-    const fiveUsdInNgn = Math.ceil(5 * rate);
-    return fiveUsdInNgn;
-  }
-  // For EVM L2s (Base, Arbitrum, BSC, Polygon, Optimism) and Solana: minimum is $1
-  return Math.ceil(1 * rate);
+  return Math.ceil(buyMinUsd() * rate);
+}
+
+// Smallest buy in USD: $5 on Ethereum/TRON, $1 elsewhere, and never below Switch's minimum
+// for the country (e.g. $10 for most mobile money countries).
+function buyMinUsd() {
+  const networkMin = isUsdtOrUsdcOnTrxOrEth() ? 5 : 1;
+  return buyProvider === 'switch' ? Math.max(networkMin, countryMinUsd()) : networkMin;
 }
 
 function updateBuyMinLimitUI() {
@@ -890,11 +898,7 @@ function updateBuyMinLimitUI() {
   if (!minLabel) return;
   const minLimit = getEffectiveBuyMinLimit();
   const fiatSymbol = (typeof getCountryConfig === 'function' ? getCountryConfig(currentCountry)?.symbol : null) || '₦';
-  if (isUsdtOrUsdcOnTrxOrEth()) {
-    minLabel.innerHTML = `Min: ${fiatSymbol}${minLimit.toLocaleString()} ($5)`;
-  } else {
-    minLabel.innerHTML = `Min: ${fiatSymbol}${minLimit.toLocaleString()} ($1)`;
-  }
+  minLabel.innerHTML = `Min: ${fiatSymbol}${minLimit.toLocaleString()} ($${buyMinUsd()})`;
 }
 
 function validateBuyLimit(amount) {
@@ -904,11 +908,7 @@ function validateBuyLimit(amount) {
   const minLimit = getEffectiveBuyMinLimit();
   const fiatSymbol = (typeof getCountryConfig === 'function' ? getCountryConfig(currentCountry)?.symbol : null) || '₦';
   if (amount > 0 && amount < minLimit) {
-    if (isUsdtOrUsdcOnTrxOrEth()) {
-      errorEl.innerHTML = `Minimum buy amount on Ethereum/TRON is $5 worth (${fiatSymbol}${minLimit.toLocaleString()}).`;
-    } else {
-      errorEl.innerHTML = `Minimum buy amount on this network is $1 worth (${fiatSymbol}${minLimit.toLocaleString()}).`;
-    }
+    errorEl.innerHTML = `Minimum buy amount is $${buyMinUsd()} worth (${fiatSymbol}${minLimit.toLocaleString()}).`;
     errorEl.classList.remove('hidden');
     return false;
   }
@@ -926,8 +926,10 @@ function isSellTrxOrEth() {
   return net.includes('eth') || net.includes('ethereum') || net.includes('tron') || net.includes('trx');
 }
 
+// $5 on Ethereum/TRON, $1 elsewhere, and never below Switch's payout minimum for the country.
 function getEffectiveSellMinLimit() {
-  return isSellTrxOrEth() ? 5 : 1;
+  const networkMin = isSellTrxOrEth() ? 5 : 1;
+  return sellProvider === 'switch' ? Math.max(networkMin, countryMinUsd()) : networkMin;
 }
 
 function validateSellLimit(amount) {
@@ -939,7 +941,7 @@ function validateSellLimit(amount) {
   const minLimit = getEffectiveSellMinLimit();
   if (amount > 0 && amount < minLimit) {
     if (errorEl) {
-      errorEl.textContent = `Minimum sell amount on this network is ${symbol}${minLimit.toLocaleString()}.`;
+      errorEl.textContent = `Minimum sell amount is ${symbol}${minLimit.toLocaleString()}.`;
       errorEl.classList.remove('hidden');
     }
     return false;
@@ -1024,9 +1026,9 @@ function calculateBuy() {
   const previewCrypto = document.getElementById('buy-preview-crypto');
   const previewUsd = document.getElementById('buy-preview-usd');
   if (amount > 0) {
-    previewFiat.textContent = `₦${amount.toLocaleString()}`;
+    previewFiat.textContent = `${fiatSymbolText()}${amount.toLocaleString()}`;
     const tokenUsd = Number(PAJ_TOKEN_PRICES[currentBuyAsset] || 0);
-    const usdVal = tokenUsd ? (receive * tokenUsd).toFixed(2) : (currentRate.paj ? (amount / currentRate.paj).toFixed(2) : '');
+    const usdVal = tokenUsd ? (receive * tokenUsd).toFixed(2) : (currentCountry === 'NG' && currentRate.paj ? (amount / currentRate.paj).toFixed(2) : '');
     previewUsd.textContent = usdVal ? `(~$${usdVal})` : '';
     previewCrypto.textContent = `${receive.toFixed(4)} ${currentBuyAsset || 'USDT'}`;
     setPreviewRate('buy', amount, receive, currentBuyAsset || 'USDT');
@@ -1112,8 +1114,10 @@ function calculateBuyFromCrypto() {
   const previewCrypto = document.getElementById('buy-preview-crypto');
   const previewUsd = document.getElementById('buy-preview-usd');
   if (preview && previewFiat && previewCrypto) {
-    previewFiat.textContent = `₦${Number(ngn.toFixed(2)).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-    const usdVal = currentRate.paj ? (ngn / currentRate.paj).toFixed(2) : '';
+    previewFiat.textContent = `${fiatSymbolText()}${Number(ngn.toFixed(2)).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+    // currentRate.paj is naira per dollar, so other currencies price the coin in USD instead.
+    const tokenUsd = Number(PAJ_TOKEN_PRICES[currentBuyAsset] || 0);
+    const usdVal = currentCountry === 'NG' && currentRate.paj ? (ngn / currentRate.paj).toFixed(2) : (tokenUsd ? (crypto * tokenUsd).toFixed(2) : '');
     if (previewUsd) previewUsd.textContent = usdVal ? `(~$${usdVal})` : '';
     previewCrypto.textContent = `${crypto.toFixed(4)} ${currentBuyAsset}`;
     setPreviewRate('buy', ngn, crypto, currentBuyAsset);

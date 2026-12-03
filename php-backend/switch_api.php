@@ -139,6 +139,10 @@ class SwitchApiClient
             $body['static'] = false;
             $body['sender_name'] = 'Velcro Ramp';
         } elseif ($direction === 'ONRAMP') {
+            // Required by Switch for MOBILEMONEY buys: the wallet it sends the payment request to.
+            if (!empty($payload['payer'])) {
+                $body['payer'] = $payload['payer'];
+            }
             if (empty($body['beneficiary']) && !empty($payload['wallet_address'])) {
                 $body['beneficiary'] = [
                     'holder_type' => 'INDIVIDUAL',

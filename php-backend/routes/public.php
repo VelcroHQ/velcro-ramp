@@ -169,11 +169,7 @@ function registerPublicRoutes(Router $router): void
     $router->get('/api/institutions', function () {
         $country = strtoupper(query('country') ?: 'NG');
         $currency = strtoupper(query('currency') ?: 'NGN');
-        $channel = strtoupper(query('channel') ?: '');
-        if (!$channel) {
-            $mobileMoneyCountries = ['GH', 'CI', 'CM', 'SN', 'UG', 'RW', 'TZ', 'KE'];
-            $channel = in_array($country, $mobileMoneyCountries, true) ? 'MOBILEMONEY' : 'BANK';
-        }
+        $channel = switchChannel($country, query('channel'));
 
         // One saved list per country, currency and channel; only letters and digits reach the file name.
         $cacheKey = preg_replace('/[^a-z0-9]/', '', strtolower($country) . '_' . strtolower($currency) . '_' . strtolower($channel));
@@ -219,11 +215,7 @@ function registerPublicRoutes(Router $router): void
             jsonResponse(errorResponse('country and beneficiary are required'), 400);
         }
 
-        $channel = body($body, 'channel');
-        if (!$channel) {
-            $mobileMoneyCountries = ['GH', 'CI', 'CM', 'SN', 'UG', 'RW', 'TZ', 'KE'];
-            $channel = in_array(strtoupper((string) $country), $mobileMoneyCountries, true) ? 'MOBILEMONEY' : 'BANK';
-        }
+        $channel = switchChannel((string) $country, (string) body($body, 'channel', ''));
 
         // Clean beneficiary based on channel so Switch schema validator does not reject it
         if ($channel === 'BANK') {
@@ -263,11 +255,7 @@ function registerPublicRoutes(Router $router): void
         if (!$direction || !$country) {
             jsonResponse(errorResponse('direction and country are required'), 400);
         }
-        $channel = query('channel');
-        if (!$channel) {
-            $mobileMoneyCountries = ['GH', 'CI', 'CM', 'SN', 'UG', 'RW', 'TZ', 'KE'];
-            $channel = in_array(strtoupper((string) $country), $mobileMoneyCountries, true) ? 'MOBILEMONEY' : 'BANK';
-        }
+        $channel = switchChannel((string) $country, query('channel'));
         try {
             $data = switchApi()->getRequirements([
                 'direction' => $direction,
@@ -293,14 +281,9 @@ function registerPublicRoutes(Router $router): void
 
         $currency = (string) body($body, 'currency', 'NGN');
         $asset = (string) body($body, 'asset', '');
-        $channel = (string) body($body, 'channel', '');
-
-        // Auto-detect channel for mobile money dominant countries
-        $mobileMoneyCountries = ['GH', 'CI', 'CM', 'SN', 'UG', 'RW', 'TZ'];
-        if (!$channel) {
-            $channel = in_array(strtoupper((string) $country), $mobileMoneyCountries, true) ? 'MOBILEMONEY' : 'BANK';
-            $body['channel'] = $channel;
-        }
+        // The same channel the order will use, so the quoted rate matches the order's rate.
+        $channel = switchChannel((string) $country, (string) body($body, 'channel', ''));
+        $body['channel'] = $channel;
 
         // Cache rate for 30s to absorb rapid polling/tab-switching without hitting Switch rate limits
         $cacheKey = preg_replace('/[^a-zA-Z0-9_]/', '', strtoupper("{$direction}_{$country}_{$currency}_{$asset}_{$channel}"));
@@ -451,11 +434,7 @@ function registerPublicRoutes(Router $router): void
                     $switchAsset = strtolower($network) . ':' . strtolower($asset);
                 }
 
-                $channel = (string) body($body, 'channel', '');
-                $mobileMoneyCountries = ['GH', 'CI', 'CM', 'SN', 'UG', 'RW', 'TZ'];
-                if (!$channel) {
-                    $channel = in_array(strtoupper((string) $country), $mobileMoneyCountries, true) ? 'MOBILEMONEY' : 'BANK';
-                }
+                $channel = switchChannel($country, (string) body($body, 'channel', ''));
 
                 $ratePayload = [
                     'direction' => $direction,
@@ -563,10 +542,34 @@ function registerPublicRoutes(Router $router): void
             $walletAddress = $beneficiary['wallet_address'];
         }
 
-        $initiateChannel = body($body, 'channel');
-        if (!$initiateChannel) {
-            $mobileMoneyCountries = ['GH', 'CI', 'CM', 'SN', 'UG', 'RW', 'TZ', 'KE'];
-            $initiateChannel = in_array(strtoupper((string) $country), $mobileMoneyCountries, true) ? 'MOBILEMONEY' : 'BANK';
+        $country = strtoupper(trim((string) $country));
+        $switchCountry = SWITCH_COUNTRIES[$country] ?? null;
+        if (!$switchCountry) {
+            jsonResponse(errorResponse('This country is not supported'), 400);
+        }
+        if ($country !== 'NG' && empty(((array) (loadSettings()['enabled_countries'] ?? []))[$country])) {
+            jsonResponse(errorResponse("Payments in {$switchCountry['currency']} are not available yet"), 400);
+        }
+        $isOnramp = strtoupper((string) $direction) === 'ONRAMP';
+        if ($isOnramp && !$switchCountry['buy']) {
+            jsonResponse(errorResponse("Buying crypto with {$switchCountry['currency']} is not available yet. You can still sell crypto for {$switchCountry['currency']}."), 400);
+        }
+        $initiateChannel = switchChannel($country, (string) body($body, 'channel', ''));
+
+        // Mobile money buys charge the buyer's own wallet, so Switch needs the number and network to bill.
+        $payer = null;
+        if ($isOnramp && $initiateChannel === 'MOBILEMONEY') {
+            $p = body($body, 'payer');
+            $p = is_array($p) ? $p : [];
+            $payerNumber = preg_replace('/\D+/', '', (string) ($p['mobile_number'] ?? ''));
+            $payerNetwork = strtoupper(trim((string) ($p['mobile_network'] ?? '')));
+            if ($payerNetwork === '' || !preg_match('/^[A-Z0-9_-]{2,30}$/', $payerNetwork)) {
+                jsonResponse(errorResponse('Choose the mobile money network you will pay from'), 400);
+            }
+            if (strlen($payerNumber) < 9 || strlen($payerNumber) > 15) {
+                jsonResponse(errorResponse('Enter the mobile money number you will pay from'), 400);
+            }
+            $payer = ['mobile_number' => $payerNumber, 'mobile_network' => $payerNetwork];
         }
 
         // Clean beneficiary based on channel so Switch schema validator does not reject it
@@ -596,9 +599,10 @@ function registerPublicRoutes(Router $router): void
                 'amount' => $amount,
                 'country' => $country,
                 'asset' => $asset,
-                'currency' => body($body, 'currency'),
+                'currency' => body($body, 'currency') ?: $switchCountry['currency'],
                 'channel' => $initiateChannel,
                 'beneficiary' => $beneficiary,
+                'payer' => $payer,
                 'reference' => $txRef,
                 'reason' => body($body, 'reason'),
                 'exact_output' => body($body, 'exact_output'),
@@ -660,9 +664,9 @@ function registerPublicRoutes(Router $router): void
                 'type' => $direction,
                 'status' => strtoupper($d['status'] ?? 'AWAITING_DEPOSIT'),
                 'country' => $country,
-                'currency' => body($body, 'currency') ?? ($direction === 'ONRAMP' ? ($src['currency'] ?? null) : ($dst['currency'] ?? null)) ?? 'NGN',
+                'currency' => body($body, 'currency') ?? ($direction === 'ONRAMP' ? ($src['currency'] ?? null) : ($dst['currency'] ?? null)) ?? $switchCountry['currency'],
                 'asset' => $asset,
-                'channel' => body($body, 'channel') ?? 'BANK',
+                'channel' => $initiateChannel,
                 'amount' => $amount,
                 'rate' => $d['rate'] ?? null,
                 'fee_total' => $fee['total'] ?? null,
@@ -681,7 +685,7 @@ function registerPublicRoutes(Router $router): void
                 'wallet_address' => $walletAddress,
                 'callback_url' => $callbackUrl,
                 'email' => $email !== '' ? $email : null,
-                'meta' => jsonEncodeNullable((is_array($d) ? $d : []) + ($store ? ['store' => $store['merchant']['slug']] : (body($body, 'store') ? ['store' => strtolower(trim((string) body($body, 'store')))] : []))),
+                'meta' => jsonEncodeNullable((is_array($d) ? $d : []) + ($payer ? ['payer' => $payer] : []) + ($store ? ['store' => $store['merchant']['slug']] : (body($body, 'store') ? ['store' => strtolower(trim((string) body($body, 'store')))] : []))),
             ] + ($store ? storeOrderFields($store, getPlatformFee()) : referralFieldsFor(body($body, 'ref'), $email));
 
             Database::safeInsert('transactions', $txRecord);

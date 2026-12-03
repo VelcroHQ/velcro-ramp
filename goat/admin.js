@@ -745,6 +745,14 @@ const ADMIN_CURRENCY_SYMBOLS = {
     'UGX': 'USh ',
     'TZS': 'TSh ',
     'RWF': 'RF ',
+    'CDF': 'FC ',
+    'ETB': 'Br ',
+    'GMD': 'D ',
+    'GNF': 'FG ',
+    'LRD': 'L$',
+    'MWK': 'MK ',
+    'SLE': 'Le ',
+    'ZMW': 'ZK ',
     'USD': '$',
     'EUR': '€',
     'GBP': '£'
@@ -755,7 +763,7 @@ function getCurrencySym(curr) {
     return ADMIN_CURRENCY_SYMBOLS[c] || (c ? `${c} ` : '₦');
 }
 
-const ADMIN_FIAT_CODES = ['NGN', 'GHS', 'KES', 'ZAR', 'XOF', 'XAF', 'EGP', 'MAD', 'UGX', 'TZS', 'RWF', 'USD', 'EUR', 'GBP'];
+const ADMIN_FIAT_CODES = ['NGN', 'GHS', 'KES', 'ZAR', 'XOF', 'XAF', 'EGP', 'MAD', 'UGX', 'TZS', 'RWF', 'CDF', 'ETB', 'GMD', 'GNF', 'LRD', 'MWK', 'SLE', 'ZMW', 'USD', 'EUR', 'GBP'];
 
 // The fiat side of an order (what a buyer pays in / a seller is paid in). Some older buys had
 // `currency` overwritten with the coin (USDT), so never trust a non-fiat value there.
@@ -3170,35 +3178,32 @@ async function saveRoutes() {
 }
 
 // ─── Fiat Currencies & Countries (Switch API) ───
-let countrySettings = {
-    'NG': true,
-    'GH': false,
-    'KE': false,
-    'ZA': false,
-    'EG': false,
-    'MA': false,
-    'CI': false,
-    'UG': false,
-    'RW': false,
-    'TZ': false,
-    'CM': false,
-    'SN': false
-};
+let countrySettings = { 'NG': true };
 const countryEdits = {};
 
+// Switch's countries (SWITCH_COUNTRIES in php-backend/helpers.php). "Sell only" ones have no buying.
 const ADMIN_SUPPORTED_COUNTRIES = [
     { code: 'NG', name: 'Nigeria', currency: 'NGN', flag: 'flags/ng.svg', channel: 'Bank Transfer' },
     { code: 'GH', name: 'Ghana', currency: 'GHS', flag: 'flags/gh.svg', channel: 'Mobile Money' },
     { code: 'KE', name: 'Kenya', currency: 'KES', flag: 'flags/ke.svg', channel: 'M-Pesa / Mobile Money' },
-    { code: 'ZA', name: 'South Africa', currency: 'ZAR', flag: 'flags/za.svg', channel: 'Bank Transfer' },
-    { code: 'EG', name: 'Egypt', currency: 'EGP', flag: 'flags/eg.svg', channel: 'Bank Transfer' },
-    { code: 'MA', name: 'Morocco', currency: 'MAD', flag: 'flags/ma.svg', channel: 'Bank Transfer' },
-    { code: 'CI', name: 'Ivory Coast', currency: 'XOF', flag: 'flags/ci.svg', channel: 'Mobile Money' },
+    { code: 'TZ', name: 'Tanzania', currency: 'TZS', flag: 'flags/tz.svg', channel: 'Mobile Money' },
     { code: 'UG', name: 'Uganda', currency: 'UGX', flag: 'flags/ug.svg', channel: 'Mobile Money' },
     { code: 'RW', name: 'Rwanda', currency: 'RWF', flag: 'flags/rw.svg', channel: 'Mobile Money' },
-    { code: 'TZ', name: 'Tanzania', currency: 'TZS', flag: 'flags/tz.svg', channel: 'Mobile Money' },
+    { code: 'CI', name: 'Ivory Coast', currency: 'XOF', flag: 'flags/ci.svg', channel: 'Mobile Money' },
+    { code: 'SN', name: 'Senegal', currency: 'XOF', flag: 'flags/sn.svg', channel: 'Mobile Money' },
+    { code: 'BJ', name: 'Benin', currency: 'XOF', flag: 'flags/bj.svg', channel: 'Mobile Money' },
+    { code: 'ML', name: 'Mali', currency: 'XOF', flag: 'flags/ml.svg', channel: 'Mobile Money' },
     { code: 'CM', name: 'Cameroon', currency: 'XAF', flag: 'flags/cm.svg', channel: 'Mobile Money' },
-    { code: 'SN', name: 'Senegal', currency: 'XOF', flag: 'flags/sn.svg', channel: 'Mobile Money' }
+    { code: 'CD', name: 'DR Congo', currency: 'CDF', flag: 'flags/cd.svg', channel: 'Mobile Money' },
+    { code: 'ZM', name: 'Zambia', currency: 'ZMW', flag: 'flags/zm.svg', channel: 'Mobile Money' },
+    { code: 'MW', name: 'Malawi', currency: 'MWK', flag: 'flags/mw.svg', channel: 'Mobile Money' },
+    { code: 'SL', name: 'Sierra Leone', currency: 'SLE', flag: 'flags/sl.svg', channel: 'Mobile Money' },
+    { code: 'LR', name: 'Liberia', currency: 'LRD', flag: 'flags/lr.svg', channel: 'Mobile Money' },
+    { code: 'GM', name: 'Gambia', currency: 'GMD', flag: 'flags/gm.svg', channel: 'Mobile Money' },
+    { code: 'ZA', name: 'South Africa', currency: 'ZAR', flag: 'flags/za.svg', channel: 'Bank Transfer (sell only)' },
+    { code: 'ET', name: 'Ethiopia', currency: 'ETB', flag: 'flags/et.svg', channel: 'Mobile Money (sell only)' },
+    { code: 'GA', name: 'Gabon', currency: 'XAF', flag: 'flags/ga.svg', channel: 'Mobile Money (sell only)' },
+    { code: 'GN', name: 'Guinea', currency: 'GNF', flag: 'flags/gn.svg', channel: 'Mobile Money (sell only)' }
 ];
 
 async function fetchCountrySettings() {

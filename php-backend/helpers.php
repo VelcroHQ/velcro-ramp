@@ -1410,6 +1410,14 @@ function getCurrencySymbol(?string $currency): string
         'UGX' => 'USh ',
         'TZS' => 'TSh ',
         'RWF' => 'RF ',
+        'CDF' => 'FC ',
+        'ETB' => 'Br ',
+        'GMD' => 'D ',
+        'GNF' => 'FG ',
+        'LRD' => 'L$',
+        'MWK' => 'MK ',
+        'SLE' => 'Le ',
+        'ZMW' => 'ZK ',
         'USD' => '$',
         'EUR' => '€',
         'GBP' => '£',
@@ -1418,7 +1426,44 @@ function getCurrencySymbol(?string $currency): string
 }
 
 /** Fiat currencies an order can be priced or paid out in. Anything else (USDT, SOL, …) is a coin. */
-const FIAT_CURRENCIES = ['NGN', 'GHS', 'KES', 'ZAR', 'XOF', 'XAF', 'EGP', 'MAD', 'UGX', 'TZS', 'RWF', 'USD', 'EUR', 'GBP'];
+const FIAT_CURRENCIES = ['NGN', 'GHS', 'KES', 'ZAR', 'XOF', 'XAF', 'EGP', 'MAD', 'UGX', 'TZS', 'RWF', 'CDF', 'ETB', 'GMD', 'GNF', 'LRD', 'MWK', 'SLE', 'ZMW', 'USD', 'EUR', 'GBP'];
+
+/**
+ * Countries Switch pays out to (sell) and collects from (buy), per its /coverage list.
+ * `channels` lists how money moves there, the first being Switch's default. `buy` is false
+ * where Switch only pays out. js/rates.js keeps the same list for the country picker.
+ */
+const SWITCH_COUNTRIES = [
+    'NG' => ['currency' => 'NGN', 'channels' => ['BANK'], 'buy' => true],
+    'GH' => ['currency' => 'GHS', 'channels' => ['MOBILEMONEY'], 'buy' => true],
+    'KE' => ['currency' => 'KES', 'channels' => ['MOBILEMONEY', 'BANK'], 'buy' => true],
+    'TZ' => ['currency' => 'TZS', 'channels' => ['MOBILEMONEY', 'BANK'], 'buy' => true],
+    'UG' => ['currency' => 'UGX', 'channels' => ['MOBILEMONEY'], 'buy' => true],
+    'RW' => ['currency' => 'RWF', 'channels' => ['MOBILEMONEY'], 'buy' => true],
+    'CI' => ['currency' => 'XOF', 'channels' => ['MOBILEMONEY'], 'buy' => true],
+    'SN' => ['currency' => 'XOF', 'channels' => ['MOBILEMONEY'], 'buy' => true],
+    'BJ' => ['currency' => 'XOF', 'channels' => ['MOBILEMONEY'], 'buy' => true],
+    'ML' => ['currency' => 'XOF', 'channels' => ['MOBILEMONEY'], 'buy' => true],
+    'CM' => ['currency' => 'XAF', 'channels' => ['MOBILEMONEY'], 'buy' => true],
+    'CD' => ['currency' => 'CDF', 'channels' => ['MOBILEMONEY'], 'buy' => true],
+    'ZM' => ['currency' => 'ZMW', 'channels' => ['MOBILEMONEY'], 'buy' => true],
+    'MW' => ['currency' => 'MWK', 'channels' => ['MOBILEMONEY'], 'buy' => true],
+    'SL' => ['currency' => 'SLE', 'channels' => ['MOBILEMONEY'], 'buy' => true],
+    'LR' => ['currency' => 'LRD', 'channels' => ['MOBILEMONEY'], 'buy' => true],
+    'GM' => ['currency' => 'GMD', 'channels' => ['MOBILEMONEY'], 'buy' => true],
+    'ZA' => ['currency' => 'ZAR', 'channels' => ['BANK'], 'buy' => false],
+    'ET' => ['currency' => 'ETB', 'channels' => ['MOBILEMONEY'], 'buy' => false],
+    'GA' => ['currency' => 'XAF', 'channels' => ['MOBILEMONEY'], 'buy' => false],
+    'GN' => ['currency' => 'GNF', 'channels' => ['MOBILEMONEY'], 'buy' => false],
+];
+
+/** The channel to use in a country: the one asked for if Switch supports it there, else its default. */
+function switchChannel(?string $country, ?string $requested = null): string
+{
+    $channels = SWITCH_COUNTRIES[strtoupper(trim((string) $country))]['channels'] ?? ['BANK'];
+    $requested = strtoupper(trim((string) $requested));
+    return in_array($requested, $channels, true) ? $requested : $channels[0];
+}
 
 function isFiatCurrency($code): bool
 {

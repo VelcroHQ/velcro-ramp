@@ -282,6 +282,23 @@ function orderWindowLabel(array $t): string
 }
 
 /** @return array{0: string, 1: string, 2: string} [subject, html, text] */
+/**
+ * A mobile money buy with no bank account to pay into: Switch bills the buyer's own wallet.
+ * Returns that wallet as "MTN · 0241234567", or null for every other order.
+ */
+function momoPayerLabel(array $t): ?string
+{
+    if (strtoupper((string) ($t['type'] ?? '')) !== 'ONRAMP'
+        || strtoupper((string) ($t['channel'] ?? '')) !== 'MOBILEMONEY'
+        || !empty($t['deposit_account_number'])) {
+        return null;
+    }
+    $meta = is_array($t['meta'] ?? null) ? $t['meta'] : (json_decode((string) ($t['meta'] ?? ''), true) ?: []);
+    $p = is_array($meta['payer'] ?? null) ? $meta['payer'] : [];
+    $label = trim(((string) ($p['mobile_network'] ?? '')) . ' · ' . ((string) ($p['mobile_number'] ?? '')), ' ·');
+    return $label !== '' ? $label : 'your mobile money wallet';
+}
+
 function orderInitiatedEmail(array $t): array
 {
     $asset = (string) ($t['asset'] ?? 'USDT');
@@ -299,8 +316,14 @@ function orderInitiatedEmail(array $t): array
         $bankName = (string) ($t['deposit_bank_name'] ?? '-');
         $accountNum = (string) ($t['deposit_account_number'] ?? '-');
         $accountName = (string) ($t['deposit_account_name'] ?? 'Velcro Checkout');
+        $momo = momoPayerLabel($t);
 
-        $rows = [
+        $rows = $momo !== null ? [
+            ['Amount to approve', $fiatPay],
+            ['Crypto to receive', $expected],
+            ['Paying from', $momo],
+            ['Validity Window', '60 minutes'],
+        ] : [
             ['Amount to transfer', $fiatPay],
             ['Crypto to receive', $expected],
             ['Bank Name', $bankName],
@@ -313,8 +336,17 @@ function orderInitiatedEmail(array $t): array
         }
         $rows[] = ['Reference', $short($ref), true];
 
-        $subject = "Order Started: Pay {$fiatPay} for {$expected}";
-        [$html, $text] = renderOrderEmail($t, [
+        $subject = $momo !== null ? "Order Started: Approve {$fiatPay} for {$expected}" : "Order Started: Pay {$fiatPay} for {$expected}";
+        [$html, $text] = renderOrderEmail($t, $momo !== null ? [
+            'preheader' => "Approve the {$fiatPay} mobile money request within 60 minutes to complete your order.",
+            'eyebrow' => 'Order Started',
+            'title' => 'Complete your crypto purchase',
+            'intro' => "We've created your order. Approve the {$fiatPay} mobile money request on your phone ({$momo}) within 60 minutes. Once it's paid, {$expected} will be sent to your wallet automatically.",
+            'amount' => ['Approve exactly', $fiatPay],
+            'rows' => $rows,
+            'cta' => ['View Order Status', EMAIL_SITE_URL],
+            'outro' => 'If no prompt appeared on your phone, open your order on Velcro for the payment steps.',
+        ] : [
             'preheader' => "Please transfer {$fiatPay} within 60 minutes to complete your order.",
             'eyebrow' => 'Order Started',
             'title' => 'Complete your crypto purchase',
@@ -492,6 +524,28 @@ function orderReminderEmail(array $t): array
         $bankName = (string) ($t['deposit_bank_name'] ?? '-');
         $accountNum = (string) ($t['deposit_account_number'] ?? '-');
         $accountName = (string) ($t['deposit_account_name'] ?? 'Velcro Checkout');
+        $momo = momoPayerLabel($t);
+
+        if ($momo !== null) {
+            $subject = "Reminder: Approve your payment for {$expected}";
+            [$html, $text] = renderOrderEmail($t, [
+                'preheader' => "Friendly reminder: your order of {$fiatPay} for {$expected} is awaiting payment.",
+                'eyebrow' => 'Action Required',
+                'title' => 'Your order is waiting for payment',
+                'intro' => "We noticed your purchase of {$expected} hasn't been paid yet. Approve the {$fiatPay} mobile money request on your phone ({$momo}) before your order window expires.",
+                'amount' => ['Approve exactly', $fiatPay],
+                'rows' => [
+                    ['Amount to approve', $fiatPay],
+                    ['Crypto you receive', $expected],
+                    ['Paying from', $momo],
+                    ['Validity Window', '60 minutes'],
+                    ['Reference', $short($ref), true],
+                ],
+                'cta' => ['Complete Order on Velcro', EMAIL_SITE_URL],
+                'outro' => 'If you have already approved the payment, please allow a few moments for it to confirm.',
+            ]);
+            return [$subject, $html, $text];
+        }
 
         $rows = [
             ['Amount to transfer', $fiatPay],

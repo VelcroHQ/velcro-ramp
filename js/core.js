@@ -324,7 +324,7 @@ function setFmt(id, num, decimals) {
 
 // First argument that is a fiat currency code, else NGN. Order data can carry the coin (USDT)
 // in a "currency" field, which must never be used to label a naira amount.
-const FIAT_CODES = ['NGN', 'GHS', 'KES', 'ZAR', 'XOF', 'XAF', 'EGP', 'MAD', 'UGX', 'TZS', 'RWF', 'USD', 'EUR', 'GBP'];
+const FIAT_CODES = ['NGN', 'GHS', 'KES', 'ZAR', 'XOF', 'XAF', 'EGP', 'MAD', 'UGX', 'TZS', 'RWF', 'CDF', 'ETB', 'GMD', 'GNF', 'LRD', 'MWK', 'SLE', 'ZMW', 'USD', 'EUR', 'GBP'];
 function pickFiatCurrency(...candidates) {
   for (const c of candidates) {
     const code = String(c || '').toUpperCase().trim();
@@ -706,7 +706,7 @@ function copyAmountToPay() {
   if (!clean || clean === '0.00') return;
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(clean).then(() => {
-      showToast(`Copied exact amount: ₦${el.textContent}`, 'success');
+      showToast(`Copied exact amount: ${typeof fiatSymbolText === 'function' ? fiatSymbolText() : '₦'}${el.textContent}`, 'success');
     }).catch(() => fallbackCopy(clean));
   } else {
     fallbackCopy(clean);
@@ -720,7 +720,7 @@ function copyAmountToPay() {
     ta.select();
     document.execCommand('copy');
     document.body.removeChild(ta);
-    showToast(`Copied exact amount: ₦${el.textContent}`, 'success');
+    showToast(`Copied exact amount: ${typeof fiatSymbolText === 'function' ? fiatSymbolText() : '₦'}${el.textContent}`, 'success');
   }
 }
 

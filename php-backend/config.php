@@ -205,20 +205,13 @@ function defaultSettings(): array
         // Minutes a user has to send crypto after getting an address.
         'sell_timer_minutes' => ['BTC' => 120, 'default' => 60],
         'referral_fee' => 0.3,
-        // Supported fiat countries & currencies (Switch API)
+        // Supported fiat countries & currencies (Switch API); the full list is SWITCH_COUNTRIES in helpers.php.
         'enabled_countries' => [
             'NG' => true,  // Nigeria (default, always enabled)
-            'GH' => false, // Ghana
-            'KE' => false, // Kenya
-            'ZA' => false, // South Africa
-            'EG' => false, // Egypt
-            'MA' => false, // Morocco
-            'CI' => false, // Ivory Coast
-            'UG' => false, // Uganda
-            'RW' => false, // Rwanda
-            'TZ' => false, // Tanzania
-            'CM' => false, // Cameroon
-            'SN' => false, // Senegal
+            'GH' => false, 'KE' => false, 'TZ' => false, 'UG' => false, 'RW' => false,
+            'CI' => false, 'SN' => false, 'BJ' => false, 'ML' => false, 'CM' => false,
+            'CD' => false, 'ZM' => false, 'MW' => false, 'SL' => false, 'LR' => false,
+            'GM' => false, 'ZA' => false, 'ET' => false, 'GA' => false, 'GN' => false,
         ],
         'telegram_bot_token' => TELEGRAM_BOT_TOKEN,
         'telegram_chat_id' => TELEGRAM_CHAT_ID,
