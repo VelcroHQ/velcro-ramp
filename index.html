@@ -195,13 +195,13 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link href="style.css?v=2" rel="stylesheet">
+  <link href="style.css?v=3" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="/js/qrcode.min.js"></script>
   <script>if (typeof QRCode === 'undefined') { document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>'); }</script>
 
 
-  <link href="/css/app.css?v=33" rel="stylesheet">
+  <link href="/css/app.css?v=34" rel="stylesheet">
 </head>
 
 <body class="page-bg min-h-screen" style="padding-bottom: 80px">
@@ -227,7 +227,6 @@
           <label for="login-email" class="block mb-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300">Email address</label>
           <input type="email" id="login-email" required autocomplete="email" inputmode="email" placeholder="you@example.com" class="login-input placeholder-gray-400">
           <button type="submit" id="login-submit-btn"
-            style="background-color: #a8cf45 !important; color: #0D0D59 !important;"
             class="mt-4 w-full h-12 rounded-xl bg-velcro-green hover:bg-velcro-green-dark text-velcro-navy text-sm font-bold transition-colors inline-flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-4 focus-visible:ring-velcro-green/30 cursor-pointer">
             Continue
           </button>
@@ -237,257 +236,122 @@
   </div>
 
   <!-- Navigation -->
-  <nav id="main-nav" class="sticky top-0 z-50 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md border-b border-gray-100/60 dark:border-slate-800/60 transition-all duration-300">
+  <nav id="main-nav" class="sticky top-0 z-50 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-gray-100 dark:border-slate-800">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between h-16">
-        <!-- Brand Logo on Left -->
-        <a href="/" onclick="if (typeof isComingSoonActive === 'function' && isComingSoonActive()) { event.preventDefault(); showSwapView(); }" class="flex items-center gap-2.5 transition-transform hover:scale-102 shrink-0">
-          <img src="/velcro_logo.png" class="h-8 w-auto object-contain" alt="Velcro">
+      <div class="flex items-center justify-between gap-4 h-16">
+        <a href="/" class="shrink-0" aria-label="Velcro Convert home">
+          <img src="/velcro_logo.png" class="h-8 w-auto" alt="Velcro">
         </a>
 
-        <!-- Desktop Navigation Pills (Bread-Style Inline Center Bar) -->
-        <div class="hidden md:flex items-center gap-1 lg:gap-2">
-          <button type="button" id="desk-nav-swap" onclick="handleMenuClick('swap')"
-            class="desk-nav-pill px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer bg-[#6b46ff] text-white shadow-xs">
-            Swap
-          </button>
-          <button type="button" id="desk-nav-payment" onclick="handleMenuClick('payment')"
-            class="desk-nav-pill px-4 py-2 rounded-full text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-all cursor-pointer">
-            Payment
-          </button>
-          <button type="button" id="desk-nav-history" onclick="handleMenuClick('history')"
-            class="desk-nav-pill px-4 py-2 rounded-full text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-all cursor-pointer">
-            History
-          </button>
-          <a href="https://merchant.usevelcro.com/" id="desk-nav-merchant"
-            class="desk-nav-pill px-4 py-2 rounded-full text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-all cursor-pointer">
-            Merchant
-          </a>
-          <button type="button" id="desk-nav-vip" onclick="handleMenuClick('vip')"
-            class="desk-nav-pill px-4 py-2 rounded-full text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-all cursor-pointer">
-            VIP
-          </button>
-          <button type="button" id="desk-nav-rewards" onclick="handleMenuClick('rewards')"
-            class="desk-nav-pill px-4 py-2 rounded-full text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-all cursor-pointer">
-            Rewards
-          </button>
-          <button type="button" id="desk-nav-support" onclick="handleMenuClick('support')"
-            class="desk-nav-pill px-4 py-2 rounded-full text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-all cursor-pointer">
-            Support
-          </button>
+        <!-- Desktop links (the mobile drawer below has the same items) -->
+        <div class="hidden md:flex items-center gap-1" role="navigation" aria-label="Main">
+          <button type="button" class="nav-link is-active" aria-current="page" onclick="handleMenuClick('swap')">Swap</button>
+          <button type="button" class="nav-link" onclick="handleMenuClick('payment')">Payments</button>
+          <button type="button" class="nav-link" onclick="handleMenuClick('history')">History</button>
+          <button type="button" class="nav-link" onclick="handleMenuClick('rewards')">Rewards</button>
+          <button type="button" class="nav-link" onclick="handleMenuClick('vip')">VIP</button>
+          <a class="nav-link" href="https://merchant.usevelcro.com/">Merchant</a>
+          <button type="button" class="nav-link" onclick="handleMenuClick('support')">Support</button>
         </div>
 
-        <!-- Right Side Nav Actions -->
-        <div class="flex items-center gap-2 sm:gap-3">
-          <!-- Login button (shown when no email is set) -->
+        <div class="flex items-center gap-2">
+          <!-- Shown when no email is saved -->
           <button type="button" id="btn-login-nav" onclick="promptLoginOverlay()"
-            style="background-color: #a8cf45 !important; color: #0D0D59 !important;"
-            class="hidden items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap bg-velcro-green hover:bg-velcro-green-dark text-velcro-navy shadow-sm hover:shadow transition-all cursor-pointer">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <rect width="20" height="16" x="2" y="4" rx="2"></rect>
-              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-            </svg>
+            class="hidden items-center gap-1.5 h-9 px-4 rounded-full text-sm font-bold whitespace-nowrap bg-velcro-green hover:bg-velcro-green-dark text-velcro-navy transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
             <span>Login</span>
           </button>
 
-          <!-- User display panel (Shown when connected) -->
-          <div id="user-nav-section" class="hidden items-center gap-2">
-            <button type="button" onclick="openProfile()" title="Profile & referrals" aria-label="Open profile and referrals"
-              class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 hover:border-[#6b46ff] transition-colors cursor-pointer">
-              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-              <span id="user-email-display" class="text-xs text-gray-800 dark:text-gray-100 font-semibold font-mono user-email-nav max-w-[120px] sm:max-w-[180px] truncate"></span>
-            </button>
-            <button type="button" onclick="logoutUser()" class="inline-flex items-center gap-1 text-xs text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 p-1.5 rounded-lg transition-colors font-medium cursor-pointer" title="Log out" aria-label="Log out">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                <polyline points="16 17 21 12 16 7"></polyline>
-                <line x1="21" y1="12" x2="9" y2="12"></line>
-              </svg>
-            </button>
-          </div>
-
-          <!-- Dark mode toggle -->
-          <button onclick="toggleDarkMode()" id="dark-mode-toggle" aria-label="Toggle dark mode"
-            class="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors text-gray-400"
-            title="Toggle dark mode">
-            <svg id="dark-mode-icon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
-            </svg>
-          </button>
-
-          <!-- Hamburger Button & Right-Hand Dropdown -->
-          <div class="relative">
-            <button type="button" id="nav-menu-toggle" onclick="toggleNavMenu()" aria-label="Toggle navigation menu" aria-expanded="false"
-              class="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 flex items-center justify-center text-gray-700 dark:text-gray-200 shadow-2xs transition-all cursor-pointer">
-              <svg id="hamburger-icon-lines" class="w-5 h-5 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="4" y1="7" x2="20" y2="7"></line>
-                <line x1="4" y1="12" x2="20" y2="12"></line>
-                <line x1="4" y1="17" x2="20" y2="17"></line>
-              </svg>
-              <svg id="hamburger-icon-close" class="hidden w-5 h-5 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
-            </button>
-
-            <!-- Dropdown / Mobile Slide-over Drawer: Positioned on Right Hand Side -->
-            <div id="nav-menu-dropdown" class="hidden absolute right-0 top-full mt-2 w-80 p-3.5 bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-gray-100 dark:border-slate-800 z-[1050] flex-col overflow-y-auto" onclick="event.stopPropagation()">
-              
-              <!-- Drawer Header (Visible on Mobile) -->
-              <div class="flex items-center justify-between pb-3 mb-2.5 border-b border-gray-100 dark:border-slate-800 sm:hidden">
-                <div class="flex items-center gap-2">
-                  <img src="/velcro_logo.png" class="h-6 w-auto object-contain" alt="Velcro">
-                  <span class="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Menu</span>
-                </div>
-                <button type="button" onclick="closeNavMenu()" aria-label="Close menu"
-                  class="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors cursor-pointer">
-                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="18" y1="6" x2="6" y2="18"></line>
-                    <line x1="6" y1="6" x2="18" y2="18"></line>
-                  </svg>
-                </button>
-              </div>
-
-              <!-- User Profile / Session Card -->
-              <div id="menu-user-card" class="mb-2.5 p-2.5 rounded-2xl bg-gray-50 dark:bg-slate-800/70 border border-gray-100 dark:border-slate-800 flex items-center justify-between gap-2.5">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <div id="menu-user-avatar" class="w-9 h-9 rounded-full bg-gradient-to-tr from-[#6b46ff] to-[#8b5cf6] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
-                    V
-                  </div>
-                  <div class="min-w-0">
-                    <p id="menu-user-email" class="text-xs font-bold text-gray-900 dark:text-white truncate max-w-[130px] sm:max-w-[150px]">Account</p>
-                    <p class="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
-                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                      <span>Verified Session</span>
-                    </p>
-                  </div>
-                </div>
-                <button type="button" onclick="openProfile(); closeNavMenu();" class="text-[11px] font-semibold text-[#6b46ff] hover:text-[#5b36ef] dark:text-[#c4b5fd] shrink-0 px-2.5 py-1 rounded-xl bg-[#6b46ff]/10 hover:bg-[#6b46ff]/15 dark:bg-[#6b46ff]/20 transition-colors cursor-pointer flex items-center gap-1">
-                  <span>Profile</span>
-                  <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-                </button>
-              </div>
-
-              <!-- Nav Items List -->
-              <div class="flex flex-col gap-1">
-                <!-- 1. Swap -->
-                <button type="button" id="menu-btn-swap" onclick="handleMenuClick('swap')"
-                  class="menu-nav-pill menu-pill-active w-full p-2.5 rounded-2xl text-left transition-all cursor-pointer flex items-center justify-between group">
-                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                    <span class="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-[#6b46ff] dark:text-purple-300 flex items-center justify-center shrink-0">
-                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
-                    </span>
-                    <span class="font-semibold text-xs sm:text-sm text-gray-900 dark:text-white truncate">Swap Crypto</span>
-                  </div>
-                  <svg class="w-4 h-4 text-gray-300 dark:text-gray-600 group-hover:text-gray-500 group-hover:translate-x-0.5 transition-all shrink-0 ml-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
-                </button>
-
-                <!-- 2. Payment -->
-                <button type="button" id="menu-btn-payment" onclick="handleMenuClick('payment')"
-                  class="menu-nav-pill w-full p-2.5 rounded-2xl text-left text-gray-700 dark:text-gray-200 hover:bg-gray-100/80 dark:hover:bg-slate-800 transition-all cursor-pointer flex items-center justify-between group">
-                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                    <span class="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 flex items-center justify-center shrink-0">
-                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
-                    </span>
-                    <span class="font-semibold text-xs sm:text-sm text-gray-900 dark:text-white truncate">Payment</span>
-                  </div>
-                  <svg class="w-4 h-4 text-gray-300 dark:text-gray-600 group-hover:text-gray-500 group-hover:translate-x-0.5 transition-all shrink-0 ml-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
-                </button>
-
-                <!-- 3. History -->
-                <button type="button" id="menu-btn-history" onclick="handleMenuClick('history')"
-                  class="menu-nav-pill w-full p-2.5 rounded-2xl text-left text-gray-700 dark:text-gray-200 hover:bg-gray-100/80 dark:hover:bg-slate-800 transition-all cursor-pointer flex items-center justify-between group">
-                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                    <span class="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
-                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                    </span>
-                    <span class="font-semibold text-xs sm:text-sm text-gray-900 dark:text-white truncate">Order History</span>
-                  </div>
-                  <svg class="w-4 h-4 text-gray-300 dark:text-gray-600 group-hover:text-gray-500 group-hover:translate-x-0.5 transition-all shrink-0 ml-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
-                </button>
-
-                <!-- 4. Merchant -->
-                <a href="https://merchant.usevelcro.com/" id="menu-btn-merchant"
-                  class="menu-nav-pill w-full p-2.5 rounded-2xl text-left text-gray-700 dark:text-gray-200 hover:bg-gray-100/80 dark:hover:bg-slate-800 transition-all cursor-pointer flex items-center justify-between group">
-                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                    <span class="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
-                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/>
-                        <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
-                        <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/>
-                        <path d="M2 7h20"/>
-                      </svg>
-                    </span>
-                    <span class="font-semibold text-xs sm:text-sm text-gray-900 dark:text-white truncate">Merchant</span>
-                  </div>
-                  <svg class="w-4 h-4 text-gray-300 dark:text-gray-600 group-hover:text-gray-500 group-hover:translate-x-0.5 transition-all shrink-0 ml-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
-                </a>
-
-                <!-- 5. VIP -->
-                <button type="button" id="menu-btn-vip" onclick="handleMenuClick('vip')"
-                  class="menu-nav-pill w-full p-2.5 rounded-2xl text-left text-gray-700 dark:text-gray-200 hover:bg-gray-100/80 dark:hover:bg-slate-800 transition-all cursor-pointer flex items-center justify-between group">
-                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                    <span class="w-8 h-8 rounded-xl bg-violet-100 dark:bg-violet-950/60 text-[#6b46ff] dark:text-violet-300 flex items-center justify-center shrink-0">
-                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg>
-                    </span>
-                    <span class="font-semibold text-xs sm:text-sm text-gray-900 dark:text-white truncate">VIP Desk</span>
-                  </div>
-                  <svg class="w-4 h-4 text-gray-300 dark:text-gray-600 group-hover:text-gray-500 group-hover:translate-x-0.5 transition-all shrink-0 ml-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
-                </button>
-
-                <!-- 6. Rewards -->
-                <button type="button" id="menu-btn-rewards" onclick="handleMenuClick('rewards')"
-                  class="menu-nav-pill w-full p-2.5 rounded-2xl text-left text-gray-700 dark:text-gray-200 hover:bg-gray-100/80 dark:hover:bg-slate-800 transition-all cursor-pointer flex items-center justify-between group">
-                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                    <span class="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 flex items-center justify-center shrink-0">
-                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="14" rx="2"/><path d="M12 8v14"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 4.8 0 0 1 12 8a4.8 4.8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>
-                    </span>
-                    <span class="font-semibold text-xs sm:text-sm text-gray-900 dark:text-white truncate">Rewards</span>
-                  </div>
-                  <svg class="w-4 h-4 text-gray-300 dark:text-gray-600 group-hover:text-gray-500 group-hover:translate-x-0.5 transition-all shrink-0 ml-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
-                </button>
-
-                <!-- 7. Support -->
-                <button type="button" id="menu-btn-support" onclick="handleMenuClick('support')"
-                  class="menu-nav-pill w-full p-2.5 rounded-2xl text-left text-gray-700 dark:text-gray-200 hover:bg-gray-100/80 dark:hover:bg-slate-800 transition-all cursor-pointer flex items-center justify-between group">
-                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                    <span class="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
-                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                    </span>
-                    <span class="font-semibold text-xs sm:text-sm text-gray-900 dark:text-white truncate">Live Support</span>
-                  </div>
-                  <svg class="w-4 h-4 text-gray-300 dark:text-gray-600 group-hover:text-gray-500 group-hover:translate-x-0.5 transition-all shrink-0 ml-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
-                </button>
-              </div>
-
-              <!-- Drawer Footer -->
-              <div class="mt-3 pt-3 border-t border-gray-100 dark:border-slate-800 flex flex-col gap-2">
-                <!-- Dark Mode Switch -->
-                <div onclick="toggleDarkMode()" class="flex items-center justify-between p-2.5 rounded-2xl bg-gray-50 dark:bg-slate-800/60 hover:bg-gray-100/70 dark:hover:bg-slate-800 transition-colors cursor-pointer select-none">
-                  <span class="text-xs font-semibold text-gray-700 dark:text-gray-200 flex items-center gap-2.5">
-                    <span class="w-7 h-7 rounded-lg bg-gray-200/60 dark:bg-slate-700 text-gray-600 dark:text-gray-300 flex items-center justify-center">
-                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-                    </span>
-                    <span>Dark Mode</span>
-                  </span>
-                  <!-- Sleek toggle pill -->
-                  <div class="relative w-10 h-6 bg-gray-300 dark:bg-[#6b46ff] rounded-full transition-colors flex items-center p-0.5">
-                    <div class="w-5 h-5 bg-white rounded-full shadow-xs transform transition-transform translate-x-0 dark:translate-x-4"></div>
-                  </div>
-                </div>
-                <!-- Logout Button -->
-                <button type="button" id="menu-logout-btn" onclick="logoutUser(); closeNavMenu();"
-                  class="hidden w-full py-2 px-3 rounded-xl text-xs font-semibold text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 items-center justify-center gap-1.5 transition-colors cursor-pointer">
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                  <span>Sign out</span>
-                </button>
-              </div>
+          <!-- Shown when an email is saved (phones use the menu instead) -->
+          <div class="hidden sm:block">
+            <div id="user-nav-section" class="hidden items-center gap-1">
+              <button type="button" onclick="openProfile()" title="Profile &amp; referrals" aria-label="Open profile and referrals"
+                class="flex items-center gap-1.5 h-9 px-3 rounded-full bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 hover:border-velcro-green transition-colors">
+                <span class="w-2 h-2 rounded-full bg-velcro-green"></span>
+                <span id="user-email-display" class="text-xs font-semibold text-gray-800 dark:text-gray-100 max-w-[180px] truncate"></span>
+              </button>
+              <button type="button" onclick="logoutUser()" title="Log out" aria-label="Log out"
+                class="w-9 h-9 inline-flex items-center justify-center rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+              </button>
             </div>
           </div>
+
+          <button type="button" onclick="toggleDarkMode()" id="dark-mode-toggle" aria-label="Toggle dark mode" title="Toggle dark mode"
+            class="hidden sm:inline-flex w-9 h-9 items-center justify-center rounded-full text-gray-400 hover:text-velcro-navy hover:bg-gray-100 dark:hover:text-white dark:hover:bg-slate-800 transition-colors">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+
+          <button type="button" id="nav-menu-toggle" onclick="toggleNavMenu()" aria-label="Open menu" aria-expanded="false" aria-controls="nav-menu-dropdown"
+            class="md:hidden w-10 h-10 inline-flex items-center justify-center rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-velcro-navy dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="17" x2="20" y2="17"></line></svg>
+          </button>
         </div>
       </div>
     </div>
   </nav>
+
+  <!-- Phone/tablet menu drawer. Outside the nav so it stacks above the page and its own backdrop. -->
+  <div id="nav-menu-backdrop" class="nav-drawer-backdrop hidden" onclick="closeNavMenu()"></div>
+  <aside id="nav-menu-dropdown" class="nav-drawer hidden" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="flex items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-slate-800">
+      <img src="/velcro_logo.png" class="h-7 w-auto" alt="Velcro">
+      <button type="button" onclick="closeNavMenu()" aria-label="Close menu"
+        class="w-9 h-9 inline-flex items-center justify-center rounded-full text-gray-500 hover:text-velcro-navy hover:bg-gray-100 dark:text-gray-400 dark:hover:text-white dark:hover:bg-slate-800 transition-colors">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+
+    <!-- Account summary: filled by renderMenuAccount() -->
+    <div id="menu-user-card" class="drawer-account"></div>
+
+    <div class="flex flex-col gap-0.5 mt-3">
+      <button type="button" class="drawer-item is-active" aria-current="page" onclick="handleMenuClick('swap')">
+        <span class="drawer-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg></span>
+        <span>Swap</span>
+      </button>
+      <button type="button" class="drawer-item" onclick="handleMenuClick('payment')">
+        <span class="drawer-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></span>
+        <span>Payments</span>
+      </button>
+      <button type="button" class="drawer-item" onclick="handleMenuClick('history')">
+        <span class="drawer-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+        <span>Order history</span>
+      </button>
+      <button type="button" class="drawer-item" onclick="handleMenuClick('rewards')">
+        <span class="drawer-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="14" rx="2"/><path d="M12 8v14"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 4.8 0 0 1 12 8a4.8 4.8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg></span>
+        <span>Rewards</span>
+      </button>
+      <button type="button" class="drawer-item" onclick="handleMenuClick('vip')">
+        <span class="drawer-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg></span>
+        <span>VIP desk</span>
+      </button>
+      <a class="drawer-item" href="https://merchant.usevelcro.com/">
+        <span class="drawer-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg></span>
+        <span>Merchant</span>
+      </a>
+      <button type="button" class="drawer-item" onclick="handleMenuClick('support')">
+        <span class="drawer-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+        <span>Support</span>
+      </button>
+    </div>
+
+    <div class="mt-auto pt-3 border-t border-gray-100 dark:border-slate-800 flex flex-col gap-0.5">
+      <button type="button" class="drawer-item" role="switch" id="menu-dark-switch" aria-checked="false" onclick="toggleDarkMode()">
+        <span class="drawer-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>
+        <span class="flex-1">Dark mode</span>
+        <span class="drawer-switch" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="drawer-item" onclick="triggerPwaInstall()">
+        <span class="drawer-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 6v7"/><path d="m9 10 3 3 3-3"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span>
+        <span>Install app</span>
+      </button>
+      <button type="button" id="menu-logout-btn" class="drawer-item drawer-item-danger hidden" onclick="logoutUser(); closeNavMenu();">
+        <span class="drawer-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>
+        <span>Log out</span>
+      </button>
+    </div>
+  </aside>
 
   <section id="convert" class="pt-6 pb-8 lg:pt-10 lg:pb-12 relative z-10">
     <div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -1144,44 +1008,20 @@
     </div>
   </section>
 
-  <!-- Coming Soon Feature Section -->
-  <section id="feature-coming-soon" style="display: none;" class="min-h-[50vh] flex flex-col items-center justify-center px-4 py-8 sm:py-12 text-center relative z-10 animate-fade-in">
-    <div class="max-w-md w-full mx-auto bg-white/95 dark:bg-slate-900/90 backdrop-blur-2xl border border-gray-100 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col items-center">
-      
-      <!-- Full Velcro Brand Logo: Small & Fine -->
-      <div class="mb-5 flex items-center justify-center">
-        <img src="/velcro_logo.png" class="h-8 sm:h-9 w-auto object-contain" alt="Velcro">
-      </div>
-
-      <!-- Pill Badge: Coming Soon -->
-      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40 mb-4 shadow-2xs">
-        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-        <span>Coming Soon</span>
-      </span>
-
-      <!-- Heading -->
-      <h2 id="cs-title" class="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white tracking-tight mb-2.5">
-        Earn is almost here.
-      </h2>
-
-      <!-- Body -->
-      <p id="cs-body" class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed font-normal mb-6 max-w-sm">
-        We're putting the finishing touches on a new way to grow your assets with Velcro. Stay tuned for the launch.
-      </p>
-
-      <div id="cs-extra" class="mb-5 flex flex-col items-center w-full"></div>
-
-      <!-- Back to Swap Action -->
-      <button type="button" onclick="showSwapView()"
-        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-800 dark:text-gray-200 transition-colors cursor-pointer shadow-2xs">
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="19" y1="12" x2="5" y2="12"></line>
-          <polyline points="12 19 5 12 12 5"></polyline>
-        </svg>
-        <span>Back to Swap</span>
-      </button>
+  <footer class="site-footer mt-6 border-t border-gray-100 dark:border-slate-800">
+    <div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-10 text-center">
+      <img src="/velcro_logo.png" alt="Velcro" class="h-7 w-auto mx-auto mb-3">
+      <p class="text-sm text-gray-500 dark:text-gray-400">Buy and sell crypto with naira, paid straight to your bank.</p>
+      <nav class="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-gray-500 dark:text-gray-400" aria-label="Footer">
+        <a href="/about" class="hover:text-velcro-navy dark:hover:text-white transition-colors">About</a>
+        <a href="/contact" class="hover:text-velcro-navy dark:hover:text-white transition-colors">Contact</a>
+        <a href="https://merchant.usevelcro.com/" class="hover:text-velcro-navy dark:hover:text-white transition-colors">Merchant</a>
+        <a href="/terms" class="hover:text-velcro-navy dark:hover:text-white transition-colors">Terms</a>
+        <a href="/privacy" class="hover:text-velcro-navy dark:hover:text-white transition-colors">Privacy</a>
+      </nav>
+      <p class="mt-5 text-xs text-gray-400 dark:text-gray-500">&copy; 2026 Velcro Technologies. All rights reserved.</p>
     </div>
-  </section>
+  </footer>
 
   <!-- Mobile Dropdown Backdrop -->
   <div id="dropdown-backdrop" class="dropdown-backdrop" onclick="closeAllDropdowns()"></div>
@@ -1314,7 +1154,7 @@
         <div class="flex items-center gap-3 pb-4 border-b border-gray-100 dark:border-slate-800">
           <span id="profile-avatar" class="shrink-0 w-11 h-11 rounded-full bg-velcro-navy text-velcro-green text-sm font-bold inline-flex items-center justify-center"></span>
           <div class="min-w-0">
-            <h4 class="text-sm font-bold text-gray-900 dark:text-white">Active Session</h4>
+            <h4 class="text-sm font-bold text-gray-900 dark:text-white">Signed in as</h4>
             <p id="profile-email" class="text-xs text-gray-500 dark:text-gray-400 truncate"></p>
           </div>
         </div>
@@ -1322,9 +1162,6 @@
       </div>
     </div>
   </div>
-
-  <!-- Right-anchored Hamburger Menu Backdrop (Click to close) -->
-  <div id="nav-menu-backdrop" class="fixed inset-0 z-40 hidden bg-transparent" onclick="closeNavMenu()"></div>
 
   <!-- Switch UI: Choose a Country / Currency Modal (Bottom Sheet on Mobile, Centered Modal on Desktop) -->
   <div id="country-picker-modal" class="asset-picker-modal" role="dialog" aria-modal="true" aria-labelledby="country-modal-title">
@@ -1359,319 +1196,171 @@
     </div>
   </div>
 
-  <!-- Payment Solutions Modal -->
+  <!-- Payments -->
   <div id="payment-modal" class="asset-picker-modal" role="dialog" aria-modal="true" aria-labelledby="payment-modal-title">
     <div class="asset-picker-backdrop" onclick="closePaymentModal()"></div>
-    <div class="asset-picker-sheet">
-      <!-- Header matching asset coin modal -->
+    <div class="asset-picker-sheet menu-sheet">
       <div class="asset-picker-header">
-        <h3 id="payment-modal-title">Velcro Payments</h3>
+        <h3 id="payment-modal-title">Payments</h3>
         <button type="button" class="asset-picker-close" onclick="closePaymentModal()" aria-label="Close">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
-
-      <!-- Payment Solution List matching asset coin modal -->
       <div class="asset-picker-list">
-        <!-- 1. Velcro Store -->
-        <a href="/store/" target="_blank" rel="noopener noreferrer" class="asset-picker-item group">
-          <span class="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="8" cy="21" r="1"></circle>
-              <circle cx="19" cy="21" r="1"></circle>
-              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"></path>
-            </svg>
-          </span>
+        <a href="https://merchant.usevelcro.com/" class="asset-picker-item sheet-link">
+          <span class="sheet-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg></span>
           <div class="asset-picker-info">
-            <div class="asset-picker-symbol flex items-center gap-2">
-              <span>Velcro Store</span>
-              <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-blue-100 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300">Live</span>
-            </div>
-            <div class="asset-picker-name">Online crypto checkout &amp; catalog</div>
+            <div class="asset-picker-symbol">Velcro Merchant</div>
+            <div class="asset-picker-name">Your own exchange page with your prices and brand</div>
           </div>
-          <svg class="w-4 h-4 text-gray-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          <svg class="sheet-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </a>
-
-        <!-- 2. Merchant Portal -->
-        <a href="https://merchant.usevelcro.com/" target="_blank" rel="noopener noreferrer" class="asset-picker-item group">
-          <span class="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/>
-              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
-              <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/>
-              <path d="M2 7h20"/>
-            </svg>
-          </span>
+        <div class="asset-picker-item sheet-link is-disabled" aria-disabled="true">
+          <span class="sheet-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
           <div class="asset-picker-info">
-            <div class="asset-picker-symbol flex items-center gap-2">
-              <span>Merchant Portal</span>
-              <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300">Portal</span>
-            </div>
-            <div class="asset-picker-name">Launch your branded crypto exchange</div>
+            <div class="asset-picker-symbol">Payment links <span class="sheet-badge">Soon</span></div>
+            <div class="asset-picker-name">Get paid in crypto or naira with a simple link</div>
           </div>
-          <svg class="w-4 h-4 text-gray-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-all shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-        </a>
-
-        <!-- 3. Payment API & Invoicing -->
-        <a href="https://wa.me/2347035428475?text=Hello%20Velcro%20Payments,%20I%20would%20like%20to%20integrate%20Velcro%20Payment%20Links%20and%20API" target="_blank" rel="noopener noreferrer" class="asset-picker-item group">
-          <span class="w-10 h-10 rounded-full bg-purple-100 dark:bg-purple-950/60 text-[#6b46ff] dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
-              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
-            </svg>
-          </span>
+        </div>
+        <a href="https://wa.me/2347035428475?text=Hello%20Velcro%2C%20I%27d%20like%20to%20talk%20about%20payments%20for%20my%20business" target="_blank" rel="noopener noreferrer" class="asset-picker-item sheet-link">
+          <span class="sheet-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
           <div class="asset-picker-info">
-            <div class="asset-picker-symbol">Payment API &amp; Webhooks</div>
-            <div class="asset-picker-name">Automated crypto-to-fiat settlement API</div>
+            <div class="asset-picker-symbol">Business enquiries</div>
+            <div class="asset-picker-name">Talk to us on WhatsApp about payments for your business</div>
           </div>
-          <svg class="w-4 h-4 text-gray-400 group-hover:text-[#6b46ff] group-hover:translate-x-0.5 transition-all shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          <svg class="sheet-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </a>
-      </div>
-
-      <div class="px-5 py-3.5 bg-gray-50/70 dark:bg-slate-900/40 border-t border-gray-100 dark:border-slate-800 text-center text-[11px] text-gray-400">
-        Velcro Commercial Infrastructure &bull; Instant Settlement
       </div>
     </div>
   </div>
 
-  <!-- VIP Modal -->
+  <!-- VIP desk -->
   <div id="vip-modal" class="asset-picker-modal" role="dialog" aria-modal="true" aria-labelledby="vip-title">
     <div class="asset-picker-backdrop" onclick="closeVipModal()"></div>
-    <div class="asset-picker-sheet">
-      <!-- Header matching asset coin modal -->
+    <div class="asset-picker-sheet menu-sheet">
       <div class="asset-picker-header">
-        <h3 id="vip-title">Velcro VIP Desk</h3>
+        <h3 id="vip-title">VIP desk</h3>
         <button type="button" class="asset-picker-close" onclick="closeVipModal()" aria-label="Close">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
-
-      <div class="p-6 text-center">
-        <div class="w-14 h-14 rounded-2xl bg-[#6b46ff]/10 text-[#6b46ff] flex items-center justify-center mx-auto mb-3">
-          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M6 3h12l4 6-10 13L2 9Z"></path>
-            <path d="M11 3 8 9l4 13 4-13-3-6"></path>
-            <path d="M2 9h20"></path>
-          </svg>
-        </div>
-
-        <span class="inline-block px-2.5 py-0.5 bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[11px] font-bold rounded-full mb-2">High-Volume OTC</span>
-        <h4 class="text-lg font-bold text-gray-900 dark:text-white mb-1.5">Private Client Execution</h4>
-        <p class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed mb-5 max-w-xs mx-auto">
-          Exclusive institutional liquidity for orders above <strong class="text-gray-900 dark:text-white">$10,000 (₦15M+)</strong>.
+      <div class="px-6 pt-2 pb-6 text-center">
+        <span class="sheet-icon sheet-icon-lg mx-auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg></span>
+        <h4 class="mt-4 text-lg font-bold tracking-tight text-velcro-navy dark:text-white">Trading a large amount?</h4>
+        <p class="mt-1.5 text-sm text-gray-500 dark:text-gray-400 leading-relaxed max-w-xs mx-auto">
+          For orders above the limits on this page, message our team. We'll agree a rate with you and handle the order directly.
         </p>
-
-        <div class="text-left mb-5 divide-y divide-gray-100 dark:divide-slate-800/80 rounded-2xl border border-gray-100 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-800/30 overflow-hidden text-xs">
-          <div class="flex items-center gap-2.5 p-3 text-gray-700 dark:text-gray-200">
-            <span class="text-emerald-500 font-bold">✓</span>
-            <span>Zero slippage &amp; institutional pricing</span>
-          </div>
-          <div class="flex items-center gap-2.5 p-3 text-gray-700 dark:text-gray-200">
-            <span class="text-emerald-500 font-bold">✓</span>
-            <span>Instant multi-million bank settlements</span>
-          </div>
-          <div class="flex items-center gap-2.5 p-3 text-gray-700 dark:text-gray-200">
-            <span class="text-emerald-500 font-bold">✓</span>
-            <span>Dedicated 24/7 OTC desk on WhatsApp</span>
-          </div>
-        </div>
-
-        <a href="https://wa.me/2347035428475?text=Hello%20Velcro%20VIP%20Desk,%20I%20would%20like%20to%20trade%20high%20volume%20crypto"
+        <a href="https://wa.me/2347035428475?text=Hello%20Velcro%20VIP%20desk%2C%20I%27d%20like%20a%20quote%20for%20a%20large%20order"
           target="_blank" rel="noopener noreferrer"
-          style="background-color: #6b46ff !important; color: #ffffff !important;"
-          class="w-full py-3 px-5 rounded-xl font-bold shadow-md hover:opacity-90 flex items-center justify-center gap-2 transition-all cursor-pointer text-xs sm:text-sm">
-          <span>Chat with VIP Desk</span>
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline>
-          </svg>
+          class="mt-5 w-full h-12 rounded-xl bg-velcro-green hover:bg-velcro-green-dark text-velcro-navy text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors">
+          Chat with the VIP desk
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
         </a>
+        <p class="mt-3 text-xs text-gray-400 dark:text-gray-500">Opens WhatsApp</p>
       </div>
     </div>
   </div>
 
-  <!-- Support Modal -->
+  <!-- Support -->
   <div id="support-modal" class="asset-picker-modal" role="dialog" aria-modal="true" aria-labelledby="support-modal-title">
     <div class="asset-picker-backdrop" onclick="closeSupportModal()"></div>
-    <div class="asset-picker-sheet">
-      <!-- Header matching asset coin modal -->
+    <div class="asset-picker-sheet menu-sheet">
       <div class="asset-picker-header">
         <h3 id="support-modal-title">Support</h3>
         <button type="button" class="asset-picker-close" onclick="closeSupportModal()" aria-label="Close">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
-
-      <!-- Content list matching asset coin modal -->
       <div class="asset-picker-list">
-        <!-- 1. WhatsApp -->
-        <a href="https://wa.me/2347035428475?text=Hello%20Velcro%20Support,%20I%20need%20help%20with%20an%20exchange" target="_blank" rel="noopener noreferrer"
-          class="asset-picker-item group">
-          <span class="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-            <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24">
-              <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
-            </svg>
+        <a href="https://wa.me/2347035428475?text=Hello%20Velcro%20Support%2C%20I%20need%20help%20with%20an%20order" target="_blank" rel="noopener noreferrer" class="asset-picker-item sheet-link">
+          <span class="sheet-icon sheet-icon-whatsapp">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
           </span>
           <div class="asset-picker-info">
-            <div class="asset-picker-symbol flex items-center gap-2">
-              <span>WhatsApp Chat</span>
-              <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300">Fastest</span>
-            </div>
-            <div class="asset-picker-name">Chat live with our 24/7 support agents</div>
+            <div class="asset-picker-symbol">WhatsApp</div>
+            <div class="asset-picker-name">0703 542 8475</div>
           </div>
-          <svg class="w-4 h-4 text-gray-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-all shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          <svg class="sheet-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </a>
-
-        <!-- 2. Email -->
-        <a href="mailto:support@usevelcro.com?subject=Velcro%20Support%20Inquiry"
-          class="asset-picker-item group">
-          <span class="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect width="20" height="16" x="2" y="4" rx="2"></rect>
-              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-            </svg>
-          </span>
+        <a href="mailto:support@usevelcro.com?subject=Velcro%20support" class="asset-picker-item sheet-link">
+          <span class="sheet-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span>
           <div class="asset-picker-info">
-            <div class="asset-picker-symbol">Email Support</div>
+            <div class="asset-picker-symbol">Email</div>
             <div class="asset-picker-name">support@usevelcro.com</div>
           </div>
-          <svg class="w-4 h-4 text-gray-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          <svg class="sheet-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </a>
-
-        <!-- 3. Community & Updates -->
-        <a href="https://x.com/usevelcro" target="_blank" rel="noopener noreferrer"
-          class="asset-picker-item group">
-          <span class="w-10 h-10 rounded-full bg-purple-100 dark:bg-purple-950/60 text-[#6b46ff] dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m3 11 18-5v12L3 14v-3z"></path>
-              <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"></path>
-            </svg>
-          </span>
+        <a href="https://x.com/usevelcro" target="_blank" rel="noopener noreferrer" class="asset-picker-item sheet-link">
+          <span class="sheet-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></span>
           <div class="asset-picker-info">
-            <div class="asset-picker-symbol">Community &amp; Updates</div>
-            <div class="asset-picker-name">Follow @usevelcro on X for latest updates</div>
+            <div class="asset-picker-symbol">@usevelcro on X</div>
+            <div class="asset-picker-name">News and service updates</div>
           </div>
-          <svg class="w-4 h-4 text-gray-400 group-hover:text-[#6b46ff] group-hover:translate-x-0.5 transition-all shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          <svg class="sheet-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </a>
       </div>
-
-      <div class="px-5 py-3.5 bg-gray-50/70 dark:bg-slate-900/40 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-gray-400">
-        <span>Velcro Support</span>
-        <span class="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          24/7 Live
-        </span>
-      </div>
+      <p class="sheet-footnote">Asking about an order? Include its reference so we can find it quickly.</p>
     </div>
   </div>
 
-  <!-- Interactive Guided Tour Overlay -->
-  <div id="tour-overlay" class="fixed inset-0 z-[110] hidden flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in" onclick="if (event.target === this) endExchangeTour()">
-    <div class="relative bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl max-w-sm sm:max-w-md w-full p-6 shadow-2xl text-left" onclick="event.stopPropagation()">
+  <!-- Guided tour -->
+  <div id="tour-overlay" class="fixed inset-0 z-[110] hidden items-center justify-center p-4 bg-slate-900/60" onclick="if (event.target === this) endExchangeTour()">
+    <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 shadow-2xl p-6 text-left">
       <div class="flex items-center justify-between mb-3">
-        <span id="tour-step-counter" class="text-xs font-bold text-[#6b46ff] bg-[#6b46ff]/10 px-2.5 py-1 rounded-full">Step 1 of 5</span>
-        <button type="button" onclick="endExchangeTour()" class="text-xs font-medium text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors cursor-pointer">Skip tour</button>
+        <span id="tour-step-counter" class="text-xs font-bold text-velcro-navy dark:text-velcro-green bg-velcro-green/15 px-2.5 py-1 rounded-full">1 of 5</span>
+        <button type="button" onclick="endExchangeTour()" class="text-xs font-medium text-gray-400 hover:text-velcro-navy dark:hover:text-white transition-colors">Skip tour</button>
       </div>
-      <h3 id="tour-title" class="text-lg font-bold text-gray-900 dark:text-white mb-2">Welcome to Velcro</h3>
+      <h3 id="tour-title" class="text-lg font-bold text-velcro-navy dark:text-white mb-2">Welcome to Velcro</h3>
       <p id="tour-text" class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed mb-6"></p>
       <div class="flex items-center justify-between gap-3">
-        <button type="button" onclick="prevTourStep()" class="px-4 py-2 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">Back</button>
-        <button type="button" id="tour-next-btn" onclick="nextTourStep()" class="px-6 py-2.5 rounded-xl text-xs font-bold bg-[#6b46ff] hover:bg-[#5b36ef] text-white shadow-sm transition-all cursor-pointer">Next</button>
+        <button type="button" onclick="prevTourStep()" class="px-4 py-2 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors">Back</button>
+        <button type="button" id="tour-next-btn" onclick="nextTourStep()" class="px-6 py-2.5 rounded-xl text-sm font-bold bg-velcro-green hover:bg-velcro-green-dark text-velcro-navy transition-colors">Next</button>
       </div>
     </div>
   </div>
 
-  <!-- Floating Info & Tour Widget (Bottom Left - Desktop only to preserve mobile screen clearance) -->
+  <!-- Install app / tour (desktop; phones have Install app in the menu) -->
   <div id="info-widget" class="fixed bottom-6 left-6 z-40 hidden md:flex flex-col items-start gap-2">
-    <!-- Popup Card -->
-    <div id="info-menu" class="hidden mb-1 p-2.5 sm:p-3 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-slate-700 min-w-[185px] space-y-1">
+    <div id="info-menu" class="hidden mb-1 p-2 min-w-[190px] rounded-2xl bg-white dark:bg-slate-800 border border-gray-100 dark:border-slate-700 shadow-xl">
       <button type="button" onclick="triggerPwaInstall(); toggleInfoMenu();"
-        class="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-700/60 text-sm font-semibold text-[#211138] dark:text-gray-100 transition-colors text-left cursor-pointer">
-        <!-- Install App Smartphone Icon -->
-        <svg class="w-5 h-5 text-[#211138] dark:text-purple-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="5" y="2" width="14" height="20" rx="3" ry="3"></rect>
-          <line x1="12" y1="18" x2="12.01" y2="18"></line>
-          <path d="m9 9 3 3 3-3"></path>
-          <path d="M12 5v7"></path>
-        </svg>
+        class="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-semibold text-velcro-navy dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-slate-700/60 transition-colors text-left">
+        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 6v7"/><path d="m9 10 3 3 3-3"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
         <span>Install app</span>
       </button>
       <button type="button" onclick="startExchangeTour(); toggleInfoMenu();"
-        class="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-700/60 text-sm font-semibold text-[#211138] dark:text-gray-100 transition-colors text-left cursor-pointer">
-        <!-- Outline Lightbulb icon matching Image 1 -->
-        <svg class="w-5 h-5 text-[#211138] dark:text-purple-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
-          <path d="M9 18h6"/>
-          <path d="M10 22h4"/>
-        </svg>
-        <span>Take the tour</span>
+        class="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-semibold text-velcro-navy dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-slate-700/60 transition-colors text-left">
+        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+        <span>How it works</span>
       </button>
     </div>
-    <!-- Floating Circular Button -->
-    <button type="button" onclick="toggleInfoMenu()" aria-label="App info & tour" title="Install app & take tour"
-      class="w-12 h-12 bg-[#6b46ff] hover:bg-[#5b36ef] rounded-full flex items-center justify-center shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all text-white cursor-pointer">
-      <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="9"></circle>
-        <line x1="12" y1="11" x2="12" y2="17"></line>
-        <circle cx="12" cy="7.5" r="0.75" fill="currentColor"></circle>
-      </svg>
+    <button type="button" onclick="toggleInfoMenu()" aria-label="Install app and how it works" title="Install app and how it works"
+      class="w-12 h-12 rounded-full inline-flex items-center justify-center bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-velcro-navy dark:text-gray-100 shadow-lg hover:shadow-xl transition-shadow">
+      <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="11" x2="12" y2="17"></line><circle cx="12" cy="7.5" r="0.75" fill="currentColor"></circle></svg>
     </button>
   </div>
 
-  <!-- Support Widget -->
-  <div id="support-widget" class="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-2">
-    <div id="support-menu" class="hidden mb-1 space-y-2">
-      <a href="https://wa.me/2347035428475" target="_blank" rel="noopener noreferrer"
-        class="flex items-center gap-2 bg-white/80 border border-gray-200/60 rounded-xl px-4 py-3 shadow-lg hover:shadow-xl transition-shadow text-sm text-gray-700 backdrop-blur-sm">
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="#25D366">
-          <path
-            d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
-        </svg>
-        WhatsApp (07035428475)
-      </a>
-      <a href="mailto:support@usevelcro.com"
-        class="flex items-center gap-2 bg-white/80 border border-gray-200/60 rounded-xl px-4 py-3 shadow-lg hover:shadow-xl transition-shadow text-sm text-gray-700 backdrop-blur-sm">
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
-          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-          class="text-velcro-navy">
-          <rect width="20" height="16" x="2" y="4" rx="2"></rect>
-          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-        </svg>
-        Email Support
-      </a>
-    </div>
-    <div class="flex items-center gap-2">
-      <button onclick="document.getElementById('support-menu').classList.toggle('hidden')"
-        class="text-xs font-medium text-gray-500 hover:text-velcro-navy transition-colors bg-white/80 backdrop-blur-sm px-3 py-1.5 rounded-full shadow-sm border border-gray-200">
-        Need help? Chat with us
-      </button>
-      <button onclick="document.getElementById('support-menu').classList.toggle('hidden')"
-        class="w-12 h-12 bg-velcro-green rounded-full flex items-center justify-center shadow-lg hover:shadow-xl hover:scale-105 transition-all">
-        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0D0D59"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-        </svg>
-      </button>
-    </div>
+  <!-- Floating help button: opens the Support sheet -->
+  <div id="support-widget" class="fixed bottom-6 right-6 z-40 flex items-center gap-2">
+    <button type="button" onclick="openSupportModal()"
+      class="hidden md:inline-flex text-xs font-medium text-gray-500 dark:text-gray-300 hover:text-velcro-navy dark:hover:text-white bg-white/90 dark:bg-slate-800/90 px-3 py-1.5 rounded-full shadow-sm border border-gray-200 dark:border-slate-700 transition-colors">
+      Need help? Chat with us
+    </button>
+    <button type="button" onclick="openSupportModal()" aria-label="Get help"
+      class="w-12 h-12 rounded-full inline-flex items-center justify-center bg-velcro-green hover:bg-velcro-green-dark text-velcro-navy shadow-lg hover:shadow-xl transition-all">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+    </button>
   </div>
 
   <div id="toast-container" class="fixed top-4 right-4 z-[9999] space-y-3 pointer-events-none"></div>
 
 
-  <script src="/js/core.js?v=10"></script>
-  <script src="/js/rates.js?v=16"></script>
+  <script src="/js/core.js?v=11"></script>
+  <script src="/js/rates.js?v=17"></script>
   <script src="/js/form.js?v=11"></script>
   <script src="/js/order.js?v=8"></script>
   <script src="/js/account.js?v=3"></script>
-  <script src="/js/history.js?v=8"></script>
-  <script src="/js/main.js?v=32"></script>
+  <script src="/js/history.js?v=9"></script>
+  <script src="/js/main.js?v=33"></script>
 
   <!-- WebMCP In-Browser Model Context Protocol Tool Registration -->
   <script>

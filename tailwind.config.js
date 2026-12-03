@@ -1,8 +1,9 @@
-// Builds ramp.usevelcro.com/style.css. Re-run after adding Tailwind classes to the HTML or js/,
-// otherwise new classes silently do nothing:
-//   npx tailwindcss@3.4.1 -c tailwind.config.js -i tailwind.css -o ramp.usevelcro.com/style.css --minify
+// Builds style.css for the main site (index, about, contact, 404). Re-run after adding Tailwind
+// classes to those pages or js/, otherwise new classes silently do nothing:
+//   npx tailwindcss@3.4.1 -c tailwind.config.js -i tailwind.css -o style.css --minify
+// merchant/, store/ and goat/ have their own hand-written CSS and are not part of this build.
 module.exports = {
-  content: ['./ramp.usevelcro.com/**/*.html', './ramp.usevelcro.com/js/**/*.js'],
+  content: ['./index.html', './about.html', './contact.html', './404.html', './js/**/*.js'],
   darkMode: 'class',
   theme: {
     extend: {

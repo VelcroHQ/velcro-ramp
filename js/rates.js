@@ -817,11 +817,11 @@ function renderCountryPicker(filter = '') {
         <img src="${c.flag}" class="asset-picker-logo" alt="${c.code}">
         <div class="asset-picker-info">
           <div class="asset-picker-symbol">${c.name}</div>
-          <div class="asset-picker-name">${isEnabled ? 'Instant settlement' : 'Coming soon'}</div>
+          <div class="asset-picker-name">${isEnabled ? 'Available' : 'Coming soon'}</div>
         </div>
         <div class="flex items-center gap-2">
           <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 font-mono">${c.currency}</span>
-          ${isSelected ? '<svg class="w-4 h-4 text-[#6b46ff] dark:text-[#a8cf45] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>' : (isEnabled ? '' : '<svg class="w-3.5 h-3.5 text-gray-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>')}
+          ${isSelected ? '<svg class="w-4 h-4 text-velcro-green-dark dark:text-velcro-green shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>' : (isEnabled ? '' : '<svg class="w-3.5 h-3.5 text-gray-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>')}
         </div>
       </div>
     `;

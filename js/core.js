@@ -13,6 +13,7 @@ function updateDarkModeIcon() {
   if (!btn) return;
   const isDark = document.documentElement.classList.contains('dark');
   btn.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+  document.getElementById('menu-dark-switch')?.setAttribute('aria-checked', String(isDark));
   btn.innerHTML = isDark
     ? '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>'
     : '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
@@ -125,7 +126,7 @@ const BANK_LOGO_MAP = {
   '076': '/logos/banks/polaris-bank.png',
   '050': '/logos/banks/ecobank-nigeria.png',
   '082': '/logos/banks/keystone-bank.png',
-  '030': '/logos/banks/heritage-bank.png',
+  '030': '/logos/banks/generic-bank.svg',
   '101': '/logos/banks/providus-bank.png',
   '102': '/logos/banks/titan-trust-bank.png',
   '103': '/logos/banks/globus-bank.png',
@@ -239,7 +240,7 @@ function getBankLogoUrl(bank) {
     if (name.includes('globus')) return '/logos/banks/globus-bank.png';
     if (name.includes('parallex')) return '/logos/banks/parallex-bank.png';
     if (name.includes('suntrust')) return '/logos/banks/suntrust-bank.png';
-    if (name.includes('heritage')) return '/logos/banks/heritage-bank.png';
+    if (name.includes('heritage')) return '/logos/banks/generic-bank.svg';
   }
 
   return '/logos/banks/generic-bank.svg';
@@ -739,9 +740,12 @@ var _poppingModal = false;
 
 function pushModalHistory(name) {
   try {
-    if (!history.state || history.state.velcroModal !== name) {
-      history.pushState({ velcroModal: name, ts: Date.now() }, '');
-    }
+    const current = history.state && history.state.velcroModal;
+    if (current === name) return;
+    // A sheet opened from the menu takes over the menu's history entry, so one Back closes it.
+    const menuJustClosed = current === 'navMenu' && !(typeof isNavMenuOpen === 'function' && isNavMenuOpen());
+    if (menuJustClosed) history.replaceState({ velcroModal: name, ts: Date.now() }, '');
+    else history.pushState({ velcroModal: name, ts: Date.now() }, '');
   } catch (e) { /* ignore */ }
 }
 
@@ -773,101 +777,53 @@ function popOrderHistory(type) {
   } catch (e) { /* ignore */ }
 }
 
+function closePickers() {
+  document.querySelectorAll('#sell-asset-options.open, #buy-asset-options.open').forEach(el => el.classList.remove('open'));
+  document.body.style.overflow = '';
+  if (typeof closeAllDropdowns === 'function') closeAllDropdowns();
+}
+
+// Every overlay the Back button / Escape can close, topmost first.
+const OPEN_LAYERS = [
+  ['tour', 'tour-overlay', () => endExchangeTour()],
+  ['login', 'login-overlay', () => closeLoginOverlay()],
+  ['countryPicker', 'country-picker-modal', () => closeCountryPicker()],
+  ['support', 'support-modal', () => closeSupportModal()],
+  ['payment', 'payment-modal', () => closePaymentModal()],
+  ['vip', 'vip-modal', () => closeVipModal()],
+  ['profile', 'profile-modal', () => hideProfile()],
+  ['history', 'history-modal', () => hideHistoryModal()],
+  ['success', 'success-modal', () => hideSuccessModal()],
+  ['navMenu', 'nav-menu-dropdown', () => closeNavMenu()],
+];
+
+function isLayerOpen(el) {
+  return !!el && getComputedStyle(el).display !== 'none';
+}
+
 function getTopOpenModal() {
-  const supportModal = document.getElementById('support-modal');
-  if (supportModal && !supportModal.classList.contains('hidden')) return 'support';
-  const countryPicker = document.getElementById('country-picker-modal');
-  if (countryPicker && !countryPicker.classList.contains('hidden')) return 'countryPicker';
-  const navMenu = document.getElementById('nav-menu-dropdown');
-  if (navMenu && !navMenu.classList.contains('hidden')) return 'navMenu';
-  const vipModal = document.getElementById('vip-modal');
-  if (vipModal && !vipModal.classList.contains('hidden')) return 'vip';
-  const tour = document.getElementById('tour-overlay');
-  if (tour && !tour.classList.contains('hidden')) return 'tour';
-  const picker = document.querySelector('.asset-picker-modal.open, .custom-select-options.open');
-  if (picker) return 'picker';
-  const login = document.getElementById('login-overlay');
-  if (login && !login.classList.contains('hidden')) return 'login';
-  const historyEl = document.getElementById('history-modal');
-  if (historyEl && !historyEl.classList.contains('hidden')) return 'history';
-  const profile = document.getElementById('profile-modal');
-  if (profile && !profile.classList.contains('hidden')) return 'profile';
-  const success = document.getElementById('success-modal');
-  if (success && !success.classList.contains('hidden')) return 'success';
+  for (const [name, id] of OPEN_LAYERS) {
+    if (isLayerOpen(document.getElementById(id))) return name;
+  }
+  if (document.querySelector('.asset-picker-modal.open, .custom-select-options.open')) return 'picker';
   return null;
 }
 
 function closeTopOpenModal() {
   const top = getTopOpenModal();
   if (!top) return false;
-  if (top === 'support') {
-    if (typeof closeSupportModal === 'function') closeSupportModal();
-    return true;
-  }
-  if (top === 'countryPicker') {
-    if (typeof closeCountryPicker === 'function') closeCountryPicker();
-    return true;
-  }
-  if (top === 'navMenu') {
-    if (typeof closeNavMenu === 'function') closeNavMenu();
-    return true;
-  }
-  if (top === 'vip') {
-    if (typeof closeVipModal === 'function') closeVipModal();
-    return true;
-  }
-  if (top === 'tour') {
-    if (typeof endExchangeTour === 'function') endExchangeTour();
-    return true;
-  }
   if (top === 'picker') {
-    const sellModal = document.getElementById('sell-asset-options');
-    const buyModal = document.getElementById('buy-asset-options');
-    if (sellModal) sellModal.classList.remove('open');
-    if (buyModal) buyModal.classList.remove('open');
-    document.body.style.overflow = '';
-    if (typeof closeAllDropdowns === 'function') closeAllDropdowns();
+    closePickers();
     return true;
   }
-  if (top === 'login') {
-    if (typeof closeLoginOverlay === 'function') closeLoginOverlay();
-    return true;
-  }
-  if (top === 'history') {
-    if (typeof closeHistoryModal === 'function') closeHistoryModal();
-    return true;
-  }
-  if (top === 'profile') {
-    if (typeof closeProfileModal === 'function') closeProfileModal();
-    return true;
-  }
-  if (top === 'success') {
-    if (typeof hideSuccessModal === 'function') hideSuccessModal();
-    else if (typeof closeSuccessModal === 'function') closeSuccessModal();
-    return true;
-  }
-  return false;
+  const layer = OPEN_LAYERS.find(([name]) => name === top);
+  try { layer[2](); } catch (e) { console.warn('Could not close ' + top, e); }
+  return true;
 }
 
+// Only a live order (payment details on screen) is worth a "leave this page?" prompt.
 function hasUnsavedRampChanges() {
-  // 1. Is there an active generated order awaiting payment?
   const buyGen = document.getElementById('buy-generated-account');
-  if (buyGen && !buyGen.classList.contains('hidden')) return true;
-
   const sellGen = document.getElementById('sell-generated-address');
-  if (sellGen && !sellGen.classList.contains('hidden')) return true;
-
-  // 2. Buy form filled with user input
-  const buyAmt = document.getElementById('buy-amount');
-  const buyWallet = document.getElementById('buy-wallet');
-  if (buyAmt && parseFloat(buyAmt.value) > 0) return true;
-  if (buyWallet && buyWallet.value.trim().length > 5) return true;
-
-  // 3. Sell form filled with user input
-  const sellAmt = document.getElementById('sell-amount');
-  const sellBankNum = document.getElementById('sell-bank-number');
-  if (sellAmt && parseFloat(sellAmt.value) > 0) return true;
-  if (sellBankNum && sellBankNum.value.trim().length >= 5) return true;
-
-  return false;
+  return !!((buyGen && !buyGen.classList.contains('hidden')) || (sellGen && !sellGen.classList.contains('hidden')));
 }

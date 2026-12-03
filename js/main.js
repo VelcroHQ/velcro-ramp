@@ -1,408 +1,205 @@
-// Velcro Convert — boot. Loaded last so every feature file is defined before init runs.
+// Velcro Convert — boot, navigation menu and menu sheets. Loaded last so every feature file is defined first.
 
 (async function init() {
   checkLoginState();
   populateBanks();
-  await fetchRequirements();
-  fetchInstitutions();
-  // Initialize bottom sheet drag-to-dismiss gestures
-  initSheetDraggable('country-picker-modal', '.country-picker-card', () => typeof closeCountryPicker === 'function' && closeCountryPicker(), '#country-picker-list');
-  initSheetDraggable('support-modal', '> div:last-child', () => typeof closeSupportModal === 'function' && closeSupportModal());
-  initSheetDraggable('vip-modal', '> div:last-child', () => typeof closeVipModal === 'function' && closeVipModal());
-  initSheetDraggable('payment-modal', '> div:last-child', () => typeof closePaymentModal === 'function' && closePaymentModal());
 
-
-  // Navigation Guard: Intercept browser & device Back button
-  window.addEventListener('popstate', function () {
-    if (typeof _poppingModal !== 'undefined') _poppingModal = false;
-    if (_isNavBackTracking) {
-      _isNavBackTracking = false;
-      return;
-    }
-
-    // 1. If any modal / bottom sheet is open, close it cleanly without leaving the page
-    if (typeof getTopOpenModal === 'function' && getTopOpenModal()) {
-      closeTopOpenModal();
-      return;
-    }
-
-    // 2. If Coming Soon view is active, Back navigates back to Swap view
-    if (typeof isComingSoonActive === 'function' && isComingSoonActive()) {
-      showSwapView(false);
-      return;
-    }
-
-    // 2. If an order payment screen is active, confirm before exiting to prevent loss of details
-    const buyGen = document.getElementById('buy-generated-account');
-    const sellGen = document.getElementById('sell-generated-address');
-    const isBuyActive = buyGen && !buyGen.classList.contains('hidden');
-    const isSellActive = sellGen && !sellGen.classList.contains('hidden');
-
-    if (isBuyActive || isSellActive) {
-      const leave = confirm('Leave this order? Your current payment details will be closed.');
-      if (leave) {
-        if (isBuyActive && typeof resetBuyTransaction === 'function') resetBuyTransaction();
-        if (isSellActive && typeof resetSellTransaction === 'function') resetSellTransaction();
-      } else {
-        if (typeof pushOrderHistory === 'function') pushOrderHistory(isBuyActive ? 'buy' : 'sell');
-      }
-    }
-  });
-
-  // Reload / Tab Close Guard: Trigger native "Changes you made may not be saved" prompt
-  window.addEventListener('beforeunload', function (e) {
+  // Back/forward and reload guards are registered before any network call, so a slow or failing
+  // request can never leave the page without them.
+  window.addEventListener('popstate', onHistoryBack);
+  window.addEventListener('beforeunload', (e) => {
     if (typeof hasUnsavedRampChanges === 'function' && hasUnsavedRampChanges()) {
       e.preventDefault();
       e.returnValue = '';
-      return '';
     }
   });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && typeof closeTopOpenModal === 'function') closeTopOpenModal();
+  });
+
+  initSheetDraggable('country-picker-modal', closeCountryPicker, '#country-picker-list');
+  initSheetDraggable('support-modal', closeSupportModal);
+  initSheetDraggable('vip-modal', closeVipModal);
+  initSheetDraggable('payment-modal', closePaymentModal);
+
+  openFromHash();
+
+  await fetchRequirements();
+  fetchInstitutions();
 })();
 
-// --- Bread-Style Hamburger Menu & Interactive Tools ---
-var _deferredInstallPrompt = null;
+function onHistoryBack() {
+  if (typeof _poppingModal !== 'undefined') _poppingModal = false;
+  if (_isNavBackTracking) {
+    _isNavBackTracking = false;
+    return;
+  }
 
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  _deferredInstallPrompt = e;
-  const btn = document.getElementById('menu-install-btn');
-  if (btn) btn.classList.remove('opacity-50');
-});
+  // An open menu or sheet closes first, without leaving the page.
+  if (typeof getTopOpenModal === 'function' && getTopOpenModal()) {
+    closeTopOpenModal();
+    return;
+  }
 
-function toggleInfoMenu() {
-  const menu = document.getElementById('info-menu');
-  if (menu) menu.classList.toggle('hidden');
+  // On a payment screen, confirm before throwing the order details away.
+  const buyGen = document.getElementById('buy-generated-account');
+  const sellGen = document.getElementById('sell-generated-address');
+  const isBuyActive = buyGen && !buyGen.classList.contains('hidden');
+  const isSellActive = sellGen && !sellGen.classList.contains('hidden');
+  if (isBuyActive || isSellActive) {
+    if (confirm('Leave this order? Your current payment details will be closed.')) {
+      if (isBuyActive && typeof resetBuyTransaction === 'function') resetBuyTransaction();
+      if (isSellActive && typeof resetSellTransaction === 'function') resetSellTransaction();
+    } else if (typeof pushOrderHistory === 'function') {
+      pushOrderHistory(isBuyActive ? 'buy' : 'sell');
+    }
+  }
 }
 
-document.addEventListener('click', (e) => {
-  const widget = document.getElementById('info-widget');
-  const menu = document.getElementById('info-menu');
-  if (widget && menu && !widget.contains(e.target)) {
-    menu.classList.add('hidden');
-  }
-
-  const dropdown = document.getElementById('nav-menu-dropdown');
-  const toggleBtn = document.getElementById('nav-menu-toggle');
-  if (dropdown && !dropdown.classList.contains('hidden')) {
-    if (!dropdown.contains(e.target) && (!toggleBtn || !toggleBtn.contains(e.target))) {
-      closeNavMenu();
-    }
-  }
-});
-
-document.addEventListener('DOMContentLoaded', () => {
+// Deep links: ramp.usevelcro.com/#support, #history, #rewards, #vip, #payment, #merchant
+function openFromHash() {
   const hash = (window.location.hash || '').replace('#', '').toLowerCase();
-  const email = (localStorage.getItem('velcro_user_email') || '').trim();
-
-  if (hash === 'payment') {
-    if (typeof openPaymentModal === 'function') openPaymentModal();
-  } else if (hash === 'merchant' || hash === 'earn') {
+  if (!hash) return;
+  if (hash === 'merchant' || hash === 'earn') {
     window.location.href = 'https://merchant.usevelcro.com/';
-  } else if (hash === 'vip') {
-    if (typeof openVipModal === 'function') openVipModal();
-  } else if (hash === 'rewards') {
-    if (!email) {
-      promptLoginOverlay(openProfile);
-    } else {
-      if (typeof openProfile === 'function') openProfile();
-    }
-  } else if (hash === 'history') {
-    if (!email) {
-      promptLoginOverlay(showHistoryModal);
-    } else {
-      if (typeof showHistoryModal === 'function') showHistoryModal();
-    }
-  } else if (hash === 'support') {
-    openSupportModal();
+    return;
   }
-});
+  if (['payment', 'vip', 'rewards', 'history', 'support'].includes(hash)) {
+    history.replaceState(history.state, '', window.location.pathname + window.location.search);
+    handleMenuClick(hash);
+  }
+}
+
+// --- Menu (drawer on phones/tablets, inline links on desktop) ---
+
+function isNavMenuOpen() {
+  const drawer = document.getElementById('nav-menu-dropdown');
+  return !!drawer && !drawer.classList.contains('hidden');
+}
 
 function toggleNavMenu() {
-  const dropdown = document.getElementById('nav-menu-dropdown');
-  if (!dropdown) return;
-  if (!dropdown.classList.contains('hidden')) {
-    closeNavMenu();
-  } else {
-    openNavMenu();
+  if (isNavMenuOpen()) closeNavMenu();
+  else openNavMenu();
+}
+
+function renderMenuAccount() {
+  const card = document.getElementById('menu-user-card');
+  const logout = document.getElementById('menu-logout-btn');
+  const email = (localStorage.getItem('velcro_user_email') || '').trim();
+  if (logout) logout.classList.toggle('hidden', !email);
+  if (!card) return;
+
+  if (!email) {
+    card.innerHTML = `
+      <p class="text-sm font-semibold text-velcro-navy dark:text-white">Add your email</p>
+      <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">See your orders and rewards, and get receipts.</p>
+      <button type="button" onclick="closeNavMenu(); promptLoginOverlay();"
+        class="mt-3 w-full h-10 rounded-xl bg-velcro-green hover:bg-velcro-green-dark text-velcro-navy text-sm font-bold transition-colors">Login</button>`;
+    return;
   }
+  card.innerHTML = `
+    <div class="flex items-center gap-3">
+      <span class="drawer-avatar"></span>
+      <div class="min-w-0 flex-1">
+        <p class="text-[11px] text-gray-500 dark:text-gray-400">Signed in as</p>
+        <p class="drawer-email text-sm font-semibold text-velcro-navy dark:text-white truncate"></p>
+      </div>
+      <button type="button" onclick="closeNavMenu(); openProfile();"
+        class="shrink-0 h-8 px-3 rounded-lg text-xs font-semibold text-velcro-navy dark:text-velcro-green bg-velcro-green/15 hover:bg-velcro-green/25 transition-colors">Profile</button>
+    </div>`;
+  card.querySelector('.drawer-avatar').textContent = email.slice(0, 2).toUpperCase();
+  card.querySelector('.drawer-email').textContent = email;
 }
 
 function openNavMenu() {
-  const dropdown = document.getElementById('nav-menu-dropdown');
-  const backdrop = document.getElementById('nav-menu-backdrop');
-  const btn = document.getElementById('nav-menu-toggle');
-  const iconLines = document.getElementById('hamburger-icon-lines');
-  const iconClose = document.getElementById('hamburger-icon-close');
-  if (!dropdown) return;
-
-  // Refresh user state inside the menu drawer
-  const email = (localStorage.getItem('velcro_user_email') || '').trim();
-  const menuCard = document.getElementById('menu-user-card');
-  const menuEmail = document.getElementById('menu-user-email');
-  const menuAvatar = document.getElementById('menu-user-avatar');
-  const menuLogout = document.getElementById('menu-logout-btn');
-
-  if (email) {
-    if (menuEmail) menuEmail.textContent = email;
-    if (menuAvatar) menuAvatar.textContent = email.charAt(0).toUpperCase();
-    if (menuCard) menuCard.classList.remove('hidden');
-    if (menuLogout) {
-      menuLogout.classList.remove('hidden');
-      menuLogout.classList.add('flex');
-    }
-  } else {
-    if (menuEmail) menuEmail.textContent = 'Guest User';
-    if (menuAvatar) menuAvatar.textContent = 'V';
-    if (menuLogout) {
-      menuLogout.classList.add('hidden');
-      menuLogout.classList.remove('flex');
-    }
-  }
-
+  const drawer = document.getElementById('nav-menu-dropdown');
+  if (!drawer) return;
+  renderMenuAccount();
   if (typeof pushModalHistory === 'function') pushModalHistory('navMenu');
-  dropdown.classList.remove('hidden');
-  dropdown.classList.add('flex');
-  if (backdrop) backdrop.classList.remove('hidden');
-  if (btn) btn.setAttribute('aria-expanded', 'true');
-  if (iconLines) iconLines.classList.add('hidden');
-  if (iconClose) iconClose.classList.remove('hidden');
+  drawer.classList.remove('hidden');
+  document.getElementById('nav-menu-backdrop')?.classList.remove('hidden');
+  document.getElementById('nav-menu-toggle')?.setAttribute('aria-expanded', 'true');
+  document.body.style.overflow = 'hidden';
 }
 
-function closeNavMenu() {
-  if (typeof popModalHistory === 'function') popModalHistory('navMenu');
-  const dropdown = document.getElementById('nav-menu-dropdown');
-  const backdrop = document.getElementById('nav-menu-backdrop');
-  const btn = document.getElementById('nav-menu-toggle');
-  const iconLines = document.getElementById('hamburger-icon-lines');
-  const iconClose = document.getElementById('hamburger-icon-close');
-  if (dropdown) {
-    dropdown.classList.add('hidden');
-    dropdown.classList.remove('flex');
-  }
-  if (backdrop) backdrop.classList.add('hidden');
-  if (btn) btn.setAttribute('aria-expanded', 'false');
-  if (iconLines) iconLines.classList.remove('hidden');
-  if (iconClose) iconClose.classList.add('hidden');
-}
-
-function setActiveMenuPill(activeKey) {
-  const keys = ['swap', 'payment', 'history', 'merchant', 'vip', 'rewards', 'support'];
-  keys.forEach(k => {
-    // Dropdown / drawer pill on right hand side
-    const mBtn = document.getElementById('menu-btn-' + k);
-    if (mBtn) {
-      if (k === activeKey) {
-        mBtn.classList.add('menu-pill-active');
-      } else {
-        mBtn.classList.remove('menu-pill-active');
-      }
-    }
-    // Desktop inline pill
-    const dBtn = document.getElementById('desk-nav-' + k);
-    if (dBtn) {
-      if (k === activeKey) {
-        dBtn.className = 'desk-nav-pill px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer bg-[#6b46ff] text-white shadow-xs';
-      } else {
-        dBtn.className = 'desk-nav-pill px-4 py-2 rounded-full text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-all cursor-pointer';
-      }
-    }
-  });
-}
-
-const COMING_SOON_DATA = {
-  payment: {
-    title: 'Payments are on the way.',
-    body: "Send and receive payments with a simple link or wallet address. We're getting everything ready for launch.",
-    extra: '<a href="/store/" target="_blank" rel="noopener noreferrer" style="background-color: #6b46ff !important; color: #ffffff !important;" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-bold shadow-md hover:opacity-90 transition-all">Visit Velcro Store &rarr;</a>'
-  },
-  earn: {
-    title: 'Earn is almost here.',
-    body: "We're putting the finishing touches on a new way to grow your assets with Velcro. Stay tuned for the launch."
-  },
-  vip: {
-    title: 'Private Client is on the way.',
-    body: "Trade large volumes with competitive rates and dedicated execution. We're getting everything ready for launch.",
-    extra: '<a href="https://wa.me/2347035428475?text=' + encodeURIComponent('Hi Velcro Desk, I am inquiring about Private Client / VIP OTC trades ($10k+ / ₦15M+).') + '" target="_blank" rel="noopener noreferrer" style="background-color: #6b46ff !important; color: #ffffff !important;" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold shadow-md transition-all">Chat with OTC Desk &rarr;</a>'
-  }
-};
-
-function isComingSoonActive() {
-  const cs = document.getElementById('feature-coming-soon');
-  return cs && cs.style.display !== 'none';
-}
-
-function showComingSoon(feature, pushState = true) {
-  if (feature === 'payment') {
-    const email = (localStorage.getItem('velcro_user_email') || '').trim();
-    if (!email) {
-      promptLoginOverlay(() => showComingSoon('payment', pushState));
-      return;
-    }
-  }
-
-  const data = COMING_SOON_DATA[feature];
-  if (!data) return;
-
-  const convert = document.getElementById('convert');
-  const cs = document.getElementById('feature-coming-soon');
-  const title = document.getElementById('cs-title');
-  const body = document.getElementById('cs-body');
-  const extra = document.getElementById('cs-extra');
-
-  if (title) title.textContent = data.title;
-  if (body) body.textContent = data.body;
-  if (extra) extra.innerHTML = data.extra || '';
-
-  if (convert) convert.style.display = 'none';
-  if (cs) {
-    cs.style.display = 'flex';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  setActiveMenuPill(feature);
-
-  if (pushState && window.history && window.history.pushState) {
-    window.history.pushState({ view: 'coming-soon', feature: feature }, '', '#' + feature);
-  }
-}
-
-function showSwapView(pushState = true) {
-  const convert = document.getElementById('convert');
-  const cs = document.getElementById('feature-coming-soon');
-
-  if (cs) cs.style.display = 'none';
-  if (convert) {
-    convert.style.display = '';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  setActiveMenuPill('swap');
-
-  if (pushState && window.history && window.history.pushState) {
-    window.history.pushState({ view: 'swap' }, '', window.location.pathname);
-  }
+// keepHistory: the caller is about to open another sheet, which takes over the menu's history entry.
+function closeNavMenu(keepHistory) {
+  if (!isNavMenuOpen()) return;
+  if (!keepHistory && typeof popModalHistory === 'function') popModalHistory('navMenu');
+  document.getElementById('nav-menu-dropdown')?.classList.add('hidden');
+  document.getElementById('nav-menu-backdrop')?.classList.add('hidden');
+  document.getElementById('nav-menu-toggle')?.setAttribute('aria-expanded', 'false');
+  document.body.style.overflow = '';
 }
 
 function handleMenuClick(action) {
-  closeNavMenu();
   const email = (localStorage.getItem('velcro_user_email') || '').trim();
+  const opensSheet = action !== 'swap';
+  closeNavMenu(opensSheet);
 
   switch (action) {
-    case 'swap': {
-      showSwapView();
+    case 'swap':
+      document.getElementById('convert')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       break;
-    }
-    case 'payment': {
+    case 'payment':
       openPaymentModal();
       break;
-    }
-    case 'history': {
-      if (!email) {
-        promptLoginOverlay(showHistoryModal);
-        return;
-      }
-      if (typeof showHistoryModal === 'function') showHistoryModal();
-      break;
-    }
-    case 'merchant':
-    case 'earn': {
-      window.location.href = 'https://merchant.usevelcro.com/';
-      break;
-    }
-    case 'vip': {
+    case 'vip':
       openVipModal();
       break;
-    }
-    case 'rewards': {
-      if (typeof isComingSoonActive === 'function' && isComingSoonActive()) {
-        showSwapView();
-      }
-      if (!email) {
-        promptLoginOverlay(openProfile);
-        return;
-      }
-      if (typeof openProfile === 'function') {
-        openProfile();
-      }
-      break;
-    }
-    case 'support': {
+    case 'support':
       openSupportModal();
       break;
-    }
+    case 'history':
+      if (!email) promptLoginOverlay(showHistoryModal);
+      else showHistoryModal();
+      break;
+    case 'rewards':
+      if (!email) promptLoginOverlay(openProfile);
+      else openProfile();
+      break;
   }
 }
 
-function openSupportModal() {
-  if (typeof pushModalHistory === 'function') pushModalHistory('support');
-  const modal = document.getElementById('support-modal');
-  if (modal) {
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-    document.body.style.overflow = 'hidden';
+// --- Menu sheets: Payments, VIP desk, Support ---
+
+function openSheetModal(id, historyName) {
+  const modal = document.getElementById(id);
+  if (!modal) return;
+  if (typeof pushModalHistory === 'function') pushModalHistory(historyName);
+  const card = modal.querySelector('.asset-picker-sheet');
+  if (card) {
+    card.style.transform = '';
+    card.style.transition = '';
   }
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  document.body.style.overflow = 'hidden';
 }
 
-function closeSupportModal() {
-  if (typeof popModalHistory === 'function') popModalHistory('support');
-  const modal = document.getElementById('support-modal');
-  if (modal) {
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-    document.body.style.overflow = '';
-  }
+function closeSheetModal(id, historyName) {
+  const modal = document.getElementById(id);
+  if (!modal || modal.classList.contains('hidden') || !modal.classList.contains('flex')) return;
+  if (typeof popModalHistory === 'function') popModalHistory(historyName);
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+  document.body.style.overflow = '';
 }
 
+function openSupportModal() { openSheetModal('support-modal', 'support'); }
+function closeSupportModal() { closeSheetModal('support-modal', 'support'); }
+function openPaymentModal() { openSheetModal('payment-modal', 'payment'); }
+function closePaymentModal() { closeSheetModal('payment-modal', 'payment'); }
+function openVipModal() { openSheetModal('vip-modal', 'vip'); }
+function closeVipModal() { closeSheetModal('vip-modal', 'vip'); }
 
-function openPaymentModal() {
-  if (typeof pushModalHistory === 'function') pushModalHistory('payment');
-  const modal = document.getElementById('payment-modal');
-  if (modal) {
-    const card = modal.querySelector('> div:last-child');
-    if (card) {
-      card.style.transform = '';
-      card.style.transition = '';
-    }
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-    document.body.style.overflow = 'hidden';
-  }
-}
+// --- Install app ---
 
-function closePaymentModal() {
-  if (typeof popModalHistory === 'function') popModalHistory('payment');
-  const modal = document.getElementById('payment-modal');
-  if (modal) {
-    const card = modal.querySelector('> div:last-child');
-    if (card) {
-      card.style.transform = '';
-      card.style.transition = '';
-    }
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-    document.body.style.overflow = '';
-  }
-}
-
-function openVipModal() {
-  if (typeof pushModalHistory === 'function') pushModalHistory('vip');
-  const modal = document.getElementById('vip-modal');
-  if (modal) {
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-    document.body.style.overflow = 'hidden';
-  }
-}
-
-function closeVipModal() {
-  if (typeof popModalHistory === 'function') popModalHistory('vip');
-  const modal = document.getElementById('vip-modal');
-  if (modal) {
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-    document.body.style.overflow = '';
-  }
-}
+var _deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  _deferredInstallPrompt = e;
+});
 
 async function triggerPwaInstall() {
   closeNavMenu();
@@ -411,50 +208,55 @@ async function triggerPwaInstall() {
       _deferredInstallPrompt.prompt();
       const choice = await _deferredInstallPrompt.userChoice;
       _deferredInstallPrompt = null;
-      if (choice && choice.outcome === 'accepted') {
-        if (typeof showToast === 'function') showToast('Velcro installed successfully!', 'success');
-      }
+      if (choice && choice.outcome === 'accepted') showToast('Velcro was added to your device', 'success');
     } catch (e) {
-      console.warn('PWA install error:', e);
+      console.warn('Install prompt failed:', e);
     }
     return;
   }
-
-  // iOS Safari check
   const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
-  if (isIos) {
-    alert("To install Velcro on iOS:\n1. Tap the Share button in Safari (box with arrow up)\n2. Scroll down and tap 'Add to Home Screen'");
-  } else {
-    alert("To install Velcro:\nTap your browser menu (⋮) and select 'Install app' or 'Add to Home Screen'.");
-  }
+  showToast(isIos
+    ? 'In Safari, tap Share, then "Add to Home Screen".'
+    : 'Open your browser menu and choose "Install app" or "Add to Home Screen".', 'info');
 }
 
-// --- Interactive Guided Tour ---
+// --- Info button (desktop) and tour ---
+
+function toggleInfoMenu() {
+  document.getElementById('info-menu')?.classList.toggle('hidden');
+}
+
+document.addEventListener('click', (e) => {
+  const widget = document.getElementById('info-widget');
+  const menu = document.getElementById('info-menu');
+  if (widget && menu && !widget.contains(e.target)) menu.classList.add('hidden');
+});
+
 const TOUR_STEPS = [
   {
     target: '#convert',
-    title: 'Welcome to Velcro Ramp',
-    text: 'Exchange crypto (USDT, USDC, BTC, ETH, SOL) with Nigerian Naira instantly with automated bank payouts.'
+    title: 'Welcome to Velcro',
+    text: 'Buy and sell USDT, USDC, BTC, ETH and SOL with naira. Sells are paid straight to your bank account.'
   },
   {
     target: '#form-sell',
-    title: 'Sell or Buy Crypto',
-    text: 'Switch between Selling crypto for instant Naira bank payout, or Buying crypto with Naira transfer.'
+    title: 'Sell or buy',
+    text: 'Sell crypto to receive naira in your bank, or buy crypto by paying with a bank transfer.'
   },
   {
     target: '#sell-send-panel',
-    title: 'Select Coin & Network',
-    text: 'Pick your cryptocurrency (USDT, BTC, etc.) and blockchain (Solana, TRON, Ethereum, etc.).'
+    title: 'Pick a coin and network',
+    text: 'Choose the coin and the blockchain network you will send on. Crypto sent on a different network cannot be recovered.'
   },
   {
     target: '#sell-bank-wrap',
-    title: 'Verified Bank Settlement',
-    text: 'Enter your bank account number. We automatically verify the account name to guarantee funds arrive safely.'
+    title: 'Add your bank account',
+    text: 'Enter your account number. We look up the account name so you can check it before you send anything.'
   },
   {
     target: '#sell-btn',
-    title: 'Automated 60-Second Payout',
-    text: 'Tap "Get deposit address" and send your crypto. Payout arrives in your Nigerian bank account in under 60 seconds!'
+    title: 'Send and get paid',
+    text: 'Tap "Get deposit address" and send your crypto. Your naira is paid out once the deposit is confirmed.'
   }
 ];
 
@@ -462,7 +264,7 @@ let _currentTourStep = 0;
 
 function startExchangeTour() {
   closeNavMenu();
-  _currentTourStep = 0;
+  if (typeof pushModalHistory === 'function') pushModalHistory('tour');
   showTourStep(0);
 }
 
@@ -473,162 +275,98 @@ function showTourStep(index) {
   }
   _currentTourStep = index;
   const step = TOUR_STEPS[index];
+  document.getElementById('tour-title').textContent = step.title;
+  document.getElementById('tour-text').textContent = step.text;
+  document.getElementById('tour-step-counter').textContent = `${index + 1} of ${TOUR_STEPS.length}`;
+  document.getElementById('tour-next-btn').textContent = index === TOUR_STEPS.length - 1 ? 'Done' : 'Next';
+  document.querySelector(step.target)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   const overlay = document.getElementById('tour-overlay');
-  const title = document.getElementById('tour-title');
-  const text = document.getElementById('tour-text');
-  const stepCounter = document.getElementById('tour-step-counter');
-  const nextBtn = document.getElementById('tour-next-btn');
-
-  if (title) title.textContent = step.title;
-  if (text) text.textContent = step.text;
-  if (stepCounter) stepCounter.textContent = `${index + 1} of ${TOUR_STEPS.length}`;
-  if (nextBtn) nextBtn.textContent = (index === TOUR_STEPS.length - 1) ? 'Finish' : 'Next';
-
-  const targetEl = document.querySelector(step.target);
-  if (targetEl) {
-    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
-
-  if (overlay) {
-    overlay.classList.remove('hidden');
-    overlay.classList.add('flex');
-  }
+  overlay.classList.remove('hidden');
+  overlay.classList.add('flex');
 }
 
-function nextTourStep() {
-  showTourStep(_currentTourStep + 1);
-}
-
-function prevTourStep() {
-  if (_currentTourStep > 0) {
-    showTourStep(_currentTourStep - 1);
-  }
-}
+function nextTourStep() { showTourStep(_currentTourStep + 1); }
+function prevTourStep() { if (_currentTourStep > 0) showTourStep(_currentTourStep - 1); }
 
 function endExchangeTour() {
   const overlay = document.getElementById('tour-overlay');
-  if (overlay) {
-    overlay.classList.add('hidden');
-    overlay.classList.remove('flex');
-  }
+  if (!overlay || overlay.classList.contains('hidden')) return;
+  if (typeof popModalHistory === 'function') popModalHistory('tour');
+  overlay.classList.add('hidden');
+  overlay.classList.remove('flex');
 }
 
 /**
- * Smooth, native-like Bottom Sheet Drag-to-Dismiss Gesture Engine.
- * Handles touch / pointer downward swipe on the drag handle, modal header,
- * or top of the scrollable list without moving or scrolling the inner content.
+ * Swipe-down-to-close for bottom sheets on phones. Dragging starts on the sheet header, or on the
+ * list when it is already scrolled to the top.
  */
-function initSheetDraggable(modalId, cardSelector, closeFn, scrollableSelector) {
+function initSheetDraggable(modalId, closeFn, scrollableSelector) {
   const modal = document.getElementById(modalId);
-  if (!modal) return;
-  const card = modal.querySelector(cardSelector);
+  const card = modal && modal.querySelector('.asset-picker-sheet');
   if (!card) return;
-
-  const handle = card.querySelector('.sheet-drag-handle, [data-sheet-drag]');
-  const header = card.querySelector('#country-modal-header, .sheet-header, [data-drag-header]') || card.firstElementChild;
+  const header = card.querySelector('.asset-picker-header') || card.firstElementChild;
   const scrollable = scrollableSelector ? card.querySelector(scrollableSelector) : null;
 
   let startY = 0;
-  let currentY = 0;
-  let isDragging = false;
+  let lastY = 0;
   let startTime = 0;
+  let dragging = false;
 
-  function startDrag(clientY, target) {
-    const isMobile = window.innerWidth < 640;
-    const isHandle = handle && (handle.contains(target) || target === handle);
-    if (!isMobile && !isHandle) return;
-
-    if (target && target.closest('button, input, a, [onclick]')) {
-      if (!isHandle) return;
-    }
-
-    startY = clientY;
-    currentY = clientY;
+  function begin(y) {
+    if (window.innerWidth >= 640) return;
+    startY = lastY = y;
     startTime = Date.now();
-    isDragging = true;
+    dragging = true;
     card.style.transition = 'none';
-
-    window.addEventListener('pointermove', onPointerMove, { passive: false });
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
   }
 
-  function onPointerDown(e) {
-    if (e.button !== undefined && e.button !== 0) return;
-    startDrag(e.clientY, e.target);
+  function move(y) {
+    if (!dragging) return;
+    lastY = y;
+    const dy = y - startY;
+    card.style.transform = `translateY(${dy > 0 ? dy : dy * 0.15}px)`;
   }
 
-  function onPointerMove(e) {
-    if (!isDragging) return;
-    const y = e.clientY;
-    const deltaY = y - startY;
-
-    if (deltaY > 0) {
-      if (e.cancelable) e.preventDefault();
-      card.style.transform = `translateY(${deltaY}px)`;
-    } else {
-      card.style.transform = `translateY(${deltaY * 0.15}px)`;
-    }
-  }
-
-  function onPointerUp(e) {
-    if (!isDragging) return;
-    isDragging = false;
-
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerup', onPointerUp);
-    window.removeEventListener('pointercancel', onPointerUp);
-
-    const deltaY = (e.clientY || currentY) - startY;
-    const duration = Date.now() - startTime;
-    const velocity = deltaY / Math.max(1, duration);
-
-    if (deltaY > 60 || (deltaY > 20 && velocity > 0.35)) {
-      card.style.transition = 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)';
+  function end() {
+    if (!dragging) return;
+    dragging = false;
+    const dy = lastY - startY;
+    const velocity = dy / Math.max(1, Date.now() - startTime);
+    card.style.transition = 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)';
+    if (dy > 70 || (dy > 20 && velocity > 0.35)) {
       card.style.transform = 'translateY(110%)';
       setTimeout(() => {
         card.style.transform = '';
         card.style.transition = '';
-        if (typeof closeFn === 'function') closeFn();
+        closeFn();
       }, 200);
     } else {
-      card.style.transition = 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)';
       card.style.transform = 'translateY(0)';
-      setTimeout(() => {
-        card.style.transition = '';
-      }, 220);
+      setTimeout(() => { card.style.transition = ''; }, 220);
     }
   }
 
-  if (handle) {
-    handle.addEventListener('pointerdown', onPointerDown);
-  }
-
-  if (header && header !== handle) {
-    header.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button, input, a')) return;
-      onPointerDown(e);
-    });
-  }
+  header.addEventListener('touchstart', (e) => {
+    if (e.target.closest('button, input, a') || e.touches.length !== 1) return;
+    begin(e.touches[0].clientY);
+  }, { passive: true });
 
   if (scrollable) {
     let touchStartY = 0;
     scrollable.addEventListener('touchstart', (e) => {
-      if (e.touches && e.touches.length === 1) {
-        touchStartY = e.touches[0].clientY;
-      }
+      if (e.touches.length === 1) touchStartY = e.touches[0].clientY;
     }, { passive: true });
-
     scrollable.addEventListener('touchmove', (e) => {
-      if (!e.touches || e.touches.length !== 1) return;
-      const moveY = e.touches[0].clientY;
-      const diff = moveY - touchStartY;
-
-      // If at top of list and pulling downwards: initiate sheet drag
-      if (scrollable.scrollTop <= 0 && diff > 10 && !isDragging) {
-        if (e.cancelable) e.preventDefault();
-        startDrag(touchStartY, handle || card);
-      }
-    }, { passive: false });
+      if (e.touches.length !== 1 || dragging) return;
+      if (scrollable.scrollTop <= 0 && e.touches[0].clientY - touchStartY > 10) begin(touchStartY);
+    }, { passive: true });
   }
+
+  card.addEventListener('touchmove', (e) => {
+    if (!dragging || e.touches.length !== 1) return;
+    if (e.cancelable) e.preventDefault();
+    move(e.touches[0].clientY);
+  }, { passive: false });
+  card.addEventListener('touchend', end);
+  card.addEventListener('touchcancel', end);
 }
