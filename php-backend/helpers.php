@@ -52,13 +52,18 @@ function errorResponse(string $message, int $status = 400): array
  * Message safe to show the public: provider errors pass through (e.g. "amount below minimum"),
  * database errors are logged and hidden.
  */
+/**
+ * What a customer may see for $e. Only our own validation messages (InvalidArgumentException) pass
+ * through. Provider and database errors can name our providers or expose their internals
+ * (e.g. "\"payer\" is required"), so they are logged and replaced with a generic line.
+ */
 function publicError(Throwable $e): string
 {
-    if ($e instanceof PDOException) {
-        error_log('DB error: ' . $e->getMessage());
-        return 'Internal server error';
+    if ($e instanceof InvalidArgumentException) {
+        return $e->getMessage();
     }
-    return $e->getMessage();
+    error_log('[hidden from customer] ' . get_class($e) . ': ' . $e->getMessage());
+    return 'Something went wrong on our side. Please try again shortly.';
 }
 
 // ─── CORS ───

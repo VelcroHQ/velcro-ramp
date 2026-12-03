@@ -195,12 +195,39 @@ class HostfiApiClient
     /** @return array<string,mixed> address object: id, address, network, memo, ... */
     public function createDepositAddress(string $assetId, string $customId, string $network): array
     {
-        return $this->request('POST', '/v1/collections/crypto/addresses', [
+        $res = self::addressRecord($this->request('POST', '/v1/collections/crypto/addresses', [
             'assetId' => $assetId,
             'customId' => $customId,
             'network' => $network,
             'countryCode' => 'NG',
-        ], false);
+            // With async on, HostFi makes the address in the background and only sends it by webhook.
+            'async' => false,
+        ], false));
+        // If HostFi still answered before the address existed, read the record back for a few seconds.
+        for ($i = 0; (string) ($res['address'] ?? '') === '' && !empty($res['id']) && $i < 4; $i++) {
+            usleep(1500000);
+            $res = self::addressRecord($this->request('GET', '/v1/collections/crypto/addresses/' . rawurlencode((string) $res['id'])));
+        }
+        if ((string) ($res['address'] ?? '') === '') {
+            // Shown only in Admin → Audit Logs, so the next fix can see what HostFi actually sent.
+            throw new RuntimeException('HostFi did not return an address. Response: ' . substr((string) json_encode($res), 0, 400));
+        }
+        return $res;
+    }
+
+    /**
+     * The address record from a create or get response, whether HostFi returns it as is or
+     * nested ({"address": {...}}).
+     *
+     * @param array<string,mixed> $res
+     * @return array<string,mixed>
+     */
+    private static function addressRecord(array $res): array
+    {
+        if (is_array($res['address'] ?? null)) {
+            return $res['address'] + $res;
+        }
+        return $res;
     }
 
     /** @return array<string,mixed> */

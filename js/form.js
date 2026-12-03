@@ -412,7 +412,7 @@ async function selectSellAsset(symbol, logo, name, provider) {
 async function fetchPajBanks() {
   try {
     const res = await fetch(`${API_BASE}/api/paj/banks`);
-    if (!res.ok) throw new Error('PAJ banks unavailable');
+    if (!res.ok) throw new Error('Banks unavailable');
     const payload = await res.json();
     const rawBanks = payload.data || payload.banks || [];
     if (Array.isArray(rawBanks) && rawBanks.length > 0) {
@@ -1049,7 +1049,7 @@ async function fetchPajValue(fiatAmount) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ fiatAmount, mint })
     });
-    if (!res.ok) throw new Error('Failed to fetch PAJ value');
+    if (!res.ok) throw new Error('Could not get the amount');
     const payload = await res.json();
     const data = payload.data;
     let tokenAmount = null;

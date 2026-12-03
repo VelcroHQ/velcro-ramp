@@ -1117,6 +1117,7 @@ function registerHostfiBuyRoutes(Router $router): void
             ]));
         } catch (Throwable $e) {
             error_log('[HostFi] buy failed: ' . $e->getMessage());
+            auditLog('HOSTFI_BUY_FAILED', ['symbol' => $symbol, 'error' => $e->getMessage()]); // Admin → Audit Logs
             jsonResponse(errorResponse('Could not create your payment account. Please try again.'), 502);
         }
     });

@@ -237,7 +237,7 @@ function computePajTokenRate(asset) {
 async function fetchPajRate() {
   try {
     const res = await fetch(`${API_BASE}/api/paj/rate`);
-    if (!res.ok) throw new Error('Failed to fetch PAJ rate');
+    if (!res.ok) throw new Error('Could not get the rate');
     const payload = await res.json();
     const data = payload.data || {};
     

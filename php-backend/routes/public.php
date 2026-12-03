@@ -610,10 +610,12 @@ function registerPublicRoutes(Router $router): void
                 'wallet_address' => $walletAddress,
             ] + ($store ? ['developer_fee' => $fee] : []));
         } catch (Throwable $e) {
-            $status = $e->getCode() >= 400 ? $e->getCode() : 400;
+            // The provider's reason goes to Admin → Audit Logs; the customer gets a plain message.
+            auditLog('ORDER_START_FAILED', ['direction' => $direction, 'country' => $country, 'asset' => $asset, 'channel' => $initiateChannel, 'error' => $e->getMessage()]);
+            $status = $e->getCode() >= 400 && $e->getCode() < 500 ? 400 : 502;
             jsonResponse([
                 'status' => 'ERROR',
-                'message' => publicError($e)
+                'message' => 'We could not start your order. Please try again shortly.'
             ], $status);
         }
 

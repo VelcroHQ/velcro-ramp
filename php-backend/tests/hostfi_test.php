@@ -313,6 +313,18 @@ try {
     $app_('GET', '/api/transactions/' . $res['data']['reference']);
     check($deposit('dep-7')['status'] === 'RECEIVED' && count($state()['swaps']) === $swapsBefore, 'status endpoint is read-only: no swap or payout triggered');
 
+    // ── Address made in the background: the first reply has none, so it is read back ──
+    $mock_('/__test/set', ['async_addresses' => true]);
+    $resetLimits();
+    [$code, $res] = $sellBtc();
+    $asyncRef = (string) ($res['data']['reference'] ?? '');
+    $sent = end($state()['address_requests']);
+    check($code === 200 && ($res['data']['address'] ?? '') === 'ADDR_' . $asyncRef && $order($asyncRef)['deposit_address'] === 'ADDR_' . $asyncRef,
+        'address made in the background: sell reads it back and still issues it');
+    check(($sent['async'] ?? null) === false, 'address request asks HostFi for the address now (async: false)');
+    $mock_('/__test/set', ['async_addresses' => false]);
+    $resetLimits();
+
     // ── Any amount: no amount on the order, the payout follows what arrives ──
     [$code, $res] = $app_('POST', '/api/hostfi/sell', ['asset' => 'BTC', 'network' => 'BTC', 'bankCode' => '100004', 'bankName' => 'OPay', 'accountNumber' => '0123456789']);
     $openRef = (string) ($res['data']['reference'] ?? '');

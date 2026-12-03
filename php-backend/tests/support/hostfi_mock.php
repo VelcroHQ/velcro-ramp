@@ -99,7 +99,12 @@ switch (true) {
         $rate ? $respond(200, ['fromCurrency' => $query['fromCurrency'], 'toCurrency' => 'NGN', 'isMarketRate' => false, 'rate' => (string) $rate]) : $respond(400, ['code' => 'CURRENCY_NOT_SUPPORTED', 'message' => 'No conversion was found']);
 
     case $method === 'POST' && $path === '/v1/collections/crypto/addresses':
-        $respond(200, ['id' => 'addr-' . $body['customId'], 'address' => 'ADDR_' . $body['customId'], 'network' => $body['network'], 'memo' => null, 'identifier' => $body['customId']]);
+        $state['address_requests'][] = $body;
+        // async_addresses: answer before the address exists, like HostFi's background generation.
+        $respond(200, ['id' => 'addr-' . $body['customId'], 'address' => empty($state['async_addresses']) ? 'ADDR_' . $body['customId'] : null, 'network' => $body['network'], 'memo' => null, 'identifier' => $body['customId']]);
+
+    case $method === 'GET' && preg_match('#^/v1/collections/crypto/addresses/addr-(.+)$#', $path, $m) === 1:
+        $respond(200, ['id' => 'addr-' . $m[1], 'address' => 'ADDR_' . $m[1], 'network' => 'BTC', 'memo' => null, 'identifier' => $m[1]]);
 
     case $method === 'GET' && preg_match('#^/v1/collections/transactions/(.+)$#', $path, $m) === 1:
         $d = $state['deposits'][$m[1]] ?? null;

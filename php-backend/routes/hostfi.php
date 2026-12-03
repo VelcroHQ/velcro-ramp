@@ -1180,10 +1180,9 @@ function registerHostfiRoutes(Router $router): void
             ]));
         } catch (Throwable $e) {
             error_log("[HostFi] sell failed ({$step}): " . $e->getMessage());
-            // Admin → Audit Logs shows the real reason; the server error log may not be easy to reach.
+            // Admin → Audit Logs shows the real reason. Customers only see the step, never provider details.
             auditLog('HOSTFI_SELL_FAILED', ['step' => $step, 'symbol' => $symbol, 'network' => $network, 'error' => $e->getMessage()]);
-            // publicError hides database details but passes HostFi's own message through.
-            jsonResponse(errorResponse(rtrim($step . ': ' . publicError($e), '.') . '. Please try again.'), 502);
+            jsonResponse(errorResponse($step . '. Please try again.'), 502);
         }
     });
 
@@ -1283,7 +1282,7 @@ function registerHostfiRoutes(Router $router): void
                     $out['balances'][] = ['currency' => $code, 'balance' => (float) ($a['balance'] ?? 0), 'on_hold' => $held];
                 }
             } catch (Throwable $e) {
-                $out['error'] = publicError($e);
+                $out['error'] = $e->getMessage(); // admin only: the real reason
             }
             $out['deposits'] = Database::safeSelect(
                 "SELECT d.*, t.email, t.status AS order_status FROM `hostfi_deposits` d LEFT JOIN `transactions` t ON t.reference = d.order_ref
