@@ -330,7 +330,7 @@ function registerReferralRoutes(Router $router): void
             jsonResponse(errorResponse('Too many code requests. Try again in an hour.', 429), 429);
         }
         try {
-            sendReferralCode($email, referralOtpKey('refauth', $email), 'Your Velcro verification code', 'Use this code to open your Velcro referral profile:');
+            sendReferralCode($email, referralOtpKey('refauth', $email), 'Your Velcro verification code', 'Use this code to confirm your email on Velcro:');
             jsonResponse(successResponse(['sent' => true], 'Code sent to ' . $email));
         } catch (Throwable $e) {
             jsonResponse(errorResponse(publicError($e)), 500);

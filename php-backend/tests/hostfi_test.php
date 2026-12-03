@@ -35,6 +35,14 @@ putenv('PAJ_API_KEY=');
 putenv("SWITCH_BASE_URL=http://127.0.0.1:{$mockPort}");
 putenv('DEVELOPER_RECIPIENT=0x' . str_repeat('cd', 20));
 
+$appKey = str_repeat('k', 64);
+file_put_contents($tmp . '/data/.app_key', $appKey); // so the test can sign email-verification tokens
+// Same shape as issueReferralToken(): base64url(email|expiry) . '.' . hmac.
+$refToken = static function (string $email) use ($appKey): string {
+    $payload = $email . '|' . (time() + 3600);
+    return rtrim(strtr(base64_encode($payload), '+/', '-_'), '=') . '.' . hash_hmac('sha256', $payload, $appKey);
+};
+
 $pdo = new PDO('sqlite:' . $tmp . '/test.db', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 // Velcro Merchant: one approved store, its customers, and sign-up codes.
 $pdo->exec("CREATE TABLE merchants (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, slug TEXT UNIQUE, status TEXT NOT NULL DEFAULT 'DRAFT', business_name TEXT, business_type TEXT,
@@ -272,7 +280,17 @@ try {
     $prog = $res['data']['hostfi_progress'][0] ?? [];
     check(($prog['converted'] ?? '') === 'done' && ($prog['payout'] ?? '') === 'failed' && ($prog['can_retry'] ?? false) === true, 'order progress shows received → converted → payout failed, retry offered');
     check(!str_contains(json_encode($res['data']['hostfi_progress']), '0123456789') && !isset($prog['payout_client_ref']), 'progress exposes no bank account or internal payout references');
-    [, $res] = $app_('GET', '/api/transactions?email=ada@example.com');
+    [$code, $res] = $app_('GET', '/api/transactions?email=ada@example.com');
+    check($code === 401 && empty($res['data']), 'History by email alone is refused (needs the emailed code)');
+    [$code] = call($appPort, 'GET', '/api/transactions?email=ada@example.com', null, '', 'X-Ref-Token: ' . $refToken('someone.else@example.com') . "
+");
+    check($code === 401, "another email's verification token cannot open this history");
+    [$code] = call($appPort, 'GET', '/api/transactions?email=ada@example.com', null, '', 'X-Ref-Token: ' . substr($refToken('ada@example.com'), 0, -2) . "xx
+");
+    check($code === 401, 'a tampered token is refused');
+    [$code, $res] = call($appPort, 'GET', '/api/transactions?email=ADA@example.com', null, '', 'X-Ref-Token: ' . $refToken('ada@example.com') . "
+");
+    check($code === 200, 'verified email sees its history (email case ignored)');
     $listed = array_values(array_filter($res['data'] ?? [], fn ($t) => $t['reference'] === $ref6))[0] ?? [];
     check(($listed['hostfi_progress'][0]['payout'] ?? '') === 'failed', 'History list carries the same progress');
 

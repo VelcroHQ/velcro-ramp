@@ -40,11 +40,11 @@ check(str_contains($html, '₦3,000.00') && str_contains($html, 'https://solscan
 check(str_contains($text, 'You received: 0.0171 SOL'), 'buy receipt has a plain-text version');
 
 [$subject, $html] = receiptEmail($sell);
-check($subject === 'Receipt: ₦10,166.83 sent to your bank', 'Switch sell: naira payout from destination_amount');
+check($subject === 'Receipt: ₦10,166.83 sent to your account', 'Switch sell: naira payout from destination_amount');
 check(str_contains($html, '7.600166 USDC') && str_contains($html, 'OPay') && str_contains($html, '•••• 6789') && !str_contains($html, '0123456789'), 'Switch sell: crypto sold, bank name, account masked to last 4');
 
 [$subject, $html] = receiptEmail($pajSell);
-check($subject === 'Receipt: ₦26,800.00 sent to your bank' && !str_contains($html, 'Customer'), 'PAJ sell: naira from amount, placeholder holder name hidden');
+check($subject === 'Receipt: ₦26,800.00 sent to your account' && !str_contains($html, 'Customer'), 'PAJ sell: naira from amount, placeholder holder name hidden');
 
 [$xssHtml] = renderEmail(['title' => '<script>alert(1)</script>', 'rows' => [['Wallet', '"><img src=x onerror=alert(1)>']]]);
 check(!str_contains($xssHtml, '<script>') && !str_contains($xssHtml, '<img src=x'), 'all values are HTML-escaped');

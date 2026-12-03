@@ -179,15 +179,28 @@ function clearRefToken() {
   profileData = null;
 }
 
-function renderVerify() {
-  const body = document.getElementById('profile-body');
+// Where the "Verify your email" card is shown and what happens after (Rewards or History).
+const PROFILE_VERIFY = {
+  el: 'profile-body',
+  why: 'To keep your referral earnings safe',
+  onDone: () => {
+    document.getElementById('profile-body').innerHTML = '<p class="py-10 text-center text-sm text-gray-400">Loading…</p>';
+    loadProfile();
+  },
+};
+let verifyTarget = PROFILE_VERIFY;
+
+function renderVerify(target) {
+  if (target) verifyTarget = target; // one code works for both, so the step carries over
+  const body = document.getElementById(verifyTarget.el);
+  if (!body) return;
   const lock = '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
   body.innerHTML = `
     <div class="rounded-2xl border border-gray-200/80 dark:border-slate-800 p-5 text-center">
       <span class="mx-auto w-12 h-12 rounded-2xl bg-velcro-green/15 text-velcro-navy dark:text-velcro-green inline-flex items-center justify-center">${lock}</span>
       <h3 class="mt-3 text-lg font-bold text-velcro-navy dark:text-white">Verify your email</h3>
       ${verifyStep === 'send' ? `
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400 leading-relaxed">To keep your referral earnings safe, we'll send a 6-digit code to <b class="text-gray-700 dark:text-gray-200">${profileEmail()}</b>.</p>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400 leading-relaxed">${verifyTarget.why}, we'll send a 6-digit code to <b class="text-gray-700 dark:text-gray-200">${profileEmail()}</b>.</p>
         <button type="button" onclick="sendVerifyCode(this)" class="mt-5 w-full h-12 rounded-xl bg-velcro-green hover:bg-velcro-green-dark text-velcro-navy text-sm font-bold transition-colors">Send code</button>` : `
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400 leading-relaxed">Enter the code we sent to <b class="text-gray-700 dark:text-gray-200">${profileEmail()}</b>.</p>
         <input id="verify-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" class="login-input mt-4 text-center tracking-[0.4em] font-semibold">
@@ -221,8 +234,7 @@ async function submitVerifyCode(btn) {
     const payload = await referralPost('/api/referral/verify', { otp });
     localStorage.setItem('velcro_ref_auth', JSON.stringify({ email: profileEmail(), token: payload.data.token }));
     verifyStep = 'send';
-    document.getElementById('profile-body').innerHTML = '<p class="py-10 text-center text-sm text-gray-400">Loading…</p>';
-    loadProfile();
+    verifyTarget.onDone();
   } catch (err) {
     showToast(err.message, 'error');
     btn.disabled = false;
@@ -254,10 +266,10 @@ function hideProfile() {
 }
 
 async function loadProfile() {
-  if (!refToken()) { renderVerify(); return; }
+  if (!refToken()) { renderVerify(PROFILE_VERIFY); return; }
   try {
     const res = await fetch(`${API_BASE}/api/referral/me?email=${encodeURIComponent(profileEmail())}`, { headers: { 'X-Ref-Token': refToken() } });
-    if (res.status === 401) { clearRefToken(); renderVerify(); return; }
+    if (res.status === 401) { clearRefToken(); renderVerify(PROFILE_VERIFY); return; }
     const payload = await res.json();
     if (!res.ok || !payload.success) throw new Error(payload.message || 'Could not load your profile');
     profileData = scrub(payload.data);
@@ -269,7 +281,7 @@ async function loadProfile() {
 
 async function referralPost(path, body) {
   const res = await fetch(`${API_BASE}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Ref-Token': refToken() }, body: JSON.stringify({ email: profileEmail(), ...body }) });
-  if (res.status === 401) { clearRefToken(); verifyStep = 'send'; renderVerify(); throw new Error('Please verify your email again'); }
+  if (res.status === 401) { clearRefToken(); verifyStep = 'send'; renderVerify(PROFILE_VERIFY); throw new Error('Please verify your email again'); }
   const payload = await res.json().catch(() => ({}));
   if (!res.ok || !payload.success) throw new Error(payload.message || 'Something went wrong');
   return payload;

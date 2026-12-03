@@ -154,7 +154,7 @@ async function retryHostfiPayout(reference, btn) {
     showToast('Could not retry right now. Please try again shortly.', 'error');
   }
   // Refresh whichever view the customer is on.
-  if (!document.getElementById('history-modal')?.classList.contains('hidden')) showHistoryModal();
+  if (!document.getElementById('history-modal')?.classList.contains('hidden')) loadHistory();
   if (btn) { btn.disabled = false; btn.textContent = label; }
 }
 
@@ -310,8 +310,25 @@ async function showHistoryModal() {
   modal.classList.remove('hidden');
   modal.classList.add('flex');
   document.body.style.overflow = 'hidden';
+  loadHistory();
+}
 
+// Orders are only shown after the emailed code is confirmed (same token as Rewards).
+const HISTORY_VERIFY = { el: 'history-list', why: 'To keep your orders private', onDone: () => loadHistory() };
+
+function setHistoryFiltersVisible(show) {
+  document.getElementById('hist-filter-all')?.parentElement?.classList.toggle('hidden', !show);
+}
+
+async function loadHistory() {
+  const email = (localStorage.getItem('velcro_user_email') || '').trim();
   const list = document.getElementById('history-list');
+  if (!refToken()) {
+    setHistoryFiltersVisible(false);
+    renderVerify(HISTORY_VERIFY);
+    return;
+  }
+  setHistoryFiltersVisible(true);
 
   if (list) {
     list.innerHTML = `
@@ -326,7 +343,13 @@ async function showHistoryModal() {
   }
 
   try {
-    const res = await fetch(`${API_BASE}/api/transactions?email=${encodeURIComponent(email)}`);
+    const res = await fetch(`${API_BASE}/api/transactions?email=${encodeURIComponent(email)}`, { headers: { 'X-Ref-Token': refToken() } });
+    if (res.status === 401) {
+      clearRefToken();
+      setHistoryFiltersVisible(false);
+      renderVerify(HISTORY_VERIFY);
+      return;
+    }
     if (!res.ok) {
       const errPayload = await res.json().catch(() => ({}));
       throw new Error(errPayload.message || `Server returned ${res.status}`);
@@ -346,7 +369,7 @@ async function showHistoryModal() {
           </div>
           <p class="text-sm font-semibold text-gray-800 dark:text-gray-200">Unable to load order history</p>
           <p class="text-xs text-gray-400 max-w-xs">${typeof escapeHtml === 'function' ? escapeHtml(err.message || 'Please check your connection and try again.') : (err.message || 'Error')}</p>
-          <button type="button" onclick="showHistoryModal()" class="mt-1 px-4 py-2 rounded-xl bg-velcro-green hover:bg-velcro-green-dark text-velcro-navy text-xs font-bold transition-colors">
+          <button type="button" onclick="loadHistory()" class="mt-1 px-4 py-2 rounded-xl bg-velcro-green hover:bg-velcro-green-dark text-velcro-navy text-xs font-bold transition-colors">
             Try again
           </button>
         </div>

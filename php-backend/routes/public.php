@@ -837,10 +837,12 @@ function registerPublicRoutes(Router $router): void
     });
 
     $router->get('/api/transactions', function () {
-        $email = query('email');
+        $email = strtolower(trim((string) query('email')));
         if (!$email) {
             jsonResponse(successResponse([]));
         }
+        // Order history needs the emailed-code token (the same one Rewards uses), so an email alone shows nothing.
+        requireReferralAuth($email);
         repairOrderCurrencies();
         $type = query('type');
         $country = query('country');
@@ -849,7 +851,7 @@ function registerPublicRoutes(Router $router): void
         $offset = max(0, (int) query('offset', 0));
 
         $where = ['email = :email'];
-        $params = ['email' => strtolower(trim($email))];
+        $params = ['email' => $email];
         if ($type) {
             $where[] = 'type = :type';
             $params['type'] = $type;
@@ -917,9 +919,7 @@ function registerPublicRoutes(Router $router): void
                     } catch (Throwable $e) {}
                 }
 
-                // The email is not verified, so anyone can query any email here.
                 // Return only what the history UI needs: no raw provider payload, masked bank account.
-                // ponytail: real fix is email-OTP login; until then this list is enumerable by email.
                 $row['meta'] = array_filter([
                     'chain' => $meta['chain'] ?? null,
                     'network' => $meta['network'] ?? null,
