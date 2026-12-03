@@ -1078,6 +1078,8 @@ function registerHostfiRoutes(Router $router): void
         if ($email !== '' && (($problem = isSuspiciousEmail($email)) !== null)) {
             jsonResponse(errorResponse($problem), 400);
         }
+        // Which step is running, so a failure says what went wrong instead of always blaming the address.
+        $step = "{$symbol} selling is not available right now";
         try {
             $asset = hostfiApi()->walletAsset($symbol);
             if (!in_array($network, HostfiApiClient::depositNetworks($asset), true)) {
@@ -1095,6 +1097,7 @@ function registerHostfiRoutes(Router $router): void
             if ($amount > 0 && $amount * $quote['ngn_per_unit'] <= HOSTFI_PAYOUT_FEE_NGN) {
                 jsonResponse(errorResponse('This amount is too small to sell'), 400);
             }
+            $step = 'Could not check your bank account';
             $bank = hostfiApi()->matchBank((string) body($b, 'bankCode', ''), (string) body($b, 'bankName', ''));
             if (!$bank) {
                 jsonResponse(errorResponse('This bank is not supported for this coin yet'), 400);
@@ -1106,6 +1109,7 @@ function registerHostfiRoutes(Router $router): void
                 jsonResponse(errorResponse('Could not verify this bank account'), 400);
             }
 
+            $step = 'Could not create your deposit address';
             $reference = 'hf_' . bin2hex(random_bytes(10));
             $addr = hostfiApi()->createDepositAddress((string) $asset['id'], $reference, $network);
             if (empty($addr['address'])) {
@@ -1150,6 +1154,7 @@ function registerHostfiRoutes(Router $router): void
                 ] + ($store ? ['fee_percent' => $fee, 'store' => $store['merchant']['slug']] : (body($b, 'store') ? ['store' => strtolower(trim((string) body($b, 'store')))] : []))]), // store orders keep their fee (ours + markup) for the payout
             ] + ($store ? storeOrderFields($store, hostfiFee()) : referralFieldsFor(body($b, 'ref'), $email));
 
+            $step = 'Could not save your order';
             Database::insert('transactions', $txRecord);
 
             if ($email !== '') {
@@ -1174,8 +1179,11 @@ function registerHostfiRoutes(Router $router): void
                 'rate' => $quote['ngn_per_unit'],
             ]));
         } catch (Throwable $e) {
-            error_log('[HostFi] sell failed: ' . $e->getMessage());
-            jsonResponse(errorResponse('Could not create your deposit address. Please try again.'), 502);
+            error_log("[HostFi] sell failed ({$step}): " . $e->getMessage());
+            // Admin → Audit Logs shows the real reason; the server error log may not be easy to reach.
+            auditLog('HOSTFI_SELL_FAILED', ['step' => $step, 'symbol' => $symbol, 'network' => $network, 'error' => $e->getMessage()]);
+            // publicError hides database details but passes HostFi's own message through.
+            jsonResponse(errorResponse(rtrim($step . ': ' . publicError($e), '.') . '. Please try again.'), 502);
         }
     });
 
