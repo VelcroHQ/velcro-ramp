@@ -339,6 +339,25 @@ try {
     $mock_('/__test/set', ['empty_addresses' => false]);
     $resetLimits();
 
+    // ── HostFi's id can't be looked up ("Sub address not found"), our customId can ──
+    $mock_('/__test/set', ['identifier_lookup' => true]);
+    [$code, $res] = $sellBtc();
+    $idRef = (string) ($res['data']['reference'] ?? '');
+    check($code === 200 && ($res['data']['address'] ?? '') === 'ADDR_' . $idRef,
+        'address lookup by HostFi id fails: read back by our customId and still issued');
+    $mock_('/__test/set', ['identifier_lookup' => false]);
+    $resetLimits();
+
+    // ── HostFi refuses the create call itself: Audit Logs say so, with HostFi's words ──
+    $mock_('/__test/set', ['refuse_addresses' => true]);
+    [$code, $res] = $sellBtc();
+    $failEntry = json_decode((string) $pdo->query("SELECT details FROM audit_logs WHERE action = 'HOSTFI_SELL_FAILED' ORDER BY id DESC LIMIT 1")->fetchColumn(), true) ?: [];
+    $err = (string) ($failEntry['error'] ?? '');
+    check($code >= 400 && str_contains($err, 'refused to create the address (POST') && str_contains($err, 'Sub address not found'),
+        'create refused: Audit Logs name the failing call and HostFi\'s error');
+    $mock_('/__test/set', ['refuse_addresses' => false]);
+    $resetLimits();
+
     // ── Any amount: no amount on the order, the payout follows what arrives ──
     [$code, $res] = $app_('POST', '/api/hostfi/sell', ['asset' => 'BTC', 'network' => 'BTC', 'bankCode' => '100004', 'bankName' => 'OPay', 'accountNumber' => '0123456789']);
     $openRef = (string) ($res['data']['reference'] ?? '');

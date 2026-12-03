@@ -104,8 +104,22 @@ switch (true) {
         if (!empty($state['empty_addresses'])) {
             $respond(200, ['address' => new stdClass(), 'identifier' => $body['customId']]);
         }
+        // refuse_addresses: HostFi rejects the create call.
+        if (!empty($state['refuse_addresses'])) {
+            $respond(404, ['code' => 'NOT_FOUND', 'message' => 'Sub address not found']);
+        }
+        // identifier_lookup: no address yet, and the returned id can't be looked up; only our customId can.
+        if (!empty($state['identifier_lookup'])) {
+            $respond(200, ['id' => 'job-' . $body['customId'], 'address' => null, 'identifier' => $body['customId']]);
+        }
         // async_addresses: answer before the address exists, like HostFi's background generation.
         $respond(200, ['id' => 'addr-' . $body['customId'], 'address' => empty($state['async_addresses']) ? 'ADDR_' . $body['customId'] : null, 'network' => $body['network'], 'memo' => null, 'identifier' => $body['customId']]);
+
+    case $method === 'GET' && preg_match('#^/v1/collections/crypto/addresses/job-(.+)$#', $path) === 1:
+        $respond(404, ['code' => 'NOT_FOUND', 'message' => 'Sub address not found']);
+
+    case $method === 'GET' && !empty($state['identifier_lookup']) && preg_match('#^/v1/collections/crypto/addresses/(hfb?_[0-9a-f]+)$#', $path, $m) === 1:
+        $respond(200, ['id' => 'addr-' . $m[1], 'address' => 'ADDR_' . $m[1], 'network' => 'BTC', 'memo' => null, 'identifier' => $m[1]]);
 
     case $method === 'GET' && preg_match('#^/v1/collections/crypto/addresses/addr-(.+)$#', $path, $m) === 1:
         $respond(200, ['id' => 'addr-' . $m[1], 'address' => 'ADDR_' . $m[1], 'network' => 'BTC', 'memo' => null, 'identifier' => $m[1]]);
