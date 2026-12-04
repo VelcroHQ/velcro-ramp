@@ -15,11 +15,11 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>Velcro Private Admin | Insights</title>
+    <title>Velcro Admin</title>
     <link rel="icon" type="image/png" href="velcro_favicon.png">
     <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="admin.css?v=15">
+    <link rel="stylesheet" href="admin.css?v=16">
 </head>
 
 <body>
@@ -28,14 +28,14 @@
     <div id="auth-overlay">
         <div class="auth-card">
             <img src="velcro_logo.png" alt="Velcro">
-            <h2>Admin Login</h2>
-            <p>Enter your secure credentials to manage the platform.</p>
+            <h2>Velcro admin</h2>
+            <p>Sign in with the admin password.</p>
             <form id="admin-login-form" onsubmit="event.preventDefault(); authenticate();" style="width: 100%;">
                 <input type="text" id="admin-user" name="username" value="goat-admin" autocomplete="username" style="display:none;" tabindex="-1" aria-hidden="true">
                 <input type="password" id="admin-pass" name="password" autocomplete="current-password" placeholder="Password" autofocus>
-                <button type="submit" class="btn-primary">Sign In</button>
+                <button type="submit" class="btn-primary">Sign in</button>
             </form>
-            <p id="auth-error" style="color: var(--failed); margin-top: 15px; display: none;">Invalid credentials. Try again.</p>
+            <p id="auth-error" style="color: var(--failed); margin-top: 15px; display: none;">Wrong password. Try again.</p>
         </div>
     </div>
 
@@ -2120,6 +2120,6 @@
         </div>
     </div>
 
-    <script src="admin.js?v=31"></script>
+    <script src="admin.js?v=32"></script>
 </body>
 </html>

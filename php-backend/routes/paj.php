@@ -199,6 +199,7 @@ function registerPajRoutes(Router $router): void
             }
         }
         screenNewOrder((string) $email, (string) $recipient); // blocklist, Velcro's own emails, unpaid-order cap
+        enforceOrderLimits((float) $fiatAmount, null); // the admin's largest buy, in naira
         try {
             $totalInputAmount = (float) $fiatAmount;
             $feePercent = getPajFee() + ($store['markup'] ?? 0.0);
@@ -307,6 +308,10 @@ function registerPajRoutes(Router $router): void
             }
         }
         screenNewOrder((string) $email, null, (string) $accountNumber); // blocklist, Velcro's own emails, unpaid-order cap
+        // The admin's largest sell, in dollars at PAJ's rate (PAJ's own minimums apply below that).
+        if (function_exists('referralUsdNgnRate')) {
+            enforceOrderLimits(null, (float) $fiatAmount / max(1.0, referralUsdNgnRate()), false);
+        }
         try {
             $feePercent = getPajFee() + ($store['markup'] ?? 0.0);
             // Fee is always computed server-side; never accept it from the request.

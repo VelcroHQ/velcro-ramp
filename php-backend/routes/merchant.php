@@ -1484,6 +1484,18 @@ function registerMerchantRoutes(Router $router): void
             );
         } catch (\Throwable $e) {}
 
+        // Merchants who signed up before fake emails were blocked: flag throwaway inboxes and blocked
+        // emails or domains (list lookups only, so this page never waits on DNS).
+        $blockedEmails = array_map('strtolower', adminBlocklist('blocked_emails'));
+        $blockedDomains = array_map('strtolower', adminBlocklist('blocked_email_domains'));
+        foreach ($rows as &$row) {
+            $email = strtolower((string) ($row['email'] ?? ''));
+            $domain = (string) substr((string) strrchr($email, '@'), 1);
+            $row['email_flag'] = in_array($email, $blockedEmails, true) || in_array($domain, $blockedDomains, true) ? 'blocked'
+                : (isDisposableDomain($domain) ? 'temporary' : null);
+        }
+        unset($row);
+
         jsonResponse([
             'merchants' => $rows,
             'domain_requests' => $domainRequests,

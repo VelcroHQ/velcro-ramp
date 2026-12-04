@@ -562,6 +562,12 @@ function registerPublicRoutes(Router $router): void
         if ($isOnramp && !$switchCountry['buy']) {
             jsonResponse(errorResponse("{$switchCountry['currency']} isn't available for bank to crypto yet. You can still send crypto and get paid in {$switchCountry['currency']}."), 400);
         }
+        // The admin's limits: naira for Nigerian buys; dollars for stablecoin sells (other coins have
+        // no dollar amount here, Switch's own limits apply to them).
+        enforceOrderLimits(
+            $isOnramp && $country === 'NG' && !body($body, 'exact_output') ? (float) $amount : null,
+            !$isOnramp && in_array($assetSymbol, STABLECOINS, true) ? (float) $amount : null
+        );
         $initiateChannel = switchChannel($country, (string) body($body, 'channel', ''));
 
         // Mobile money buys charge the buyer's own wallet, so Switch needs the number and network to bill.

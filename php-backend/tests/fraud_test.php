@@ -135,6 +135,20 @@ try {
     [$code] = $buy('real.person@gmail.com', 'H8UekPGwePSmQ3ttuYGPU1szyFfjZR4N53rymSFwpLPm');
     check($code !== 400, 'a normal Gmail address still gets through');
 
+    // The admin's limits hold even when the API is called directly (defaults: ₦1,000,000 buy, $1–$10,000 sell).
+    [$code, $res] = $app_('POST', '/api/initiate', ['direction' => 'ONRAMP', 'amount' => 2500000, 'country' => 'NG', 'asset' => 'solana:usdt',
+        'email' => 'big.buyer@gmail.com', 'beneficiary' => ['wallet_address' => 'Bv1qN7a9oP6s5kM3jH2gF8dS4aZ1xC7vB9nM5qW3eR2t']]);
+    check($code === 400 && str_contains((string) ($res['message'] ?? ''), '₦1,000,000'), 'a ₦2,500,000 buy is refused by the server (largest buy ₦1,000,000)');
+    [$code, $res] = $app_('POST', '/api/initiate', ['direction' => 'OFFRAMP', 'amount' => 25000, 'country' => 'NG', 'asset' => 'solana:usdt',
+        'email' => 'big.seller@gmail.com', 'beneficiary' => ['account_number' => '2233445566', 'bank_code' => '100004', 'holder_name' => 'Test']]);
+    check($code === 400 && str_contains((string) ($res['message'] ?? ''), '$10,000'), 'a 25,000 USDT sell is refused by the server (largest sell $10,000)');
+    [$code, $res] = $app_('POST', '/api/initiate', ['direction' => 'OFFRAMP', 'amount' => 0.5, 'country' => 'NG', 'asset' => 'solana:usdc',
+        'email' => 'tiny.seller@gmail.com', 'beneficiary' => ['account_number' => '3344556677', 'bank_code' => '100004', 'holder_name' => 'Test']]);
+    check($code === 400 && str_contains((string) ($res['message'] ?? ''), 'minimum'), 'a 0.5 USDC sell is refused (smallest sell $1)');
+    [$code, $res] = $app_('POST', '/api/initiate', ['direction' => 'ONRAMP', 'amount' => 900000, 'country' => 'NG', 'asset' => 'solana:usdt',
+        'email' => 'normal.buyer@gmail.com', 'beneficiary' => ['wallet_address' => 'Cw2rO8b0pQ7t6lN4kI3hG9eT5bA2yD8wC0oN6rX4fS3u']]);
+    check(!str_contains((string) ($res['message'] ?? ''), 'per order'), 'a ₦900,000 buy is within the limit');
+
     // Merchant sign-up with Velcro's own address.
     [$code, $res] = $app_('POST', '/api/merchant/auth/signup/code', ['email' => 'support@usevelcro.com']);
     check($code === 400 && str_contains((string) ($res['message'] ?? ''), 'own business email'), 'a merchant cannot sign up as support@usevelcro.com');

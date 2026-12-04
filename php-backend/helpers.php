@@ -303,6 +303,34 @@ function adminBlocklist(string $key): array
 
 const BLOCKED_CUSTOMER_MESSAGE = "We can't take this order. If you think that's a mistake, contact support@usevelcro.com.";
 const MAX_OPEN_ORDERS = 3; // unpaid orders one email or wallet can have at once
+const STABLECOINS = ['USDT', 'USDC', 'CUSD', 'PYUSD', 'DAI', 'USDE', 'FDUSD', 'TUSD', 'USDS', 'USDG'];
+
+/**
+ * The admin's order limits (Settings → Fees and limits), checked on the server too: the site checks
+ * them first, but the API can be called directly. $buyNgn is the naira paid for a Nigerian bank-to-
+ * crypto order; $sellUsd the dollar value of a crypto-to-bank order when it's known. Ends the request
+ * when an amount is outside the limits.
+ */
+function enforceOrderLimits(?float $buyNgn, ?float $sellUsd, bool $checkSellMin = true): void
+{
+    $s = loadSettings();
+    if ($buyNgn !== null) {
+        $max = (float) ($s['buy_max_limit'] ?? 1000000);
+        if ($buyNgn > $max) {
+            jsonResponse(errorResponse('The maximum per order is ₦' . number_format($max) . '.'), 400);
+        }
+    }
+    if ($sellUsd !== null) {
+        $min = (float) ($s['sell_min_limit'] ?? 1);
+        $max = (float) ($s['sell_max_limit'] ?? 10000);
+        if ($sellUsd > $max) {
+            jsonResponse(errorResponse('The maximum per order is $' . number_format($max) . '.'), 400);
+        }
+        if ($checkSellMin && $sellUsd > 0 && $sellUsd < $min) {
+            jsonResponse(errorResponse('The minimum per order is $' . rtrim(rtrim(number_format($min, 2), '0'), '.') . '.'), 400);
+        }
+    }
+}
 
 /**
  * Checks before a new order is created. Ends the request when the email is Velcro's own, the email,

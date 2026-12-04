@@ -2582,3 +2582,7 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; margin: 0
     .blocklist-grid { grid-template-columns: 1fr; }
     .modal-block-row { flex-direction: column; align-items: stretch; }
 }
+
+/* Refresh, part 6: merchants with a throwaway or blocked email. */
+.email-flag { display: inline-block; margin-top: 4px; padding: 2px 7px; border-radius: 6px; background: rgba(229, 72, 77, 0.1); color: #c0362c; font-size: 10.5px; font-weight: 700; white-space: nowrap; vertical-align: middle; }
+.dark .email-flag { color: #ff9b97; }

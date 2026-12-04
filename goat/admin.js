@@ -143,7 +143,7 @@ function authenticate() {
         .then(async res => {
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                const msg = data.error || (res.status === 401 ? 'Incorrect access key. Access denied.' : `server returned ${res.status}`);
+                const msg = res.status === 401 ? 'Wrong password. Try again.' : (data.error || `server returned ${res.status}`);
                 return Promise.reject(new Error(msg));
             }
             return data;
@@ -156,9 +156,7 @@ function authenticate() {
             fetchData();
         })
         .catch(err => {
-            errEl.innerText = err.message === 'denied'
-                ? 'Incorrect access key. Access denied.'
-                : (err.message.startsWith('Too many') || err.message.startsWith('Incorrect') ? err.message : 'Unable to connect to server: ' + err.message);
+            errEl.innerText = err.message.startsWith('Too many') || err.message.startsWith('Wrong') ? err.message : "Couldn't reach the server: " + err.message;
             errEl.style.display = 'block';
         });
 }
@@ -2722,6 +2720,13 @@ function updateMerchantStats() {
     }
 }
 
+// Signed up before fake emails were blocked, or blocked since: worth rejecting.
+function emailFlagBadge(flag) {
+    if (flag === 'temporary') return '<span class="email-flag" title="This address is from a throwaway-inbox service">Temporary email</span>';
+    if (flag === 'blocked') return '<span class="email-flag" title="This email or its domain is on your blocked list">Blocked email</span>';
+    return '';
+}
+
 function renderMerchants(rows) {
     updateMerchantStats();
     filterMerchantsList();
@@ -2784,6 +2789,7 @@ function renderMerchantsTable(rows) {
                         <b style="font-size: 13px; display: block; word-break: break-word;">${storeName}</b>
                         ${linkHtml}
                         <div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">${escapeHtml(m.email)}</div>
+                        ${emailFlagBadge(m.email_flag)}
                     </div>
                 </div>
             </td>
@@ -2835,7 +2841,7 @@ function openMerchantDetailModal(id) {
         avatar.textContent = initial;
     }
     document.getElementById('md-store-name').textContent = storeName;
-    document.getElementById('md-email').textContent = m.email || '—';
+    document.getElementById('md-email').innerHTML = `${escapeHtml(m.email || '—')} ${emailFlagBadge(m.email_flag)}`;
     const statusPill = document.getElementById('md-status-pill');
     if (statusPill) {
         statusPill.className = `status-pill ${String(m.status).toLowerCase()}`;
