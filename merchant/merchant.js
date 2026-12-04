@@ -555,8 +555,8 @@ function getOrderProvider(o) {
 
 function getOrderStepNumber(status) {
   const s = String(status || '').toUpperCase();
-  if (['COMPLETED', 'FAILED', 'EXPIRED', 'CANCELLED'].includes(s)) return 4;
-  if (['PROCESSING', 'REVIEW'].includes(s)) return 3;
+  if (['COMPLETED', 'FAILED', 'EXPIRED', 'CANCELLED', 'REVERSED'].includes(s)) return 4;
+  if (['PROCESSING', 'REVIEW', 'SCHEDULED', 'BLOCKED'].includes(s)) return 3;
   if (['DETECTED', 'CONFIRMED', 'RECEIVED', 'VERIFIED'].includes(s)) return 2;
   return 1;
 }
@@ -764,7 +764,7 @@ function orderTimelineHtml(o) {
   const step = getOrderStepNumber(status);
   const prov = getOrderProvider(o);
   const done = status === 'COMPLETED';
-  const isFailed = ['FAILED', 'EXPIRED', 'CANCELLED'].includes(status);
+  const isFailed = ['FAILED', 'EXPIRED', 'CANCELLED', 'REVERSED'].includes(status);
   const net = getOrderNetworkLabel(o);
 
   const step1State = step >= 1 ? 'is-done' : 'is-pending';
@@ -800,10 +800,14 @@ function orderTimelineHtml(o) {
   let step3State = 'is-pending';
   let step3Title = isBuy ? `Sending ${esc(o.coin)}` : 'Paying Naira to bank';
   let step3Desc = '';
-  if (status === 'REVIEW') {
+  if (status === 'REVIEW' || status === 'BLOCKED') {
     step3State = 'is-warn';
     step3Title = 'Compliance review';
     step3Desc = 'Order held under safety review. Funds are protected and will settle shortly.';
+  } else if (status === 'SCHEDULED') {
+    step3State = 'is-active';
+    step3Title = 'Payout queued';
+    step3Desc = 'Delayed by the payout partner. It will settle on its own; nothing to do.';
   } else if (step === 3) {
     step3State = 'is-active';
     if (isBuy) {
@@ -838,7 +842,9 @@ function orderTimelineHtml(o) {
   } else if (isFailed) {
     step4State = 'is-bad';
     step4Title = `Order ${status.toLowerCase()}`;
-    step4Desc = status === 'EXPIRED' ? 'Payment window expired before deposit arrived' : 'Order was cancelled or failed.';
+    step4Desc = status === 'EXPIRED' ? 'Payment window expired before deposit arrived'
+      : status === 'REVERSED' ? "The customer's bank sent the payout back. Velcro's team will pay it again or refund them."
+      : 'Order was cancelled or failed.';
   }
 
   const checkIco = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;

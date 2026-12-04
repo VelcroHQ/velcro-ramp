@@ -195,7 +195,9 @@ function renderHistoryList(txs) {
     CANCELLED: 'bg-gray-100 text-gray-600 dark:bg-slate-800 dark:text-gray-300 [&>i]:bg-gray-400',
     EXPIRED: 'bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300 [&>i]:bg-orange-500',
   };
-  const statusGroup = { PENDING: 'AWAITING_DEPOSIT', INITIATED: 'AWAITING_DEPOSIT', INIT: 'AWAITING_DEPOSIT', DETECTED: 'PROCESSING', CONFIRMED: 'PROCESSING', RECEIVED: 'PROCESSING', VERIFIED: 'PROCESSING', PAID: 'PROCESSING' };
+  // Plain words for the payment partner's own statuses.
+  const statusWords = { SCHEDULED: 'Delayed', BLOCKED: 'On hold', REVERSED: 'Returned' };
+  const statusGroup = { PENDING: 'AWAITING_DEPOSIT', INITIATED: 'AWAITING_DEPOSIT', INIT: 'AWAITING_DEPOSIT', DETECTED: 'PROCESSING', CONFIRMED: 'PROCESSING', RECEIVED: 'PROCESSING', VERIFIED: 'PROCESSING', PAID: 'PROCESSING', SCHEDULED: 'PROCESSING', BLOCKED: 'AWAITING_DEPOSIT', REVERSED: 'FAILED' };
 
   // Group orders under Today / Yesterday / date headers.
   const dayKey = d => d.toDateString();
@@ -206,7 +208,7 @@ function renderHistoryList(txs) {
   list.innerHTML = txs.map(tx => {
     const status = String(tx.status || 'PENDING').toUpperCase();
     const statusClass = statusStyles[statusGroup[status] || status] || statusStyles.AWAITING_DEPOSIT;
-    const statusText = status.charAt(0) + status.slice(1).toLowerCase().replace(/_/g, ' ');
+    const statusText = statusWords[status] || (status.charAt(0) + status.slice(1).toLowerCase().replace(/_/g, ' '));
     // MySQL "YYYY-MM-DD HH:MM:SS" isn't parsed by Safari; the "T" form is.
     const when = new Date(String(tx.created_at || '').replace(' ', 'T'));
     const valid = !isNaN(when);

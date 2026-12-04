@@ -414,6 +414,9 @@ tbody tr:hover {
 .failed { background: #fef2f2; color: #dc2626; }
 .cancelled { background: #f3f4f6; color: #4b5563; }
 .expired { background: #fff7ed; color: #c2410c; }
+.scheduled { background: #eef2ff; color: #4338ca; }
+.status-pill.blocked { background: #f5f3ff; color: #6d28d9; }
+.reversed { background: #fef2f2; color: #991b1b; }
 .approved { background: rgba(168, 207, 69, 0.16); color: #5f7d17; }
 .sending { background: #f0f9ff; color: #0369a1; }
 .sent { background: rgba(168, 207, 69, 0.16); color: #5f7d17; }
@@ -803,6 +806,9 @@ tbody tr:hover {
 .dark .failed { background: rgba(239, 68, 68, 0.15); color: #f87171; }
 .dark .cancelled { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; }
 .dark .expired { background: rgba(249, 115, 22, 0.15); color: #fdba74; }
+.dark .scheduled { background: rgba(99, 102, 241, 0.15); color: #a5b4fc; }
+.dark .status-pill.blocked { background: rgba(139, 92, 246, 0.15); color: #c4b5fd; }
+.dark .reversed { background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
 .dark .approved { background: rgba(168, 207, 69, 0.15); color: #c4e860; }
 .dark .sending { background: rgba(14, 165, 233, 0.15); color: #7dd3fc; }
 .dark .sent { background: rgba(168, 207, 69, 0.15); color: #c4e860; }

@@ -908,7 +908,7 @@ async function hostfiSellNetworks(symbol) {
 const PAJ_MINTS = { SOL: 'So11111111111111111111111111111111111111112' };
 const WAITING_STATUSES = ['AWAITING_DEPOSIT', 'PENDING', 'INITIATED'];
 const RECEIVED_STATUSES = ['DETECTED', 'RECEIVED', 'VERIFIED', 'CONFIRMED', 'PROCESSING', 'COMPLETED'];
-const ENDED_STATUSES = ['FAILED', 'CANCELLED', 'EXPIRED'];
+const ENDED_STATUSES = ['FAILED', 'CANCELLED', 'EXPIRED', 'REVERSED'];
 let checkout = null;
 let pollTimer = null;
 let expiryTimer = null;

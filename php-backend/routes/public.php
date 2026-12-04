@@ -622,6 +622,8 @@ function registerPublicRoutes(Router $router): void
                 'exact_output' => body($body, 'exact_output'),
                 'callback_url' => $callbackUrl,
                 'wallet_address' => $walletAddress,
+                // A deposit that fails or expires (wrong coin, paid too late) comes back to our fee wallet on that chain.
+                'refund_address' => $direction === 'OFFRAMP' ? (refundAddressForAsset($asset) ?: null) : null,
             ] + ($store ? ['developer_fee' => $fee] : []));
         } catch (Throwable $e) {
             // The provider's reason goes to Admin → Audit Logs; the customer gets a plain message.
@@ -898,7 +900,7 @@ function registerPublicRoutes(Router $router): void
             $polledCount = 0;
             foreach ($rows as &$row) {
                 $st = strtoupper((string)($row['status'] ?? ''));
-                if (!in_array($st, ['COMPLETED', 'FAILED', 'CANCELLED', 'EXPIRED'], true)) {
+                if (!in_array($st, FINAL_STATUSES, true)) {
                     $createdAt = !empty($row['created_at']) ? strtotime($row['created_at']) : 0;
                     $ageSeconds = $now - $createdAt;
 
@@ -995,7 +997,7 @@ function registerPublicRoutes(Router $router): void
                         error_log('[HostFi] Reconcile failed for ' . $row['reference'] . ': ' . $e->getMessage());
                     }
                 }
-            } elseif (!in_array($currentStatus, ['COMPLETED', 'FAILED', 'CANCELLED', 'EXPIRED'], true)) {
+            } elseif (!in_array($currentStatus, FINAL_STATUSES, true)) {
                 if (($row['channel'] ?? '') === 'PAJ') {
                     if (pajApi()->isConfigured()) {
                         try {

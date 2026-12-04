@@ -135,6 +135,8 @@ function adminAttentionCounts(): array
         'hostfi_buys' => $count("SELECT COUNT(*) AS n FROM `hostfi_buys` WHERE `status` IN ('REVIEW', 'SEND_FAILED', 'SEND_UNCERTAIN', 'SWAP_PENDING', 'RECEIVED')"),
         // The customer was emailed a "paid" receipt but the order isn't completed: check it and contact them.
         'receipt_mismatch' => $count("SELECT COUNT(*) AS n FROM `transactions` WHERE `receipt_sent_at` IS NOT NULL AND `status` <> 'COMPLETED'"),
+        // Held for a compliance check, or the payout bounced: the admin has to step in.
+        'held_orders' => $count("SELECT COUNT(*) AS n FROM `transactions` WHERE `status` IN ('" . implode("','", ATTENTION_STATUSES) . "')"),
     ];
 }
 
@@ -459,7 +461,7 @@ function registerAdminRoutes(Router $router): void
     $router->post('/api/admin/sync-all-statuses', function () {
         requireAdminAuth();
         try {
-            $pendingStatuses = ['PENDING', 'AWAITING_DEPOSIT', 'DETECTED', 'PROCESSING', 'INITIATED', 'CONFIRMED', 'RECEIVED', 'VERIFIED'];
+            $pendingStatuses = POLLABLE_STATUSES;
             $placeholders = implode(',', array_fill(0, count($pendingStatuses), '?'));
             $rows = Database::safeSelect("SELECT * FROM `transactions` WHERE `status` IN ({$placeholders}) ORDER BY `created_at` DESC LIMIT 100", $pendingStatuses, []);
             $synced = [];
@@ -900,7 +902,8 @@ function registerAdminRoutes(Router $router): void
             if ($tx === null) {
                 jsonResponse(['success' => false, 'error' => 'Transaction not found'], 404);
             }
-            if (in_array($tx['status'], FINAL_STATUSES, true)) {
+            // A reversed order can still be re-checked by hand: the provider may pay it out again.
+            if (in_array($tx['status'], FINAL_STATUSES, true) && !in_array($tx['status'], ATTENTION_STATUSES, true)) {
                 jsonResponse(['success' => true, 'message' => 'Transaction already in final state', 'status' => $tx['status'], 'transaction' => $tx]);
             }
             pollSingleTransaction($tx);
@@ -1107,7 +1110,7 @@ function registerAdminRoutes(Router $router): void
                 $explorerUrl = buildExplorerUrl($hash, $tx['asset'] ?? null);
             }
 
-            $allowedStatuses = ['PENDING', 'AWAITING_DEPOSIT', 'DETECTED', 'PROCESSING', 'INITIATED', 'CONFIRMED', 'COMPLETED', 'FAILED', 'CANCELLED', 'EXPIRED'];
+            $allowedStatuses = ['PENDING', 'AWAITING_DEPOSIT', 'DETECTED', 'PROCESSING', 'INITIATED', 'CONFIRMED', 'SCHEDULED', 'BLOCKED', 'COMPLETED', 'FAILED', 'REVERSED', 'CANCELLED', 'EXPIRED'];
             $statusToSet = null;
             if ($newStatus !== '' && in_array($newStatus, $allowedStatuses, true)) {
                 $statusToSet = $newStatus;

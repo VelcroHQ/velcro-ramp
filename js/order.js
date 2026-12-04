@@ -894,6 +894,17 @@ function showHostfiStepDetail(type, progress) {
   if (working) setStepDetail(document.getElementById(prefix + 'status-3'), working, isBuy && p.payout === 'sent' ? p.explorer_url : null);
 }
 
+// What the customer sees while the payment partner holds or returns an order (never the partner's name).
+const HELD_STATUS_NOTES = {
+  SCHEDULED: type => type === 'sell'
+    ? 'Your payout is queued and will reach your account shortly. No action needed.'
+    : 'Your crypto is queued and will reach your wallet shortly. No action needed.',
+  BLOCKED: () => "On hold for a routine security check. We'll email you, or chat with support to speed it up.",
+  REVERSED: type => type === 'sell'
+    ? "Your bank sent the payout back. Chat with support and we'll pay it again or refund you."
+    : "The transfer came back. Chat with support and we'll sort it out.",
+};
+
 // Detail line under a step's title, with an optional "View on explorer" link.
 function setStepDetail(stepEl, text, link = null) {
   const title = stepEl?.querySelector('.text-sm');
@@ -927,6 +938,7 @@ function setStepTitle(stepEl, text) {
 function startStatusPoll(reference, type = 'buy', statusUrl = `/api/status?reference=${encodeURIComponent(reference)}`) {
   let reviewNotified = false;
   let inFlight = false; // payment in and being worked on: check often so no step is skipped
+  let statusOnHold = false;
   document.querySelectorAll('.hostfi-step-detail').forEach(el => el.remove());
   document.querySelectorAll('[data-original-title]').forEach(t => {
     t.firstChild.textContent = t.dataset.originalTitle;
@@ -953,11 +965,17 @@ function startStatusPoll(reference, type = 'buy', statusUrl = `/api/status?refer
         const data = payload.data || {};
         const status = data.status || payload.status;
         updateStatusUI(status, type);
+        if (HELD_STATUS_NOTES[status]) {
+          const prefix = type === 'sell' ? '' : 'b';
+          setStepDetail(document.getElementById(prefix + (status === 'REVERSED' ? 'status-4' : 'status-3')), HELD_STATUS_NOTES[status](type));
+          if (status !== 'SCHEDULED') document.getElementById(type + '-support-hint')?.classList.remove('hidden');
+        }
         if (type === 'sell' && Array.isArray(data.hostfi_progress)) applyHostfiProgress(reference, data.hostfi_progress);
         // HostFi buys send by themselves; the Switch "Confirm" button means nothing for them.
         if (type === 'buy' && Array.isArray(data.hostfi_progress)) document.getElementById('bstatus-3-confirm')?.classList.add('hidden');
         if (Array.isArray(data.hostfi_progress)) showHostfiStepDetail(type, data.hostfi_progress);
         inFlight = ['DETECTED', 'CONFIRMED', 'RECEIVED', 'VERIFIED', 'PROCESSING'].includes(status);
+        statusOnHold = status === 'SCHEDULED' || status === 'BLOCKED';
         if (status === 'REVIEW' && !reviewNotified) {
           reviewNotified = true;
           showToast("Your deposit needs a quick manual check. We'll email you once it's paid.", 'info');
@@ -1001,10 +1019,11 @@ function startStatusPoll(reference, type = 'buy', statusUrl = `/api/status?refer
           }
         }
 
-        if (status === 'COMPLETED' || status === 'FAILED' || status === 'CANCELLED') {
+        if (status === 'COMPLETED' || status === 'FAILED' || status === 'CANCELLED' || status === 'REVERSED') {
           activePollReference = null;
           activePollType = null;
           if (statusPollInterval) { clearTimeout(statusPollInterval); statusPollInterval = null; }
+          if (status === 'REVERSED') showToast('Your payout came back. Please chat with support.', 'error');
           if (status === 'COMPLETED') {
             showToast('Transaction Completed Successfully!', 'success');
             const txHash = data.hash || currentTxDetails.hash || '';
@@ -1049,7 +1068,8 @@ function startStatusPoll(reference, type = 'buy', statusUrl = `/api/status?refer
       // HostFi: our own record, cheap to read. Every 3s once a payment is in, so no step is skipped.
       if (inFlight) delay = 3000;
       else if (pollCount > 60) delay = 15000; // still waiting for payment after ~5 minutes
-    } else if (pollCount > 12) delay = 15000;
+    } else if (statusOnHold) delay = 60000; // held or queued: can take hours, no need to ask often
+    else if (pollCount > 12) delay = 15000;
     else if (pollCount > 6) delay = 10000;
     statusPollInterval = setTimeout(doPoll, delay);
   };
@@ -1242,13 +1262,11 @@ function updateStatusUI(status, type, stamp = true) {
   const statusMap = {
     'AWAITING_DEPOSIT': 1, 'PENDING': 1, 'INITIATED': 1,
     'DETECTED': 2, 'CONFIRMED': 2, 'RECEIVED': 2, 'VERIFIED': 2,
-    'PROCESSING': 3, 'REVIEW': 3,
-    'COMPLETED': 4, 'FAILED': 4, 'EXPIRED': 4, 'CANCELLED': 4
+    'PROCESSING': 3, 'REVIEW': 3, 'SCHEDULED': 3, 'BLOCKED': 3,
+    'COMPLETED': 4, 'FAILED': 4, 'EXPIRED': 4, 'CANCELLED': 4, 'REVERSED': 4
   };
   const step = statusMap[status] || 1;
   if (step >= 2) stopOrderHelp(type);
-  const isFailed = status === 'FAILED' || status === 'CANCELLED' || status === 'EXPIRED';
-  const isCompleted = status === 'COMPLETED';
 
   steps.forEach((el, idx) => {
     if (!el) return;

@@ -850,32 +850,56 @@ function getCryptoUsdPrice(string $symbol): float
     return (float) ($prices[$symbol] ?? 0.0);
 }
 
+// Every EVM chain Switch lists: one 0x wallet works on all of them.
+const EVM_NETWORKS = ['ethereum', 'polygon', 'arbitrum', 'optimism', 'base', 'bnb', 'bsc', 'avalanche', 'gnosis', 'monad',
+    'plasma', 'linea', 'mantle', 'hyperevm', 'berachain', 'sonic'];
+
+/** 'evm', 'svm' (Solana), 'tron', or '' for a chain we don't hold a wallet family for. Takes "base:usdc" or "base". */
+function chainFamily(?string $assetOrNetwork): string
+{
+    $network = strtolower(trim(explode(':', (string) $assetOrNetwork)[0] ?? ''));
+    return match (true) {
+        in_array($network, ['solana', 'svm'], true) => 'svm',
+        $network === 'tron' => 'tron',
+        in_array($network, EVM_NETWORKS, true) => 'evm',
+        default => '',
+    };
+}
+
+/** Whether an address has the right shape for its chain family. */
+function isAddressForFamily(string $address, string $family): bool
+{
+    return match ($family) {
+        'evm' => (bool) preg_match('/^0x[0-9a-fA-F]{40}$/', $address),
+        'tron' => (bool) preg_match('/^T[1-9A-HJ-NP-Za-km-z]{33}$/', $address),
+        'svm' => (bool) preg_match('/^[1-9A-HJ-NP-Za-km-z]{32,44}$/', $address),
+        default => false,
+    };
+}
+
 function getDeveloperRecipientForAsset(?string $asset): string
 {
     if ($asset === null || $asset === '') {
         return DEVELOPER_RECIPIENT;
     }
+    return match (chainFamily($asset)) {
+        'svm' => DEVELOPER_RECIPIENT_SVM !== '' ? DEVELOPER_RECIPIENT_SVM : DEVELOPER_RECIPIENT,
+        'tron' => DEVELOPER_RECIPIENT_TRON !== '' ? DEVELOPER_RECIPIENT_TRON : DEVELOPER_RECIPIENT,
+        'evm' => DEVELOPER_RECIPIENT_EVM !== '' ? DEVELOPER_RECIPIENT_EVM : DEVELOPER_RECIPIENT,
+        default => DEVELOPER_RECIPIENT,
+    };
+}
 
-    $network = strtolower(explode(':', $asset)[0] ?? '');
-
-    switch ($network) {
-        case 'solana':
-        case 'svm':
-            return DEVELOPER_RECIPIENT_SVM !== '' ? DEVELOPER_RECIPIENT_SVM : DEVELOPER_RECIPIENT;
-        case 'tron':
-            return DEVELOPER_RECIPIENT_TRON !== '' ? DEVELOPER_RECIPIENT_TRON : DEVELOPER_RECIPIENT;
-        case 'ethereum':
-        case 'polygon':
-        case 'arbitrum':
-        case 'optimism':
-        case 'base':
-        case 'bnb':
-        case 'bsc':
-        case 'avalanche':
-            return DEVELOPER_RECIPIENT_EVM !== '' ? DEVELOPER_RECIPIENT_EVM : DEVELOPER_RECIPIENT;
-        default:
-            return DEVELOPER_RECIPIENT;
-    }
+/**
+ * Where Switch sends back a deposit that failed or expired (e.g. the wrong coin, or paid too late): our own fee
+ * wallet on that chain, so the money isn't lost and the admin can refund the customer. '' when we hold no wallet
+ * of the right kind for that chain, so Switch is never given an address that can't receive there.
+ */
+function refundAddressForAsset(?string $asset): string
+{
+    $family = chainFamily($asset);
+    $address = trim(getDeveloperRecipientForAsset($asset));
+    return $family !== '' && isAddressForFamily($address, $family) ? $address : '';
 }
 
 // ─── OTP ───
@@ -1538,8 +1562,13 @@ function httpRequest(string $method, string $url, array $options = []): array
 
 // ─── Status Mapping ───
 
-const FINAL_STATUSES = ['COMPLETED', 'FAILED', 'CANCELLED', 'EXPIRED'];
-const POLLABLE_STATUSES = ['PENDING', 'AWAITING_DEPOSIT', 'DETECTED', 'PROCESSING', 'INITIATED', 'CONFIRMED', 'RECEIVED', 'VERIFIED'];
+// Switch's extra statuses: SCHEDULED = payout delayed by Switch's liquidity (still coming);
+// BLOCKED = held for a compliance/risk check (Switch may still release it, so it keeps being checked);
+// REVERSED = the payout bounced back (finished: the admin has to sort it out with the customer).
+const FINAL_STATUSES = ['COMPLETED', 'FAILED', 'CANCELLED', 'EXPIRED', 'REVERSED'];
+const POLLABLE_STATUSES = ['PENDING', 'AWAITING_DEPOSIT', 'DETECTED', 'PROCESSING', 'INITIATED', 'CONFIRMED', 'RECEIVED', 'VERIFIED', 'SCHEDULED', 'BLOCKED'];
+// Orders the admin has to act on.
+const ATTENTION_STATUSES = ['BLOCKED', 'REVERSED'];
 
 const PAJ_STATUS_MAP = [
     'INIT' => 'AWAITING_DEPOSIT',
@@ -1881,7 +1910,7 @@ function updateSwitchTransactionFromData(string $reference, array $d): ?array
             $realRate = $realFiat / $realCrypto;
         }
 
-        $srcCurrency = $source['currency'] ?? ($d['asset'] ? (explode(':', (string)$d['asset'])[1] ?? null) : null);
+        $srcCurrency = $source['currency'] ?? (!empty($d['asset']) ? (explode(':', (string)$d['asset'])[1] ?? null) : null);
         $dstCurrency = $destination['currency'] ?? ($currency ?? null);
 
         $params = [
@@ -1951,7 +1980,7 @@ function updateSwitchTransactionFromData(string $reference, array $d): ?array
         }
 
         $srcCurrency = $source['currency'] ?? ($currency ?? null);
-        $dstCurrency = $destination['currency'] ?? ($d['asset'] ? (explode(':', (string)$d['asset'])[1] ?? null) : null);
+        $dstCurrency = $destination['currency'] ?? (!empty($d['asset']) ? (explode(':', (string)$d['asset'])[1] ?? null) : null);
 
         $params = [
             'status' => $normalizedStatus,
@@ -2008,6 +2037,9 @@ function updateSwitchTransactionFromData(string $reference, array $d): ?array
     if ($finalTx && $normalizedStatus === 'FAILED' && strtoupper((string) ($tx['status'] ?? '')) !== 'FAILED') {
         notifyMerchantOrderIssue($finalTx, 'failed');
     }
+    if ($finalTx && in_array($normalizedStatus, ATTENTION_STATUSES, true) && strtoupper((string) ($tx['status'] ?? '')) !== $normalizedStatus) {
+        notifyOrderNeedsAttention($finalTx, $normalizedStatus);
+    }
     if ($finalTx && $normalizedStatus === 'COMPLETED') {
         if (empty($finalTx['receipt_sent_at'])) {
             sendTransactionReceiptNow($finalTx);
@@ -2035,6 +2067,24 @@ function updateSwitchTransactionFromData(string $reference, array $d): ?array
     }
 
     return $finalTx;
+}
+
+/** An order went BLOCKED (compliance hold) or REVERSED (payout bounced): tell the admin, and the store owner for a store order. */
+function notifyOrderNeedsAttention(array $t, string $status): void
+{
+    $what = $status === 'REVERSED' ? 'was reversed' : 'is on hold';
+    auditLog('ORDER_NEEDS_ATTENTION', ['reference' => $t['reference'] ?? null, 'status' => $status, 'email' => $t['email'] ?? null]);
+    try {
+        $why = $status === 'REVERSED'
+            ? "The payout bounced back. Check the customer's account details and pay them again or refund them."
+            : 'Held for a compliance or risk check. Contact the provider to clear it.';
+        $email = !empty($t['email']) ? "\n👤 <b>User:</b> " . htmlspecialchars((string) $t['email']) : '';
+        sendTelegramAlert("⚠️ <b>Order {$what}</b>\n\n{$why}{$email}\n🆔 <b>Ref:</b> <code>" . htmlspecialchars((string) ($t['reference'] ?? '')) . '</code>');
+    } catch (Throwable $e) {
+    }
+    if (function_exists('notifyMerchantOrderIssue')) {
+        notifyMerchantOrderIssue($t, $what);
+    }
 }
 
 /** Convert Switch's gross onramp destination to the customer amount once.

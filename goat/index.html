@@ -19,7 +19,7 @@
     <link rel="icon" type="image/png" href="velcro_favicon.png">
     <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="admin.css?v=16">
+    <link rel="stylesheet" href="admin.css?v=17">
 </head>
 
 <body>
@@ -237,6 +237,10 @@
                             <option value="FAILED">Failed</option>
                             <option value="CANCELLED">Cancelled</option>
                             <option value="EXPIRED">Expired</option>
+                            <option value="SCHEDULED">Scheduled (payout delayed)</option>
+                            <option value="BLOCKED">Blocked (compliance hold)</option>
+                            <option value="REVERSED">Reversed (payout sent back)</option>
+                            <option value="HELD">Blocked or reversed</option>
                             <option value="RECEIPT_MISMATCH">Receipt sent but not completed</option>
                         </select>
                     </label>
@@ -1943,6 +1947,7 @@
                             <option value="FAILED">Failed</option>
                             <option value="CANCELLED">Cancelled</option>
                             <option value="EXPIRED">Expired</option>
+                            <option value="REVERSED">Reversed</option>
                         </select>
                         <button id="modal-manual-btn" onclick="setStatusManually()" class="btn-secondary">Save status</button>
                     </div>
@@ -2158,6 +2163,6 @@
         </div>
     </div>
 
-    <script src="admin.js?v=35"></script>
+    <script src="admin.js?v=36"></script>
 </body>
 </html>

@@ -80,6 +80,7 @@ function renderAttention(a) {
     const hostfi = (a.hostfi_deposits || 0) + (a.hostfi_buys || 0);
     const referrals = a.referral_withdrawals || 0;
     const orders = a.receipt_mismatch || 0;
+    const held = a.held_orders || 0;
     const setBadge = (id, n) => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -91,12 +92,13 @@ function renderAttention(a) {
     setBadge('nav-badge-hostfi', hostfi);
     setBadge('nav-badge-referrals', referrals);
     setBadge('tab-badge-more', hostfi + referrals);
-    setBadge('nav-badge-transactions', orders);
+    setBadge('nav-badge-transactions', orders + held);
 
     const box = document.getElementById('attention-list');
     if (!box) return;
     const items = [
         [orders, 'customer was emailed a receipt for an order', 'customers were emailed receipts for orders', "that isn't completed|that aren't completed", "showReceiptMismatches()", 'mail-warning'],
+        [held, 'order is', 'orders are', 'on hold or had the payout sent back', "showHeldOrders()", 'shield-alert'],
         [a.merchants, 'merchant application', 'merchant applications', 'to review', "switchSection('merchants'); setMerchantFilter('PENDING')", 'store'],
         [a.domains, 'domain payment', 'domain payments', 'to confirm', "switchSection('merchants'); setMerchantFilter('DOMAINS')", 'globe'],
         [a.merchant_withdrawals, 'merchant payout', 'merchant payouts', 'to send', "switchSection('merchants'); document.getElementById('merchant-withdrawals-card')?.scrollIntoView({ behavior: 'smooth' })", 'banknote'],
@@ -1325,7 +1327,12 @@ function renderAnalytics(txs) {
 const STATUS_COLORS = {
     COMPLETED: '#a8cf45', PENDING: '#f59e0b', AWAITING_DEPOSIT: '#fbbf24', DETECTED: '#0ea5e9', PROCESSING: '#0369a1',
     FAILED: '#ee5d50', CANCELLED: '#94a3b8', EXPIRED: '#cbd5e1', INITIATED: '#38bdf8',
+    SCHEDULED: '#6366f1', BLOCKED: '#7c3aed', REVERSED: '#b91c1c',
 };
+// Finished orders: nothing more will happen unless someone acts.
+const FINISHED_STATUSES = ['COMPLETED', 'FAILED', 'CANCELLED', 'EXPIRED', 'REVERSED'];
+// Held for a compliance check, or the payout came back: the admin has to step in.
+const HELD_STATUSES = ['BLOCKED', 'REVERSED'];
 const PROVIDER_COLORS = { Switch: '#0d0d59', PAJ: '#a8cf45', HostFi: '#0ea5e9' };
 
 // Counts over every order, from the server, so they match the dashboard.
@@ -1621,7 +1628,16 @@ function viewTransaction(ref) {
     if (tx.receipt_sent_at && st !== 'COMPLETED') {
         warnings.push(`The customer was emailed a receipt saying this ${sideLabel(tx.type).toLowerCase()} went through, but it's ${statusLabel(st).toLowerCase()}. Check with ${txProviderLabel(tx)}, then tell the customer what happened.`);
     }
-    if (tx.type === 'OFFRAMP' && tx.hash && ['FAILED', 'CANCELLED', 'EXPIRED'].includes(st)) {
+    if (st === 'BLOCKED') {
+        warnings.push(`${txProviderLabel(tx)} is holding this order for a compliance or risk check. Contact them to clear it. The customer sees "On hold".`);
+    }
+    if (st === 'REVERSED') {
+        warnings.push(`The payout was sent back (reversed). Check the customer's account details with them, then ask ${txProviderLabel(tx)} to pay out again or refund. The customer sees "Returned".`);
+    }
+    if (st === 'SCHEDULED') {
+        warnings.push(`${txProviderLabel(tx)} has delayed the payout (not enough liquidity right now). It should pay on its own; follow up only if it takes hours.`);
+    }
+    if (tx.type === 'OFFRAMP' && tx.hash && ['FAILED', 'CANCELLED', 'EXPIRED', 'REVERSED'].includes(st)) {
         warnings.push(`A deposit hash is on file, so the customer may have sent crypto. ${txProviderLabel(tx)} still has it if it wasn't paid out: ask them to pay out or refund it (for example when the wrong coin was sent).`);
     }
     const warnEl = document.getElementById('modal-warnings');
@@ -1632,7 +1648,7 @@ function viewTransaction(ref) {
     lucide.createIcons();
 
     // If the transaction is pending, automatically check live provider
-    if (!['COMPLETED', 'FAILED', 'CANCELLED', 'EXPIRED'].includes((tx.status || '').toUpperCase())) {
+    if (!FINISHED_STATUSES.includes((tx.status || '').toUpperCase())) {
         refreshTransactionStatus();
     }
 }
@@ -1863,6 +1879,14 @@ async function blockMerchantDomain(id) {
 }
 
 // Dashboard link: the orders whose customers got a receipt although the order isn't completed.
+function showHeldOrders() {
+    switchSection('transactions');
+    clearFilters();
+    document.getElementById('filter-status').value = 'HELD';
+    document.getElementById('tx-filters')?.classList.add('is-open');
+    applyFilters();
+}
+
 function showReceiptMismatches() {
     switchSection('transactions');
     clearFilters();
@@ -1956,10 +1980,12 @@ function applyFilters(keepPage = false) {
 
         // Status filter ("open" = anything not finished yet)
         const matchesStatus = !status || (status === 'OPEN'
-            ? !['COMPLETED', 'FAILED', 'CANCELLED', 'EXPIRED'].includes(tx.status)
+            ? !FINISHED_STATUSES.includes(tx.status)
             : status === 'RECEIPT_MISMATCH'
                 ? !!tx.receipt_sent_at && tx.status !== 'COMPLETED'
-                : tx.status === status);
+                : status === 'HELD'
+                    ? HELD_STATUSES.includes(tx.status)
+                    : tx.status === status);
 
         // Provider filter, by the same rule the badge uses (a Switch order's channel can be BANK or MOBILEMONEY)
         const matchesChannel = !channel || txProviderLabel(tx) === channel;
