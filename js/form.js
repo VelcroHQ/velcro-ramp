@@ -762,6 +762,7 @@ function setPreviewRate(type, fiat, crypto, asset) {
 
 function calculateSell() {
   const amount = getNum('sell-amount');
+  if (typeof updateSellMinLabel === 'function') updateSellMinLabel(); // coin, network or country may have changed
   validateSellLimit(amount);
   const pajRate = Number(currentRate.pajOfframp || currentRate.paj);
   const tokenUsd = Number(PAJ_TOKEN_PRICES[currentSellAsset] || 0);

@@ -38,6 +38,7 @@ async function fetchSettings() {
       }
       if (typeof data.data.sell_min_limit === 'number') {
         SELL_MIN_LIMIT = data.data.sell_min_limit;
+        updateSellMinLabel();
       }
       if (typeof data.data.sell_max_limit === 'number') {
         SELL_MAX_LIMIT = data.data.sell_max_limit;
@@ -138,9 +139,19 @@ async function fetchAllRates() {
   }
 }
 
+// The sell box's "Min:" shows the minimum that's actually checked: the admin's setting, the
+// network's ($5 on TRON/Ethereum) and the country's (e.g. $100 for ZAR), whichever is highest.
+function updateSellMinLabel() {
+  const el = document.getElementById('sell-min-label');
+  if (!el || typeof getEffectiveSellMinLimit !== 'function') return;
+  el.textContent = `Min: $${getEffectiveSellMinLimit().toLocaleString()}`;
+}
+
 async function fetchRate(forcedDirection, isUserAction = false) {
   // Fallback or forced single rate fetch
   const direction = forcedDirection || (document.getElementById('form-sell').classList.contains('hidden') ? 'ONRAMP' : 'OFFRAMP');
+  // Sell-only countries (ZAR, ETB …) have no bank-to-crypto price; asking just earns an error.
+  if (direction === 'ONRAMP' && typeof getCountryConfig === 'function' && getCountryConfig(currentCountry)?.buy === false) return;
   const asset = direction === 'OFFRAMP' ? currentSellAsset : currentBuyAsset;
   const network = direction === 'OFFRAMP' ? currentSellNetwork : currentBuyNetwork;
   currentSwitchAsset = getSwitchAsset(asset, network);
