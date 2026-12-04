@@ -467,11 +467,21 @@ function hostfiAwaitOrderAddress(string $ref, string $hostfiId, int $seconds): ?
 function hostfiAddressWebhook(array $data): void
 {
     $rec = HostfiApiClient::addressRecord($data);
+    $hostfiId = is_scalar($rec['id'] ?? null) ? (string) $rec['id'] : '';
     $ref = trim((string) ($rec['identifier'] ?? $rec['customId'] ?? ''));
+    // Admin → Audit Logs: what HostFi actually sends, so the matching below can be checked.
+    auditLog('HOSTFI_ADDRESS_WEBHOOK', ['identifier' => $ref ?: null, 'hostfi_id' => $hostfiId ?: null, 'data' => substr((string) json_encode($data), 0, 1500)]);
+    if (!preg_match('/^hf_[0-9a-f]{20}$/', $ref) && $hostfiId !== '') {
+        // No customId in the webhook: find the order by the id HostFi gave when we asked for the address.
+        $row = Database::selectOne(
+            "SELECT `reference` FROM `transactions` WHERE `channel` = 'HOSTFI' AND `type` = 'OFFRAMP' AND `meta` LIKE :m ORDER BY `id` DESC LIMIT 1",
+            ['m' => '%"address_id":' . json_encode($hostfiId) . '%']
+        );
+        $ref = (string) ($row['reference'] ?? '');
+    }
     if (!preg_match('/^hf_[0-9a-f]{20}$/', $ref)) {
         return; // another product on this HostFi account
     }
-    $hostfiId = is_scalar($rec['id'] ?? null) ? (string) $rec['id'] : '';
     $error = '';
     $live = hostfiApi()->lookupDepositAddress($hostfiId, $ref, $error);
     if ($live !== null) {

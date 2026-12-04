@@ -108,6 +108,11 @@ switch (true) {
         if (!empty($state['refuse_addresses'])) {
             $respond(404, ['code' => 'NOT_FOUND', 'message' => 'Sub address not found']);
         }
+        // async_no_lookup: HostFi's real behaviour for slow addresses: an id, no address, and no
+        // lookup works until it's made; the address comes later by webhook.
+        if (!empty($state['async_no_lookup'])) {
+            $respond(200, ['id' => 'job-' . $body['customId'], 'walletId' => 'w-1', 'currency' => 'BTC', 'network' => $body['network']]);
+        }
         // identifier_lookup: no address yet, and the returned id can't be looked up; only our customId can.
         if (!empty($state['identifier_lookup'])) {
             $respond(200, ['id' => 'job-' . $body['customId'], 'address' => null, 'identifier' => $body['customId']]);

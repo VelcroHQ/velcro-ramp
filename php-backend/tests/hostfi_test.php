@@ -370,6 +370,18 @@ try {
     $pdo->exec("UPDATE transactions SET status = 'CANCELLED' WHERE reference IN (" . $pdo->quote($pendingRef) . ', ' . $pdo->quote($pollRef) . ')');
     $resetLimits();
 
+    // ── HostFi's real slow path: id only, no lookup works, ADDRESS_CREATED webhook without our customId ──
+    $mock_('/__test/set', ['async_no_lookup' => true]);
+    [, $res] = $sellBtc(0.001, true);
+    $slowRef = (string) ($res['data']['reference'] ?? '');
+    $mock_('/__test/set', ['async_no_lookup' => false]);
+    $app_('POST', '/webhook/hostfi', ['event' => 'ADDRESS_CREATED', 'data' => ['id' => 'job-' . $slowRef, 'address' => 'SLOW_' . $slowRef, 'currency' => 'BTC', 'network' => 'BTC']]);
+    $hookLog = $pdo->query("SELECT details FROM audit_logs WHERE action = 'HOSTFI_ADDRESS_WEBHOOK' ORDER BY id DESC LIMIT 1")->fetchColumn();
+    check($slowRef !== '' && ($res['data']['pending'] ?? false) === true && $order($slowRef)['deposit_address'] === 'SLOW_' . $slowRef && str_contains((string) $hookLog, 'SLOW_'),
+        'ADDRESS_CREATED webhook without our customId: order found by HostFi id, address saved, webhook body logged');
+    $pdo->exec("UPDATE transactions SET status = 'CANCELLED' WHERE reference = " . $pdo->quote($slowRef));
+    $resetLimits();
+
     // ── HostFi's id can't be looked up ("Sub address not found"), our customId can ──
     $mock_('/__test/set', ['identifier_lookup' => true]);
     [$code, $res] = $sellBtc();
