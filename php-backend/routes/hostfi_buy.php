@@ -1020,7 +1020,7 @@ function registerHostfiBuyRoutes(Router $router): void
         if (!$store) {
             requireRouteEnabled('buy', 'hostfi', $symbol);
             if (!in_array($symbol, hostfiEnabledAssets('buy'), true)) {
-                jsonResponse(errorResponse("{$symbol} buys are not available right now"), 400);
+                jsonResponse(errorResponse("{$symbol} isn't available for bank to crypto right now"), 400);
             }
         }
         if ($store) {

@@ -1063,7 +1063,7 @@ function registerHostfiRoutes(Router $router): void
         if (!$store) {
             requireRouteEnabled('sell', 'hostfi', $symbol);
             if (!in_array($symbol, hostfiEnabledAssets('sell'), true)) {
-                jsonResponse(errorResponse("{$symbol} sells are not available right now"), 400);
+                jsonResponse(errorResponse("{$symbol} can't be sent to a bank right now"), 400);
             }
         }
         if ($store) {
@@ -1080,7 +1080,7 @@ function registerHostfiRoutes(Router $router): void
         }
         screenNewOrder($email, null, $accountNumber); // blocklist, Velcro's own emails, unpaid-order cap
         // Which step is running, so a failure says what went wrong instead of always blaming the address.
-        $step = "{$symbol} selling is not available right now";
+        $step = "{$symbol} can't be sent to a bank right now";
         try {
             $asset = hostfiApi()->walletAsset($symbol);
             if (!in_array($network, HostfiApiClient::depositNetworks($asset), true)) {
@@ -1093,10 +1093,10 @@ function registerHostfiRoutes(Router $router): void
             $usd = $amount * $quote['usd_per_unit'];
             $s = loadSettings();
             if ($amount > 0 && $usd < (float) ($s['sell_min_limit'] ?? 1) || $usd > (float) ($s['sell_max_limit'] ?? 10000)) {
-                jsonResponse(errorResponse(sprintf('Sell amount must be between $%s and $%s', number_format((float) ($s['sell_min_limit'] ?? 1)), number_format((float) ($s['sell_max_limit'] ?? 10000)))), 400);
+                jsonResponse(errorResponse(sprintf('The amount must be between $%s and $%s', number_format((float) ($s['sell_min_limit'] ?? 1)), number_format((float) ($s['sell_max_limit'] ?? 10000)))), 400);
             }
             if ($amount > 0 && $amount * $quote['ngn_per_unit'] <= HOSTFI_PAYOUT_FEE_NGN) {
-                jsonResponse(errorResponse('This amount is too small to sell'), 400);
+                jsonResponse(errorResponse('This amount is too small to pay out'), 400);
             }
             $step = 'Could not check your bank account';
             $bank = hostfiApi()->matchBank((string) body($b, 'bankCode', ''), (string) body($b, 'bankName', ''));

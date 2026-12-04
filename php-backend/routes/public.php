@@ -560,7 +560,7 @@ function registerPublicRoutes(Router $router): void
         }
         $isOnramp = strtoupper((string) $direction) === 'ONRAMP';
         if ($isOnramp && !$switchCountry['buy']) {
-            jsonResponse(errorResponse("Buying crypto with {$switchCountry['currency']} is not available yet. You can still sell crypto for {$switchCountry['currency']}."), 400);
+            jsonResponse(errorResponse("{$switchCountry['currency']} isn't available for bank to crypto yet. You can still send crypto and get paid in {$switchCountry['currency']}."), 400);
         }
         $initiateChannel = switchChannel($country, (string) body($body, 'channel', ''));
 

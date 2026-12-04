@@ -710,7 +710,7 @@ function routesOff(): array
 function requireRouteEnabled(string $side, string $provider, string $symbol): void
 {
     if ($symbol === '' || !routeEnabled($side, $provider, $symbol)) {
-        jsonResponse(errorResponse(strtoupper($symbol) . ($side === 'buy' ? ' buys' : ' sells') . ' are not available right now'), 400);
+        jsonResponse(errorResponse(strtoupper($symbol) . ' is not available ' . ($side === 'buy' ? 'for bank to crypto' : 'for crypto to bank') . ' right now'), 400);
     }
 }
 
