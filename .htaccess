@@ -168,6 +168,9 @@ SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
     # Pretty URLs for core pages
     RewriteRule ^(about|contact|terms|privacy)/?$ $1.html [L]
 
+    # Payment link pages: /pay/{name} (pay.html reads the name from the path)
+    RewriteRule ^pay/[a-z0-9-]{3,30}/?$ pay.html [L]
+
     # Serve existing files/directories directly
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d

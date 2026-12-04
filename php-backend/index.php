@@ -65,6 +65,7 @@ require_once __DIR__ . '/routes/hostfi.php';
 require_once __DIR__ . '/routes/merchant.php';
 require_once __DIR__ . '/routes/store.php';
 require_once __DIR__ . '/routes/merchant_payouts.php';
+require_once __DIR__ . '/routes/payment_links.php';
 
 registerPublicRoutes($router);
 registerAdminRoutes($router);
@@ -76,6 +77,7 @@ registerHostfiRoutes($router);
 registerMerchantRoutes($router);
 registerStoreRoutes($router);
 registerMerchantPayoutRoutes($router);
+registerPaymentLinkRoutes($router);
 
 // Receipts and status poller: run after the HTTP response has finished flushing.
 register_shutdown_function(static function (): void {

@@ -972,6 +972,31 @@
                     </button>
                 </div>
 
+                <!-- Payment links -->
+                <div class="table-card settings-card">
+                    <div class="settings-card-header">
+                        <div class="settings-card-header-left">
+                            <div class="stat-icon-sm blue" style="background: #ecfccb; color: #4d7c0f;"><i data-lucide="link"></i></div>
+                            <div>
+                                <h3>Payment links</h3>
+                                <p>A permanent address that pays out to the customer's bank. Customers see "Coming soon" until this is on.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <label class="cfg-toggle-card">
+                        <div class="cfg-toggle-info">
+                            <span class="cfg-toggle-title">Offer payment links</span>
+                            <span class="cfg-toggle-sub" id="paylinks-admin-sub">Leave off until Switch's permanent addresses are connected.</span>
+                        </div>
+                        <div class="cfg-switch-wrap">
+                            <input type="checkbox" id="paylinks-admin-toggle" class="cfg-switch-input" onchange="setPayLinksEnabled(this)">
+                            <span class="cfg-switch-slider"></span>
+                        </div>
+                    </label>
+                    <div id="paylinks-admin-list" class="settings-field-group" style="font-size: 13px;"></div>
+                </div>
+
                 <!-- Telegram Alerts -->
                 <div class="table-card settings-card">
                     <div class="settings-card-header">
@@ -2133,6 +2158,6 @@
         </div>
     </div>
 
-    <script src="admin.js?v=33"></script>
+    <script src="admin.js?v=34"></script>
 </body>
 </html>

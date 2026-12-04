@@ -4093,8 +4093,70 @@ function switchSection(id) {
     if (id === 'email') {
         fetchCampaigns();
     }
+    if (id === 'settings') {
+        fetchPayLinksAdmin();
+    }
     if (window.lucide) lucide.createIcons();
     closeSidebar();
+}
+
+// ─── Payment links (Settings) ───
+// Off: customers see "Coming soon". Turn on only once Switch's permanent addresses are connected.
+
+async function fetchPayLinksAdmin() {
+    const list = document.getElementById('paylinks-admin-list');
+    try {
+        const res = await fetch(`${API_BASE}/api/admin/payment-links`, { headers: { 'Authorization': adminKey } });
+        const data = scrub(await res.json());
+        if (!res.ok) throw new Error(data.error || 'Could not load payment links');
+        renderPayLinksAdmin(data);
+    } catch (e) {
+        if (list) list.innerHTML = `<p style="color: var(--text-secondary);">${e.message}</p>`;
+    }
+}
+
+function renderPayLinksAdmin(data) {
+    const toggle = document.getElementById('paylinks-admin-toggle');
+    if (toggle) toggle.checked = !!data.enabled;
+    const sub = document.getElementById('paylinks-admin-sub');
+    if (sub) sub.innerText = data.enabled ? 'On: customers can create payment links.' : 'Off: customers see "Coming soon". Leave off until Switch\'s permanent addresses are connected.';
+    const list = document.getElementById('paylinks-admin-list');
+    if (!list) return;
+    const links = data.links || [];
+    const pill = s => `<span class="status-pill ${s === 'ACTIVE' ? 'completed' : s === 'RETIRED' ? 'cancelled' : 'pending'}">${s === 'SETTING_UP' ? 'Setting up' : s === 'ACTIVE' ? 'Active' : 'Retired'}</span>`;
+    list.innerHTML = links.length ? `
+        <table>
+            <thead><tr><th>Link</th><th>Owner</th><th>Coin</th><th>Pays to</th><th>Status</th><th>Created</th></tr></thead>
+            <tbody>${links.map(l => `
+                <tr>
+                    <td data-label="Link"><b>${l.slug}</b><div style="font-size: 11px; color: var(--text-secondary);">${l.display_name}</div></td>
+                    <td data-label="Owner">${l.email}</td>
+                    <td data-label="Coin">${l.symbol} on ${l.network}</td>
+                    <td data-label="Pays to">${l.bank_name} ••••${l.account_last4}<div style="font-size: 11px; color: var(--text-secondary);">${l.account_name}</div></td>
+                    <td data-label="Status">${pill(l.status)}</td>
+                    <td data-label="Created">${fmtDateTime(l.created_at)}</td>
+                </tr>`).join('')}
+            </tbody>
+        </table>` : '<p style="color: var(--text-secondary);">No payment links yet.</p>';
+}
+
+async function setPayLinksEnabled(input) {
+    const on = input.checked;
+    if (on && !confirm('Turn payment links on for customers?\n\nOnly do this once Switch\'s permanent addresses are connected; until then new links stay "Setting up".')) {
+        input.checked = false;
+        return;
+    }
+    input.disabled = true;
+    try {
+        await adminPost('/api/admin/payment-links/settings', { enabled: on });
+        showToast(on ? 'Payment links are on' : 'Payment links are off', 'success');
+        fetchPayLinksAdmin();
+    } catch (e) {
+        input.checked = !on;
+        showToast(e.message, 'error');
+    } finally {
+        input.disabled = false;
+    }
 }
 
 async function refreshTransactionStatus() {

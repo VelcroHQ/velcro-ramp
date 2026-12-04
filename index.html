@@ -188,7 +188,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link href="style.css?v=7" rel="stylesheet">
+  <link href="style.css?v=8" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="/js/qrcode.min.js"></script>
   <script>if (typeof QRCode === 'undefined') { document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>'); }</script>
@@ -1205,12 +1205,14 @@
           </div>
           <svg class="sheet-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </a>
-        <div class="asset-picker-item sheet-link is-disabled" aria-disabled="true">
+        <!-- "Soon" until payment links are switched on in the admin (js/paylinks.js) -->
+        <div id="paylinks-entry" class="asset-picker-item sheet-link is-disabled" aria-disabled="true">
           <span class="sheet-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
           <div class="asset-picker-info">
             <div class="asset-picker-symbol">Payment links <span class="sheet-badge">Soon</span></div>
-            <div class="asset-picker-name">Get paid in crypto or naira with a simple link</div>
+            <div class="asset-picker-name">A permanent address that pays out to your bank</div>
           </div>
+          <svg class="sheet-chevron hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </div>
         <a href="https://wa.me/2347035428475?text=Hello%20Velcro%2C%20I%27d%20like%20to%20talk%20about%20payments%20for%20my%20business" target="_blank" rel="noopener noreferrer" class="asset-picker-item sheet-link">
           <span class="sheet-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
@@ -1220,6 +1222,22 @@
           </div>
           <svg class="sheet-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Payment links (js/paylinks.js) -->
+  <div id="paylinks-modal" class="asset-picker-modal" role="dialog" aria-modal="true" aria-labelledby="paylinks-title">
+    <div class="asset-picker-backdrop" onclick="closePayLinks()"></div>
+    <div class="asset-picker-sheet">
+      <div class="asset-picker-header">
+        <h3 id="paylinks-title">Payment links</h3>
+        <button type="button" class="asset-picker-close" onclick="closePayLinks()" aria-label="Close">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="p-5 sm:p-6 overflow-y-auto max-h-[70vh]">
+        <div id="paylinks-body"></div>
       </div>
     </div>
   </div>
@@ -1302,11 +1320,12 @@
   <div id="toast-container" class="fixed top-4 right-4 z-[9999] space-y-3 pointer-events-none"></div>
 
 
-  <script src="/js/core.js?v=15"></script>
+  <script src="/js/core.js?v=16"></script>
   <script src="/js/rates.js?v=23"></script>
   <script src="/js/form.js?v=17"></script>
   <script src="/js/order.js?v=13"></script>
   <script src="/js/account.js?v=5"></script>
+  <script src="/js/paylinks.js?v=1"></script>
   <script src="/js/history.js?v=13"></script>
   <script src="/js/main.js?v=34"></script>
 

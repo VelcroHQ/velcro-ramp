@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>try { if (localStorage.getItem('velcro-theme') === 'dark') document.documentElement.classList.add('dark'); } catch (e) {}</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment link · Velcro</title>
+  <meta name="description" content="Send crypto to this Velcro payment link. The recipient is paid in naira automatically.">
+  <meta name="robots" content="noindex, follow">
+  <link rel="icon" type="image/png" href="/velcro_favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="/css/pages.css?v=1" rel="stylesheet">
+  <style>
+    .pay { max-width: 460px; margin: 32px auto 56px; }
+    .pay h1 { font-size: clamp(26px, 6vw, 32px); letter-spacing: -0.02em; margin: 6px 0 10px; }
+    .pay .lede { color: var(--muted); margin: 0; }
+    .pay-qr { display: flex; justify-content: center; margin: 22px 0 6px; }
+    .pay-qr img, .pay-qr canvas { border-radius: 12px; background: #fff; padding: 10px; }
+    .pay-label { font-size: 13px; font-weight: 600; color: var(--muted); margin: 18px 0 6px; }
+    .pay-address { font: 600 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ink); word-break: break-all; background: var(--soft); border-radius: 12px; padding: 12px 14px; }
+    .pay-copy { width: 100%; margin-top: 10px; justify-content: center; border: 0; cursor: pointer; font-family: inherit; }
+    .pay-foot { text-align: center; font-size: 13px; color: var(--muted); margin-top: 18px; }
+  </style>
+</head>
+<body>
+  <header class="site-head">
+    <div class="wrap">
+      <a class="logo" href="/" aria-label="Velcro home"><img src="/velcro_logo.png" alt="Velcro" width="112" height="28"></a>
+      <nav aria-label="Main">
+        <a href="/about">What is Velcro?</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="pay card" aria-live="polite">
+      <p class="eyebrow">Payment link</p>
+      <h1 id="pay-title">Loading…</h1>
+      <p class="lede" id="pay-lede"></p>
+      <div id="pay-details" hidden>
+        <div class="pay-qr" id="pay-qr"></div>
+        <p class="pay-label">Network</p>
+        <p class="pay-address" id="pay-coin" style="font-family: inherit;"></p>
+        <p class="pay-label">Address</p>
+        <p class="pay-address" id="pay-address"></p>
+        <button type="button" class="btn pay-copy" id="pay-copy">Copy address</button>
+        <div class="note"><p id="pay-warn"></p></div>
+      </div>
+      <p class="pay-foot">Payments are handled by Velcro. You never send money to a person's bank details here.</p>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <div class="row">
+        <nav aria-label="Footer">
+          <a href="/">Velcro</a>
+          <a href="/about">About</a>
+          <a href="/contact">Contact</a>
+          <a href="/terms">Terms</a>
+          <a href="/privacy">Privacy</a>
+        </nav>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/js/qrcode.min.js"></script>
+  <script>
+    (function () {
+      var el = function (id) { return document.getElementById(id); };
+      var show = function (title, text) {
+        el('pay-title').textContent = title;
+        el('pay-lede').textContent = text;
+        el('pay-details').hidden = true;
+      };
+      var match = location.pathname.match(/^\/pay\/([a-z0-9-]{3,30})\/?$/);
+      var slug = match ? match[1] : (new URLSearchParams(location.search).get('link') || '');
+      if (!/^[a-z0-9-]{3,30}$/.test(slug)) {
+        show('Payment link not found', 'Check the link, or ask the person who shared it for a new one.');
+        return;
+      }
+      fetch('/api/pay/' + slug).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (p) { return { status: res.status, p: p }; });
+      }).then(function (r) {
+        var d = r.p && r.p.data;
+        if (r.status === 403) { show('Payment links are coming soon', 'This page will work once Velcro payment links launch.'); return; }
+        if (!r.p || !r.p.success || !d) { show("This payment link isn't available", 'It may have been retired. Ask the person who shared it for a new one.'); return; }
+        document.title = 'Pay ' + d.display_name + ' · Velcro';
+        el('pay-title').textContent = 'Pay ' + d.display_name;
+        if (d.status !== 'ACTIVE' || !d.address) {
+          el('pay-lede').textContent = d.display_name + "'s link isn't ready yet. Try again in a little while.";
+          return;
+        }
+        el('pay-lede').textContent = 'Send ' + d.symbol + ' on ' + d.network + ' to the address below. ' + d.display_name + ' is paid in naira automatically.';
+        el('pay-coin').textContent = d.symbol + ' on ' + d.network;
+        el('pay-address').textContent = d.address;
+        el('pay-warn').textContent = 'Send only ' + d.symbol + ' on the ' + d.network + ' network. Other coins or networks sent here can’t be recovered.';
+        if (typeof QRCode !== 'undefined') {
+          try { new QRCode(el('pay-qr'), { text: d.address, width: 180, height: 180, colorDark: '#0d0d59', colorLight: '#ffffff' }); } catch (e) { /* the address is still shown */ }
+        }
+        el('pay-details').hidden = false;
+        el('pay-copy').onclick = function () {
+          var btn = this;
+          if (!navigator.clipboard) return;
+          navigator.clipboard.writeText(d.address).then(function () {
+            btn.textContent = 'Copied';
+            setTimeout(function () { btn.textContent = 'Copy address'; }, 1500);
+          });
+        };
+      }).catch(function () {
+        show("Couldn't load this payment link", 'Check your connection and try again.');
+      });
+    })();
+  </script>
+</body>
+</html>
