@@ -667,6 +667,19 @@
             </div>
 
             <div class="table-card" style="margin-top: 20px;">
+                <h3 style="margin-bottom: 4px; font-size: 16px;">Ready deposit addresses <span id="hostfi-stock-low" class="status-pill failed" style="display: none; margin-left: 6px;"></span></h3>
+                <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 14px;">HostFi can take about two minutes to make an address, so a few are kept ready for each coin and network. A sell takes one instantly and each is used for one order only. The stock refills every minute and right after each sell. <span id="hostfi-stock-target"></span></p>
+                <table>
+                    <thead>
+                        <tr><th>Coin</th><th>Network</th><th>Ready</th><th>Being made</th><th>Handed out</th></tr>
+                    </thead>
+                    <tbody id="hostfi-stock-body">
+                        <tr><td colspan="5" style="text-align: center; padding: 24px; color: var(--text-secondary);">Loading…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="table-card" style="margin-top: 20px;">
                 <h3 style="margin-bottom: 4px; font-size: 16px;">Deposits <span id="hostfi-review-count" class="status-pill failed" style="display: none; margin-left: 6px;"></span></h3>
                 <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 14px;">Deposits that need a decision are listed first. "Approve &amp; pay" skips the automatic checks. If a swap failed, check HostFi's History first so the coin isn't converted twice.</p>
                 <table>
@@ -2120,6 +2133,6 @@
         </div>
     </div>
 
-    <script src="admin.js?v=32"></script>
+    <script src="admin.js?v=33"></script>
 </body>
 </html>

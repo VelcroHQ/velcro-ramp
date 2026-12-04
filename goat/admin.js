@@ -3515,6 +3515,8 @@ function renderHostfi(data, settings) {
         }).join('')
         : `<p style="color: var(--text-secondary); font-size: 13px;">${data.error || (data.configured ? 'No wallets yet.' : 'Connect HostFi to see balances.')}</p>`;
 
+    renderHostfiStock(data.address_stock);
+
     const deposits = data.deposits || [];
     const needsAction = ['REVIEW', 'PAYOUT_FAILED', 'PAYOUT_UNCERTAIN', 'SWAP_PENDING', 'RECEIVED'];
     const attention = deposits.filter(d => needsAction.includes(d.status)).length;
@@ -3544,6 +3546,37 @@ function renderHostfi(data, settings) {
     }).join('') : '<tr><td colspan="6" style="text-align: center; padding: 24px; color: var(--text-secondary);">No HostFi deposits yet.</td></tr>';
     renderHostfiBuys(data.buys || [], fmt);
     if (window.lucide) lucide.createIcons();
+}
+
+// Ready-made deposit addresses per coin and network, from /api/admin/hostfi `address_stock`.
+function renderHostfiStock(stock) {
+    const body = document.getElementById('hostfi-stock-body');
+    if (!body) return;
+    const target = Number(stock && stock.target_per_network) || 0;
+    const rows = {};
+    ((stock && stock.counts) || []).forEach(c => {
+        const key = `${c.currency}|${c.network}`;
+        rows[key] = rows[key] || { currency: c.currency, network: c.network, READY: 0, GENERATING: 0, ASSIGNED: 0 };
+        rows[key][c.status] = Number(c.n) || 0;
+    });
+    const list = Object.values(rows);
+    const empty = target > 0 ? list.filter(r => !r.READY).length : 0;
+    const badge = document.getElementById('hostfi-stock-low');
+    if (badge) {
+        badge.style.display = empty ? 'inline-block' : 'none';
+        badge.innerText = `${empty} empty`;
+    }
+    const note = document.getElementById('hostfi-stock-target');
+    if (note) note.innerText = target > 0 ? `Target: ${target} ready per coin and network.` : 'Switched off: every sell asks HostFi for a new address.';
+    body.innerHTML = list.length ? list.map(r => `
+        <tr>
+            <td data-label="Coin"><b>${r.currency}</b></td>
+            <td data-label="Network">${r.network}</td>
+            <td data-label="Ready"><span class="status-pill ${r.READY ? 'completed' : 'failed'}">${r.READY}</span></td>
+            <td data-label="Being made">${r.GENERATING}</td>
+            <td data-label="Handed out">${r.ASSIGNED}</td>
+        </tr>`).join('')
+        : `<tr><td colspan="5" style="text-align: center; padding: 24px; color: var(--text-secondary);">${target > 0 ? 'Filling up: the first addresses appear within a few minutes.' : 'No ready addresses.'}</td></tr>`;
 }
 
 // HostFi's raw error notes, said plainly. The full text stays in the tooltip.
