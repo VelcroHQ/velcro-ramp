@@ -699,17 +699,24 @@ function mergeBanks() {
 
 const TOP_BANK_CODES = ['100004', '000014', '000013', '000015', '000016', '000004', '000007', '000018', '000017', '000001', '000010', '000008', '000003', '000012', '000002', '000011'];
 
-function populateBanks(filter = '') {
+// The bank/network sheet. The header and search box are built once per mode and kept, and typing
+// only redraws the list: rebuilding the box on every keystroke replaced the focused input, which
+// closed the phone keyboard after one letter. With no filter given, whatever is typed is kept.
+function populateBanks(filter) {
   const container = document.getElementById('sell-bank-options');
   if (!container) return;
-  
+
   const isMoMo = typeof isMobileMoneyCountry === 'function' && isMobileMoneyCountry(currentCountry);
+  const mode = isMoMo ? 'momo' : 'bank';
   const headerTitle = isMoMo ? 'Choose mobile network' : 'Choose bank';
   const searchPlaceholder = isMoMo ? 'Search network / provider...' : 'Search banks...';
   const emptyMessage = isMoMo ? 'No mobile networks available' : 'No banks available';
 
-  // Always reset or update header based on current channel
-  container.innerHTML = `
+  let input = document.getElementById('bank-filter');
+  let listContainer = document.getElementById('bank-list-items');
+  if (!input || !listContainer || !container.contains(input) || container.dataset.mode !== mode) {
+    container.dataset.mode = mode;
+    container.innerHTML = `
     <div class="dropdown-header shrink-0 p-3 border-b border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900">
       <div class="flex items-center gap-2 mb-2 md:hidden">
         <span class="text-sm font-bold text-gray-900 dark:text-white flex-1 px-1">${headerTitle}</span>
@@ -718,37 +725,29 @@ function populateBanks(filter = '') {
         </button>
       </div>
       <div class="relative">
-        <input type="text" id="bank-filter" placeholder="${searchPlaceholder}" autocomplete="off" autocorrect="off" 
-          value="${escapeHtml(filter)}"
-          class="w-full px-3 py-2.5 text-sm border border-gray-200 dark:border-slate-700 rounded-xl outline-none focus:border-velcro-green bg-gray-50 dark:bg-slate-800 dark:text-white transition-all" 
+        <input type="search" id="bank-filter" placeholder="${searchPlaceholder}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
+          class="w-full px-3 py-2.5 text-base sm:text-sm border border-gray-200 dark:border-slate-700 rounded-xl outline-none focus:border-velcro-green bg-gray-50 dark:bg-slate-800 dark:text-white transition-all"
           oninput="populateBanks(this.value)" onclick="event.stopPropagation()">
       </div>
     </div>
     <div id="bank-list-items" class="flex-1 overflow-y-auto min-h-0 -webkit-overflow-scrolling-touch overscroll-contain"></div>
   `;
-
-  const listContainer = document.getElementById('bank-list-items');
-  if (listContainer && !listContainer._kbDismissBound) {
-    listContainer._kbDismissBound = true;
+    input = document.getElementById('bank-filter');
+    listContainer = document.getElementById('bank-list-items');
+    // A finger dragging the list closes the keyboard so more banks are visible. Scroll events
+    // alone don't: the list also scrolls when it's redrawn or when the keyboard resizes the sheet.
     let startY = 0;
     listContainer.addEventListener('touchstart', (e) => {
       if (e.touches && e.touches[0]) startY = e.touches[0].clientY;
     }, { passive: true });
     listContainer.addEventListener('touchmove', (e) => {
-      if (e.touches && e.touches[0] && Math.abs(e.touches[0].clientY - startY) > 6) {
-        const active = document.activeElement;
-        if (active && (active.id === 'bank-filter' || active.tagName === 'INPUT')) {
-          active.blur();
-        }
-      }
-    }, { passive: true });
-    listContainer.addEventListener('scroll', () => {
-      const active = document.activeElement;
-      if (active && (active.id === 'bank-filter' || active.tagName === 'INPUT')) {
-        active.blur();
+      if (e.touches && e.touches[0] && Math.abs(e.touches[0].clientY - startY) > 6 && document.activeElement === input) {
+        input.blur();
       }
     }, { passive: true });
   }
+  if (filter === undefined) filter = input.value || '';
+  listContainer.scrollTop = 0;
   let banks = (cachedBanks && cachedBanks.length > 0) ? cachedBanks : (currentCountry === 'NG' ? DEFAULT_NIGERIAN_BANKS : []);
   banks = banks.filter(b => b && b.name);
   if (banks.length === 0) {

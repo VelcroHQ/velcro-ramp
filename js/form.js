@@ -67,6 +67,12 @@ function toggleDropdown(id) {
   closeAllDropdowns();
   if (!isOpen) {
     if (typeof pushModalHistory === 'function') pushModalHistory('picker');
+    // The bank sheet keeps its search box between redraws, so start each opening with the full list.
+    const bankSearch = id === 'sell-bank-options' ? document.getElementById('bank-filter') : null;
+    if (bankSearch && bankSearch.value) {
+      bankSearch.value = '';
+      if (typeof populateBanks === 'function') populateBanks('');
+    }
     el.classList.add('open');
     const parent = el.closest('.custom-select');
     if (parent) parent.style.zIndex = '100001';
