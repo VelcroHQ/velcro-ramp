@@ -8,7 +8,7 @@
 
 **Bank to crypto.** The customer enters an amount and the wallet address to receive crypto. Velcro creates a bank account for that order only (or, in mobile money countries, sends a payment request to the customer's mobile money wallet). When the payment is confirmed, Velcro sends the crypto to the wallet.
 
-Orders stay open for 60 minutes (2 hours when sending Bitcoin). Customers sign in with an email address and a one-time code, and get an email when an order starts and when it completes.
+Orders stay open for 60 minutes (2 hours when sending Bitcoin). Each order is linked to the customer's email address, which gets an email when the order starts and when it completes. Order history and Rewards need a one-time code sent to that address.
 
 ## 2. Coins and networks
 - USDT: Tron, BNB Chain, Polygon, Solana, Base and others

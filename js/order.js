@@ -112,7 +112,7 @@ async function confirmProcessing(type) {
       showToast(payload.message || 'Confirmation failed', 'error');
     }
   } catch (err) {
-    showToast(err.message || 'Failed to confirm', 'error');
+    showToast(err.message || 'Could not check your payment. Please try again.', 'error');
   } finally {
     if (textSpan) textSpan.classList.remove('hidden');
     if (loaderSpan) loaderSpan.classList.add('hidden');
@@ -173,7 +173,7 @@ async function confirmManual(type) {
     }
     if (currentTxDetails && currentTxDetails.provider === 'hostfi') message = payload.message || ''; // Switch's message is a bare "Success"
   } catch (err) {
-    showToast(err.message || 'Failed to confirm', 'error');
+    showToast(err.message || 'Could not check your payment. Please try again.', 'error');
     resetConfirmForm(type, btn);
     return;
   }
@@ -294,7 +294,7 @@ async function generateWalletAddress() {
         })
       });
       const payload = await res.json().catch(() => ({}));
-      if (!res.ok || !payload.success) throw new Error(payload.message || 'Failed to create your deposit address');
+      if (!res.ok || !payload.success) throw new Error(payload.message || 'Could not create your deposit address. Please try again.');
       const data = payload.data;
       currentReference = data.reference;
       document.getElementById('sell-wallet-address').textContent = data.address;
@@ -340,7 +340,7 @@ async function generateWalletAddress() {
       startStatusPoll(data.reference, 'sell', `/api/transactions/${encodeURIComponent(data.reference)}`);
     } catch (err) {
       resetBtn();
-      showToast(err.message || 'Failed to create your deposit address', 'error');
+      showToast(err.message || 'Could not create your deposit address. Please try again.', 'error');
     }
     return;
   }
@@ -407,7 +407,7 @@ async function generateWalletAddress() {
     } catch (err) {
       btn.innerHTML = '<i data-lucide="wallet" class="w-5 h-5"></i> Get deposit address';
       safeLucideInit();
-      showToast(err.message || 'Failed to generate address', 'error');
+      showToast(err.message || 'Could not get a deposit address. Please try again.', 'error');
     }
     return;
   }
@@ -443,7 +443,7 @@ async function generateWalletAddress() {
     });
     if (!res.ok) {
       const errorText = await res.text();
-      let errorMsg = 'Failed to initiate transaction';
+      let errorMsg = 'Could not start your order. Please try again.';
       try { const err = JSON.parse(errorText); errorMsg = err.message || errorMsg; } catch { }
       throw new Error(errorMsg);
     }
@@ -491,7 +491,7 @@ async function generateWalletAddress() {
   } catch (err) {
     btn.innerHTML = '<i data-lucide="wallet" class="w-5 h-5"></i> Get deposit address';
     safeLucideInit();
-    showToast(err.message || 'Failed to generate address', 'error');
+    showToast(err.message || 'Could not get a deposit address. Please try again.', 'error');
   }
 }
 
@@ -570,7 +570,7 @@ async function generateBankAccount() {
         })
       });
       const payload = await res.json().catch(() => ({}));
-      if (!res.ok || !payload.success) throw new Error(payload.message || 'Failed to create your payment account');
+      if (!res.ok || !payload.success) throw new Error(payload.message || 'Could not get payment details. Please try again.');
       const data = payload.data;
       renderBuyBankDisplay(data.bank_name || '-');
       document.getElementById('buy-account-number').textContent = data.account_number || '-';
@@ -600,7 +600,7 @@ async function generateBankAccount() {
       startStatusPoll(data.reference, 'buy', `/api/transactions/${encodeURIComponent(data.reference)}`);
     } catch (err) {
       resetBtn();
-      showToast(err.message || 'Failed to create your payment account', 'error');
+      showToast(err.message || 'Could not get payment details. Please try again.', 'error');
     }
     return;
   }
@@ -620,7 +620,7 @@ async function generateBankAccount() {
       });
       const responseBody = await res.text();
       if (!res.ok) {
-        let errorMsg = 'Failed to initiate transaction';
+        let errorMsg = 'Could not start your order. Please try again.';
         try { const err = JSON.parse(responseBody); errorMsg = err.message || errorMsg; } catch { }
         throw new Error(errorMsg);
       }
@@ -657,7 +657,7 @@ async function generateBankAccount() {
     } catch (err) {
       btn.innerHTML = '<i data-lucide="landmark" class="w-5 h-5"></i> Get payment details';
       safeLucideInit();
-      showToast(err.message || 'Failed to generate account', 'error');
+      showToast(err.message || 'Could not get payment details. Please try again.', 'error');
     }
     return;
   }
@@ -708,7 +708,7 @@ async function generateBankAccount() {
     });
     const responseBody = await res.text();
     if (!res.ok) {
-      let errorMsg = 'Failed to initiate transaction';
+      let errorMsg = 'Could not start your order. Please try again.';
       try { const err = JSON.parse(responseBody); errorMsg = err.message || errorMsg; } catch { }
       throw new Error(errorMsg);
     }
@@ -751,7 +751,7 @@ async function generateBankAccount() {
   } catch (err) {
     btn.innerHTML = '<i data-lucide="landmark" class="w-5 h-5"></i> Get payment details';
     safeLucideInit();
-    showToast(err.message || 'Failed to generate account', 'error');
+    showToast(err.message || 'Could not get payment details. Please try again.', 'error');
   }
 }
 
@@ -1354,7 +1354,7 @@ function fallbackCopy(text, label) {
     document.body.removeChild(t);
     showToast(label, 'success');
   } catch (e) {
-    showToast('Failed to copy', 'error');
+    showToast("Couldn't copy. Press and hold to copy it instead.", 'error');
   }
 }
 

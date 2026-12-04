@@ -552,7 +552,7 @@ async function fetchRequirements() {
       countryRequirements[r.path] = r;
     });
   } catch (e) {
-    showToast('Failed to load bank list', 'error');
+    showToast("Couldn't load the bank list. Check your connection and try again.", 'error');
   }
 }
 
