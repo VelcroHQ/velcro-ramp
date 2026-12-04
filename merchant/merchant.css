@@ -2334,11 +2334,13 @@ textarea.m-input { resize: vertical; line-height: 1.45; }
 .bp-rates > b { display: block; padding: 0 2px; font-size: 11px; font-weight: 700; }
 .bp-rates > b small { margin-left: 3px; font-size: 9.5px; font-weight: 500; color: var(--p-on-2); }
 .bp-rate-row { margin-top: 6px; overflow: hidden; background: var(--p-panel); border: 1px solid var(--p-line); border-radius: 10px; }
-.bp-rate { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; }
+.bp-rate { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 4px; padding: 5px 8px; }
 .bp-rate + .bp-rate { border-top: 1px solid var(--p-line); }
 .bp-rate span { display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; }
 .bp-rate img { width: 15px; height: 15px; border-radius: 50%; }
-.bp-rate b { font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bp-rate b { text-align: right; font-size: 9.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bp-rate.is-head { padding-top: 4px; padding-bottom: 4px; }
+.bp-rate.is-head span, .bp-rate.is-head b { font-size: 8px; font-weight: 600; color: var(--p-on-2); white-space: normal; line-height: 1.2; }
 .bp-empty { margin-top: 5px; font-size: 10px; color: var(--p-on-2); }
 .bp-foot { margin-top: auto; padding: 8px 12px 12px; text-align: center; font-size: 9.5px; color: var(--p-on-2); }
 

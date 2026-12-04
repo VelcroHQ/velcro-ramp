@@ -143,7 +143,7 @@ async function loadStore() {
   rootStyle.setProperty('--brand-on-dark', readableOn(s.color, '#0b0d12'));
   document.body.classList.add('s-layout-' + (s.layout || 'classic'));
   $('s-name').textContent = s.name;
-  $('s-title').textContent = s.name;
+  setRatesAge(data.rates_age, Number(data.rates_age) >= 60);
   if (s.welcome) {
     $('s-lede').textContent = s.welcome;
     $('s-lede').classList.add('has-welcome');
@@ -207,10 +207,15 @@ async function refreshRates() {
   try {
     const data = await api('/api/merchant/storefront/' + SLUG);
     store.coins = data.coins || store.coins;
+    setRatesAge(data.rates_age);
     paintBoard();
     paintCoin();
     render();
-  } catch (e) { /* keep showing the last rates */ }
+  } catch (e) {
+    // Keep showing the last rates, with their real age.
+    ratesUpdating = false;
+    paintRatesAge();
+  }
 }
 
 function showMissing() {
@@ -218,16 +223,54 @@ function showMissing() {
   $('s-missing').hidden = false;
 }
 
-// Today's rates for the side the customer is on, per $1. Tapping one picks that coin.
+// Today's rates, both ways, per $1: what you pay going bank → crypto and what you get going
+// crypto → bank. Tapping a price opens that coin and direction in the trade card.
+const BOARD_SIDES = [['buy', 'Bank to crypto', 'You pay'], ['sell', 'Crypto to bank', 'You get']];
 function paintBoard() {
-  const side = store.side || 'buy';
-  $('s-rates-side').textContent = side === 'buy' ? 'you pay, per $1' : 'you get, per $1';
-  $('s-board-rows').innerHTML = Object.values(store.coins).filter(c => c[side + '_on'] && c[side + '_rate']).map(c =>
-    `<button type="button" class="s-rate" data-sym="${c.symbol}" aria-label="${side === 'buy' ? 'Buy' : 'Sell'} ${esc(c.symbol)} at ${fmtNgn(c[side + '_rate'])} per dollar"><span class="s-rate-coin"><img src="${COIN_LOGOS[c.symbol]}" alt=""><span><b>${esc(c.symbol)}</b><small>${esc(c.name)}</small></span></span><span class="s-rate-val">${fmtNgn(c[side + '_rate'])}</span></button>`
-  ).join('') || '<p class="s-rates-empty">No rates right now.</p>';
-  document.querySelectorAll('#s-board-rows .s-rate').forEach(b => b.addEventListener('click', () => pickFromBoard(b.dataset.sym, side)));
+  const coins = Object.values(store.coins).filter(c => (c.buy_on && c.buy_rate) || (c.sell_on && c.sell_rate));
+  if (!coins.length) {
+    $('s-board-rows').innerHTML = '<p class="s-rates-empty">No rates right now.</p>';
+    return;
+  }
+  const cell = (c, side, label) => (c[side + '_on'] && c[side + '_rate']
+    ? `<button type="button" class="s-board-val" data-sym="${esc(c.symbol)}" data-side="${side}" aria-label="${label}: ${esc(c.symbol)} at ${fmtNgn(c[side + '_rate'])} per dollar">${fmtNgn(c[side + '_rate'])}</button>`
+    : `<span class="s-board-val is-off" data-side="${side}" aria-label="${label}: ${esc(c.symbol)} not available">–</span>`);
+  $('s-board-rows').innerHTML = `
+    <div class="s-board-head"><span>Per $1</span>${BOARD_SIDES.map(([side, label, verb]) => `<span data-side="${side}">${label}<small>${verb}</small></span>`).join('')}</div>
+    ${coins.map(c => `<div class="s-board-row" data-sym="${esc(c.symbol)}">
+      <button type="button" class="s-board-coin" data-sym="${esc(c.symbol)}"><img src="${COIN_LOGOS[c.symbol]}" alt=""><span><b>${esc(c.symbol)}</b><small>${esc(c.name)}</small></span></button>
+      ${BOARD_SIDES.map(([side, label]) => cell(c, side, label)).join('')}
+    </div>`).join('')}`;
+  $('s-board-rows').querySelectorAll('button[data-sym]').forEach(b => b.addEventListener('click', () => {
+    const c = store.coins[b.dataset.sym];
+    // The coin name keeps the current direction when that coin has it, else takes the one it has.
+    const side = b.dataset.side || (c && c[store.side + '_on'] && c[store.side + '_rate'] ? store.side : (store.side === 'buy' ? 'sell' : 'buy'));
+    pickFromBoard(b.dataset.sym, side);
+  }));
   markBoard();
 }
+
+// "Updated 12s ago" from the age the server reports for its rates, so it never claims more than it knows.
+// After a quiet spell the server answers with its saved rates and fetches new ones behind the scenes;
+// loadStore asks again a few seconds later, and until then the board says it's updating.
+let ratesAt = 0;
+let ratesUpdating = false;
+function setRatesAge(ageSeconds, updating = false) {
+  ratesAt = Date.now() - (Number(ageSeconds) || 0) * 1000;
+  ratesUpdating = updating;
+  paintRatesAge();
+}
+function paintRatesAge() {
+  const el = $('s-rates-age');
+  if (!el || !ratesAt) return;
+  const s = Math.max(0, Math.round((Date.now() - ratesAt) / 1000));
+  el.textContent = ratesUpdating ? 'Updating rates…'
+    : s < 10 ? 'Live · just updated'
+    : s < 60 ? `Live · updated ${s}s ago`
+    : `Updated ${Math.floor(s / 60)} min ago`;
+  $('s-rates-live').classList.toggle('is-stale', ratesUpdating || s >= 300);
+}
+setInterval(paintRatesAge, 5000);
 
 // A price on the board opens that coin and side in the trade card.
 function pickFromBoard(sym, side) {
@@ -242,8 +285,11 @@ function pickFromBoard(sym, side) {
   }
 }
 
+// The coin in the trade card is the highlighted row; its direction is the highlighted column.
 function markBoard() {
-  document.querySelectorAll('#s-board-rows .s-rate').forEach(b => b.classList.toggle('is-on', b.dataset.sym === store.coin));
+  const board = $('s-board-rows');
+  board.querySelectorAll('.s-board-row').forEach(r => r.classList.toggle('is-on', r.dataset.sym === store.coin));
+  board.querySelectorAll('[data-side]').forEach(el => el.classList.toggle('is-side', el.dataset.side === store.side));
 }
 
 // Pick a coin that has a live positive rate first (USDT, USDC, BTC, ETH, SOL, or first available).

@@ -2573,7 +2573,14 @@ function renderPhone(brand, btnText) {
   const getText = getAmount ? getAmount.toLocaleString('en-US', ['USDT', 'USDC'].includes(first) ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 6 }) : '…';
   const name = d.name.trim() || 'Your exchange';
   const welcome = d.welcome.trim();
-  const shown = coins.filter(buyRate);
+  // The store's rates board shows both directions: what customers pay (bank to crypto) and get (crypto to bank).
+  const sellRate = sym => customerRate(sym, 'sell', merchant.pricing[sym].sell);
+  const boardRate = (sym, side) => {
+    const p = merchant.pricing[sym];
+    const v = p && p[side + '_on'] ? (side === 'buy' ? buyRate(sym) : sellRate(sym)) : null;
+    return v ? nairaRate(v) : '–';
+  };
+  const shown = Object.keys((me && me.coins) || {}).filter(sym => boardRate(sym, 'buy') !== '–' || boardRate(sym, 'sell') !== '–');
   screen.innerHTML = `
     <div class="bp-status"><span>9:41</span><span aria-hidden="true"><i></i><i></i><i></i></span></div>
     <div class="bp-top"><span class="bp-logo" id="bp-logo"></span><b>${esc(name)}</b><span>Sign in</span></div>
@@ -2589,8 +2596,8 @@ function renderPhone(brand, btnText) {
       <span class="bp-cta">Get ${first}</span>
     </div>
     <div class="bp-rates">
-      <b>Today's rates <small>you pay, per $1</small></b>
-      ${shown.length ? `<div class="bp-rate-row">${shown.map(sym => `<div class="bp-rate"><span>${logoImg(sym)}${sym}</span><b>${nairaRate(buyRate(sym))}</b></div>`).join('')}</div>` : '<p class="bp-empty">Switch on coins in Prices to show rates.</p>'}
+      <b>Today's rates</b>
+      ${shown.length ? `<div class="bp-rate-row"><div class="bp-rate is-head"><span>Per $1</span><b>Bank to crypto</b><b>Crypto to bank</b></div>${shown.map(sym => `<div class="bp-rate"><span>${logoImg(sym)}${sym}</span><b>${boardRate(sym, 'buy')}</b><b>${boardRate(sym, 'sell')}</b></div>`).join('')}</div>` : '<p class="bp-empty">Switch on coins in Prices to show rates.</p>'}
     </div>
     <p class="bp-foot">${esc(name)} · Powered by Velcro</p>`;
   paintLogo($('bp-logo'), brand, 'Y');

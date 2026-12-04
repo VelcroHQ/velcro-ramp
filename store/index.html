@@ -39,8 +39,8 @@
       window.storefrontRequest.catch(function () { /* loadStore reports it */ });
     })();
   </script>
-  <link rel="preload" href="/store/store.js?v=49" as="script">
-  <link href="/store/store.css?v=45" rel="stylesheet">
+  <link rel="preload" href="/store/store.js?v=50" as="script">
+  <link href="/store/store.css?v=46" rel="stylesheet">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- The fonts never hold up the page: system text shows until they arrive. -->
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -88,12 +88,15 @@
 
     <main class="s-wrap s-main">
       <div class="s-intro">
-        <h1 id="s-title"></h1>
+        <h1 id="s-title">Crypto to your bank, and back</h1>
         <p class="s-lede" id="s-lede">Send crypto and get paid in your bank, or pay by bank transfer and get crypto in your wallet.</p>
 
-        <section class="s-rates" id="rates" aria-label="Today's rates">
-          <h2>Today's rates <small id="s-rates-side">you pay, per $1</small></h2>
-          <div class="s-rates-list" id="s-board-rows"></div>
+        <section class="s-rates" id="rates" aria-labelledby="s-rates-title">
+          <div class="s-rates-head">
+            <h2 id="s-rates-title">Today's rates</h2>
+            <span class="s-rates-live" id="s-rates-live"><span class="s-live" aria-hidden="true"></span><span id="s-rates-age">Live</span></span>
+          </div>
+          <div class="s-board" id="s-board-rows"></div>
         </section>
 
         <section class="s-how" id="how" aria-label="How it works">
@@ -220,7 +223,7 @@
   <div id="s-toast" class="s-toast" role="status" aria-live="polite"></div>
   <script src="/store/qrcode.min.js"></script>
   <script>if (typeof QRCode === 'undefined') { document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>'); }</script>
-  <script src="/store/store.js?v=49"></script>
+  <script src="/store/store.js?v=50"></script>
 </body>
 
 </html>

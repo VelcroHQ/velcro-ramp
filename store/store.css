@@ -113,23 +113,36 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 /* Page: the story on the left, the trade card on the right */
 .s-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 432px; gap: 88px; align-items: start; padding-top: 64px; padding-bottom: 80px; }
 .s-intro { min-width: 0; padding-top: 8px; }
-.s-intro h1 { font-family: var(--display); font-size: clamp(40px, 5vw, 64px); font-weight: 800; line-height: 1.02; letter-spacing: -.035em; color: var(--on-page); overflow-wrap: anywhere; }
+.s-intro h1 { max-width: 12em; font-family: var(--display); font-size: clamp(36px, 4.4vw, 56px); font-weight: 800; line-height: 1.04; letter-spacing: -.03em; color: var(--on-page); overflow-wrap: anywhere; }
 .s-lede { margin-top: 16px; max-width: 30em; font-size: 18px; line-height: 1.55; color: var(--on-page-2); }
 .s-intro h2 { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 700; color: var(--on-page); }
 .s-intro h2 small { font-size: 13px; font-weight: 500; color: var(--on-page-3); }
 
-/* Today's rates. Tap one to trade that coin. */
-.s-rates { margin-top: 48px; scroll-margin-top: 20px; }
-.s-rates-list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 12px; background: var(--panel); border: 1px solid var(--line-page); border-radius: 16px; overflow: hidden; }
-.s-rate { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 16px 15px; text-align: left; border-left: 1px solid var(--line-page); transition: background .15s; }
-.s-rate:first-child { border-left: 0; }
-.s-rate:hover, .s-rate.is-on { background: var(--panel-hover); }
-.s-rate.is-on::after { content: ''; position: absolute; left: 16px; right: 16px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent-page); }
-.s-rate-coin { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; font-weight: 700; color: var(--on-page-2); }
-.s-rate-coin img { width: 18px; height: 18px; border-radius: 50%; }
-.s-rate-coin b { font-weight: 700; }
-.s-rate-coin small { display: none; }
-.s-rate-val { font-size: 16px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--on-page); }
+/* Today's rates: both directions per $1, like a desk's board. Tap a price to trade it. */
+.s-rates { margin-top: 44px; scroll-margin-top: 20px; }
+.s-rates-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.s-rates-live { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 500; color: var(--on-page-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.s-rates-live.is-stale .s-live { background: var(--faint); box-shadow: none; }
+.s-board { margin-top: 12px; overflow: hidden; background: var(--panel); border: 1px solid var(--line-page); border-radius: 16px; }
+.s-board-head, .s-board-row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; column-gap: 12px; padding: 0 16px; }
+.s-board-head { padding-top: 11px; padding-bottom: 10px; border-bottom: 1px solid var(--line-page); font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--on-page-2); }
+.s-board-head > span:first-child { align-self: end; font-weight: 500; color: var(--on-page-3); }
+.s-board-head > span[data-side] { text-align: right; }
+.s-board-head small { display: block; font-size: 11.5px; font-weight: 500; color: var(--on-page-3); }
+.s-board-head .is-side { color: var(--on-page); }
+.s-board-row { position: relative; transition: background .15s; }
+.s-board-row + .s-board-row { border-top: 1px solid var(--line-page); }
+.s-board-row.is-on { background: var(--panel-hover); }
+.s-board-row.is-on::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 2px; border-radius: 0 2px 2px 0; background: var(--accent-page); }
+.s-board-coin { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 11px 0; text-align: left; }
+.s-board-coin img { width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; }
+.s-board-coin span { min-width: 0; }
+.s-board-coin b { display: block; font-size: 14px; font-weight: 700; line-height: 1.25; color: var(--on-page); }
+.s-board-coin small { display: block; font-size: 12px; color: var(--on-page-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s-board-val { justify-self: end; margin-right: -8px; padding: 6px 8px; border-radius: 8px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; color: var(--on-page-2); font-variant-numeric: tabular-nums; white-space: nowrap; transition: box-shadow .15s, color .15s; }
+button.s-board-val:hover { color: var(--on-page); box-shadow: inset 0 0 0 1px var(--line-page); }
+.s-board-val.is-side { font-weight: 700; color: var(--on-page); }
+.s-board-val.is-off { color: var(--on-page-3); }
 .s-rates-empty { padding: 16px; font-size: 14px; color: var(--on-page-3); }
 
 /* How it works */
@@ -468,16 +481,12 @@ body.s-in-checkout .s-main { grid-template-columns: minmax(0, 500px); justify-co
   .s-trade { border-radius: 20px; }
   .s-field-row input { font-size: 28px; }
 
-  /* Rates read down the page as a list */
-  .s-rates-list { grid-auto-flow: row; grid-auto-columns: auto; }
-  .s-rate { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; border-left: 0; border-top: 1px solid var(--line-page); }
-  .s-rate:first-child { border-top: 0; }
-  .s-rate.is-on::after { left: 0; right: auto; top: 12px; bottom: 12px; width: 2px; height: auto; border-radius: 0 2px 2px 0; }
-  .s-rate-coin { gap: 10px; font-size: 14.5px; color: var(--on-page); }
-  .s-rate-coin img { width: 28px; height: 28px; }
-  .s-rate-coin small { display: block; font-size: 12.5px; font-weight: 500; color: var(--on-page-3); }
-  .s-rate-coin b { display: block; line-height: 1.25; }
-  .s-rate-val { font-size: 15px; }
+  /* The rates board keeps its three columns, a little tighter */
+  .s-board-head, .s-board-row { column-gap: 8px; padding: 0 14px; }
+  .s-board-head { font-size: 12px; }
+  .s-board-head small { font-size: 11px; }
+  .s-board-coin img { width: 24px; height: 24px; }
+  .s-board-val { font-size: 14px; }
 
   .s-how ol { grid-template-columns: 1fr; gap: 18px; }
   .s-how li { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 14px; }
