@@ -124,8 +124,9 @@ function renderPayLinks() {
         <span class="text-xs font-mono text-gray-700 dark:text-gray-200 truncate">${escapeHtml(l.address)}</span>
         <span class="shrink-0 text-xs font-bold text-gray-500">Copy address</span>
       </button>` : `
-      <p class="mt-2 text-xs text-amber-700 dark:text-amber-300">We're setting up your ${escapeHtml(l.symbol)} address. Your link starts working as soon as it's ready.</p>`}`}
+      <p class="mt-2 text-xs text-amber-700 dark:text-amber-300">We're setting up your ${escapeHtml(l.symbol)} address. It usually takes a few minutes, and your link starts working as soon as it's ready.</p>`}`}
       <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">Pays ${escapeHtml(l.bank_name)} ••••${escapeHtml(l.account_last4)} · ${escapeHtml(l.account_name)}</p>
+      ${payLinkPaymentsHtml(l.payments)}
       ${l.status === 'RETIRED' ? '' : `<button type="button" onclick="retirePayLink('${escapeHtml(l.slug)}', this)" class="mt-2 text-xs font-semibold text-gray-400 hover:text-red-500">Retire this link</button>`}
     </div>`;
   body.innerHTML = `
@@ -134,7 +135,37 @@ function renderPayLinks() {
     ${active < (payLinksConfig.max_active || 5)
       ? `<button type="button" onclick="startPayLinkDraft()" class="mt-4 ${plBtn}">Create a payment link</button>`
       : `<p class="mt-4 text-center text-xs text-gray-400">You have ${active} active links. Retire one to create another.</p>`}
-    <p class="mt-3 text-center text-[11px] text-gray-400">To change the bank, create a new link and retire the old one.</p>`;
+    <p class="mt-3 text-center text-[11px] text-gray-400">One link per bank account. To change the bank, retire the link and create a new one.</p>`;
+}
+
+function payLinkMoney(amount, currency) {
+  const n = Number(amount || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (currency || 'NGN') === 'NGN' ? `₦${n}` : `${n} ${currency}`;
+}
+
+// What the link has received: the total paid to the bank, then the latest payments.
+function payLinkPaymentsHtml(p) {
+  if (!p || !(p.recent || []).length) return '';
+  const label = { paid: ['Paid', 'text-velcro-navy dark:text-velcro-green'], on_the_way: ['On the way', 'text-amber-700 dark:text-amber-300'], failed: ["Didn't go through", 'text-red-500'] };
+  const when = s => {
+    const d = new Date(String(s || '').replace(' ', 'T'));
+    return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  };
+  const rows = p.recent.map(r => {
+    const [text, cls] = label[r.status] || label.on_the_way;
+    return `
+      <li class="flex items-center justify-between gap-3 py-1.5">
+        <span class="min-w-0 truncate text-xs text-gray-700 dark:text-gray-200">${escapeHtml(r.amount)}${r.fiat_amount !== null ? ` · ${escapeHtml(payLinkMoney(r.fiat_amount, r.fiat_currency))}` : ''}</span>
+        <span class="shrink-0 text-[11px] font-semibold ${cls}">${text}<span class="font-normal text-gray-400"> · ${escapeHtml(when(r.created_at))}</span></span>
+      </li>`;
+  }).join('');
+  const failed = p.recent.some(r => r.status === 'failed');
+  return `
+    <div class="mt-3 rounded-xl bg-gray-50 dark:bg-slate-800/60 px-3 py-2">
+      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400">${p.paid_count ? `${escapeHtml(payLinkMoney(p.paid_total, p.currency))} paid to your bank from ${p.paid_count} payment${p.paid_count === 1 ? '' : 's'}` : 'Payments'}</p>
+      <ul class="mt-1 divide-y divide-gray-200/70 dark:divide-slate-700/70">${rows}</ul>
+      ${failed ? '<p class="mt-1 text-[11px] text-gray-500 dark:text-gray-400">Our team is looking into the payment that didn\'t go through. Questions? <a href="/contact" class="underline">Contact us</a>.</p>' : ''}
+    </div>`;
 }
 
 async function startPayLinkDraft() {
@@ -231,12 +262,13 @@ async function createPayLink(btn) {
   btn.disabled = true;
   btn.textContent = 'Creating…';
   try {
-    await payLinksFetch('/api/payment-links', {
+    const created = await payLinksFetch('/api/payment-links', {
       method: 'POST',
       body: JSON.stringify({ email: profileEmail(), slug: d.slug, display_name: d.name.trim(), asset: d.asset, bank_code: d.bank, bank_name: bank ? bank.name : '', account_number: d.account }),
     });
     payLinkDraft = null;
-    showToast('Payment link created', 'success');
+    const ready = created.data && created.data.status === 'ACTIVE';
+    showToast(ready ? 'Payment link created' : "Payment link created. We're finishing its address.", 'success');
     loadPayLinks();
   } catch (err) {
     if (!err.handled) showToast(err.message, 'error');
@@ -246,7 +278,7 @@ async function createPayLink(btn) {
 }
 
 async function retirePayLink(slug, btn) {
-  if (!window.confirm(`Retire ${slug}? Its page stops working and nothing more is paid out through it.`)) return;
+  if (!window.confirm(`Retire ${slug}? Its page stops working. Anything still sent to its address is paid to your bank.`)) return;
   btn.disabled = true;
   try {
     await payLinksFetch(`/api/payment-links/${encodeURIComponent(slug)}/retire`, { method: 'POST', body: JSON.stringify({ email: profileEmail() }) });

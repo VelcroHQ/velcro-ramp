@@ -73,15 +73,18 @@ function registerWebhookRoutes(Router $router): void
             $refSecondary = $tx ? (string)$tx['reference'] : null;
 
             $statusData = null;
+            $statusFromLive = false;
             // 1. Try authoritative live status from Switch API
             try {
                 $live = switchApi()->getPaymentStatus($refToQuery);
                 if (!empty($live['data']['status'])) {
                     $statusData = $live['data'];
+                    $statusFromLive = true;
                 } elseif ($refSecondary && $refSecondary !== $refToQuery) {
                     $live2 = switchApi()->getPaymentStatus($refSecondary);
                     if (!empty($live2['data']['status'])) {
                         $statusData = $live2['data'];
+                        $statusFromLive = true;
                     }
                 }
             } catch (Throwable $e) {
@@ -104,6 +107,18 @@ function registerWebhookRoutes(Router $router): void
                     $statusData['status'] = 'COMPLETED';
                 } elseif (str_contains($ev, 'fail')) {
                     $statusData['status'] = 'FAILED';
+                }
+            }
+
+            // Not an order: a payment to a payment link's permanent address (matched by the address).
+            // Only Switch's own data or a signed webhook is recorded.
+            if (!$tx && $statusData && function_exists('recordPaymentLinkPayment')) {
+                $forLink = $statusData;
+                if (empty($forLink['deposit']['address']) && !empty($pData['deposit']['address']) && ($statusFromLive || $hasValidSignature)) {
+                    $forLink['deposit'] = (is_array($forLink['deposit'] ?? null) ? $forLink['deposit'] : []) + ['address' => $pData['deposit']['address']];
+                }
+                if (recordPaymentLinkPayment($forLink, $statusFromLive || $hasValidSignature)) {
+                    jsonResponse(['success' => true, 'received' => true]);
                 }
             }
 

@@ -4119,20 +4119,21 @@ function renderPayLinksAdmin(data) {
     const toggle = document.getElementById('paylinks-admin-toggle');
     if (toggle) toggle.checked = !!data.enabled;
     const sub = document.getElementById('paylinks-admin-sub');
-    if (sub) sub.innerText = data.enabled ? 'On: customers can create payment links.' : 'Off: customers see "Coming soon". Leave off until Switch\'s permanent addresses are connected.';
+    if (sub) sub.innerText = data.enabled ? 'On: customers can create payment links.' : 'Off: customers see "Coming soon". Links already made keep paying out.';
     const list = document.getElementById('paylinks-admin-list');
     if (!list) return;
     const links = data.links || [];
     const pill = s => `<span class="status-pill ${s === 'ACTIVE' ? 'completed' : s === 'RETIRED' ? 'cancelled' : 'pending'}">${s === 'SETTING_UP' ? 'Setting up' : s === 'ACTIVE' ? 'Active' : 'Retired'}</span>`;
     list.innerHTML = links.length ? `
         <table>
-            <thead><tr><th>Link</th><th>Owner</th><th>Coin</th><th>Pays to</th><th>Status</th><th>Created</th></tr></thead>
+            <thead><tr><th>Link</th><th>Owner</th><th>Coin</th><th>Pays to</th><th>Received</th><th>Status</th><th>Created</th></tr></thead>
             <tbody>${links.map(l => `
                 <tr>
                     <td data-label="Link"><b>${l.slug}</b><div style="font-size: 11px; color: var(--text-secondary);">${l.display_name}</div></td>
                     <td data-label="Owner">${l.email}</td>
-                    <td data-label="Coin">${l.symbol} on ${l.network}</td>
+                    <td data-label="Coin">${l.symbol} on ${l.network}${l.address_any ? `<div style="font-size: 11px; color: var(--text-secondary); font-family: monospace; word-break: break-all;">${l.address_any}</div>` : ''}</td>
                     <td data-label="Pays to">${l.bank_name} ••••${l.account_last4}<div style="font-size: 11px; color: var(--text-secondary);">${l.account_name}</div></td>
+                    <td data-label="Received">${l.paid_count ? `₦${Number(l.paid_total || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 })}<div style="font-size: 11px; color: var(--text-secondary);">${l.paid_count} payment${l.paid_count === 1 ? '' : 's'}</div>` : '—'}</td>
                     <td data-label="Status">${pill(l.status)}</td>
                     <td data-label="Created">${fmtDateTime(l.created_at)}</td>
                 </tr>`).join('')}
@@ -4142,7 +4143,7 @@ function renderPayLinksAdmin(data) {
 
 async function setPayLinksEnabled(input) {
     const on = input.checked;
-    if (on && !confirm('Turn payment links on for customers?\n\nOnly do this once Switch\'s permanent addresses are connected; until then new links stay "Setting up".')) {
+    if (on && !confirm('Turn payment links on for customers?\n\nCustomers with a verified email can then create links that pay out to their bank.')) {
         input.checked = false;
         return;
     }

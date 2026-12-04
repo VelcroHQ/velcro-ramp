@@ -136,8 +136,12 @@ class SwitchApiClient
             $body['callback_url'] = $callbackUrl;
         }
         if ($direction === 'OFFRAMP') {
-            $body['static'] = false;
+            // static: the same permanent address for the same bank account (payment links). Orders use one-off addresses.
+            $body['static'] = !empty($payload['static']);
             $body['sender_name'] = 'Velcro Ramp';
+            if (!empty($payload['refund_address'])) {
+                $body['refund_address'] = $payload['refund_address'];
+            }
         } elseif ($direction === 'ONRAMP') {
             // Required by Switch for MOBILEMONEY buys: the wallet it sends the payment request to.
             if (!empty($payload['payer'])) {
@@ -164,6 +168,14 @@ class SwitchApiClient
     public function getPaymentStatus(string $reference, int $timeout = 4): array
     {
         return $this->request('/payment/status?reference=' . urlencode($reference), [
+            'timeout' => $timeout,
+        ], 0);
+    }
+
+    /** The latest payment made to a deposit address (used for payment links' permanent addresses). */
+    public function getPaymentStatusByAddress(string $address, int $timeout = 8): array
+    {
+        return $this->request('/payment/status?address=' . urlencode($address), [
             'timeout' => $timeout,
         ], 0);
     }

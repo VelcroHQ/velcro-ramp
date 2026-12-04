@@ -23,6 +23,7 @@ require_once __DIR__ . '/../../routes/merchant.php';
 require_once __DIR__ . '/../../routes/store.php';
 require_once __DIR__ . '/../../routes/merchant_payouts.php';
 require_once __DIR__ . '/../../routes/payment_links.php';
+require_once __DIR__ . '/../../routes/webhooks.php';
 
 $pdo = new PDO('sqlite:' . BASE_PATH . '/test.db', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $pdo->sqliteCreateFunction('NOW', fn () => gmdate('Y-m-d H:i:s'), 0); // MySQL built-in the routes use
@@ -36,6 +37,7 @@ registerMerchantRoutes($router);
 registerStoreRoutes($router);
 registerMerchantPayoutRoutes($router);
 registerPaymentLinkRoutes($router);
+registerWebhookRoutes($router);
 if (!$router->dispatch($_SERVER['REQUEST_METHOD'], $_SERVER['REQUEST_URI'])) {
     jsonResponse(['error' => 'Not found'], 404);
 }

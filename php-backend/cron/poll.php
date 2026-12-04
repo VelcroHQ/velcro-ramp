@@ -10,6 +10,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../helpers.php';
 require_once __DIR__ . '/../poll_helpers.php';
+require_once __DIR__ . '/../routes/payment_links.php';
 
 // Allow CLI access OR web access with valid admin key
 $isCli = (php_sapi_name() === 'cli');
@@ -36,7 +37,9 @@ try {
     $reminders = sendAbandonedOrderReminders(20);
     $disposable = refreshDisposableDomains(); // weekly: the throwaway-email list
     $stocked = hostfiTopUpAddressPool(); // keep HostFi deposit addresses ready before sells need them
-    echo "[" . gmdate('c') . "] Poll complete. Receipts sent: {$receipts}, reminders sent: {$reminders}, campaign emails sent: {$campaigns}, disposable-email list: {$disposable}, HostFi addresses requested: {$stocked}\n";
+    $linksReady = paymentLinksFinishSetup(); // payment links whose permanent address wasn't created at once
+    $linksChecked = paymentLinksCheckPayments(); // in case a payment link webhook never arrived
+    echo "[" . gmdate('c') . "] Poll complete. Receipts sent: {$receipts}, reminders sent: {$reminders}, campaign emails sent: {$campaigns}, disposable-email list: {$disposable}, HostFi addresses requested: {$stocked}, payment links set up: {$linksReady}, payment link addresses checked: {$linksChecked}\n";
 } finally {
     flock($fp, LOCK_UN);
     fclose($fp);
