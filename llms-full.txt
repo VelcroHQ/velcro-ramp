@@ -31,7 +31,7 @@ Payment links (get paid in crypto with a shareable link) are planned but not ava
 - Company: Velcro Technologies Limited
 - Email: support@usevelcro.com
 - WhatsApp and phone: +234 703 542 8475
-- Address: Plot 1088, Cadastral Zone A01, Central Business District, Abuja, FCT, Nigeria
+- Address: Wuye District, Abuja, FCT, Nigeria
 
 ## 6. Machine interfaces
 - MCP server card: https://ramp.usevelcro.com/.well-known/mcp/server-card.json
