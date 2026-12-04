@@ -42,11 +42,8 @@ if ($cleanPath === '/privacy') {
 
 // If this is a merchant storefront subdomain (e.g. megamind.usevelcro.com, not merchant.usevelcro.com)
 if ($host !== '' && !str_starts_with($host, 'merchant.') && !str_starts_with($host, 'ramp.') && !str_starts_with($host, 'goat.')) {
+    // The store lives once, in ../store (see storefront.php, which .htaccess normally sends these to).
     header('Content-Type: text/html; charset=UTF-8');
-    if (file_exists(__DIR__ . '/store/index.html')) {
-        readfile(__DIR__ . '/store/index.html');
-        exit;
-    }
     if (file_exists(__DIR__ . '/../store/index.html')) {
         readfile(__DIR__ . '/../store/index.html');
         exit;
