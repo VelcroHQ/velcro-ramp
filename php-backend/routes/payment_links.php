@@ -452,6 +452,7 @@ function paymentLinkForOwner(array $l): array
         'address' => $l['status'] === 'ACTIVE' ? $l['address'] : null,
         'status' => $l['status'],
         'bank_name' => $l['bank_name'],
+        'bank_code' => $l['bank_code'], // for the bank's logo
         'account_last4' => substr((string) $l['account_number'], -4),
         'account_name' => $l['account_name'],
         'created_at' => $l['created_at'],

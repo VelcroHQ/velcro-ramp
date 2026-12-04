@@ -1,12 +1,11 @@
 // Velcro Payment links: a permanent address that pays out to the customer's bank, with a shareable
 // page at /pay/{name}. Behind an admin switch (GET /api/payment-links/config); while it's off the
 // Payments menu shows "Soon". Classic script sharing globals with the other files in /js
-// (refToken, renderVerify, scrub, escapeHtml, openSheetModal); load order is set in index.html.
+// (refToken, renderVerify, escapeHtml, openSheetModal, and the pickers in pickers.js); load order is set in index.html.
 
 let payLinksConfig = { enabled: false, assets: [], max_active: 5 };
 let payLinks = null;       // the owner's links, once loaded
 let payLinkDraft = null;   // the create form's state; null shows the list
-let payLinkBanks = null;   // Nigerian banks Switch pays out to, for the form
 let payLinkNameTimer = null;
 
 const PAYLINKS_VERIFY = { el: 'paylinks-body', why: 'To keep your payouts safe', onDone: () => loadPayLinks() };
@@ -107,8 +106,9 @@ function renderPayLinks() {
       : '<span class="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-gray-400">Retired</span>';
   const card = l => `
     <div class="rounded-2xl border border-gray-200/80 dark:border-slate-800 p-4 ${l.status === 'RETIRED' ? 'opacity-60' : ''}">
-      <div class="flex items-start justify-between gap-3">
-        <div class="min-w-0">
+      <div class="flex items-center gap-3">
+        ${coinLogoHtml(l.symbol, 'solana', 10)}
+        <div class="min-w-0 flex-1">
           <p class="text-sm font-bold text-gray-900 dark:text-white truncate">${escapeHtml(l.display_name)}</p>
           <p class="text-xs text-gray-500 dark:text-gray-400">${escapeHtml(l.symbol)} on ${escapeHtml(l.network)}</p>
         </div>
@@ -125,9 +125,12 @@ function renderPayLinks() {
         <span class="shrink-0 text-xs font-bold text-gray-500">Copy address</span>
       </button>` : `
       <p class="mt-2 text-xs text-amber-700 dark:text-amber-300">We're setting up your ${escapeHtml(l.symbol)} address. It usually takes a few minutes, and your link starts working as soon as it's ready.</p>`}`}
-      <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">Pays ${escapeHtml(l.bank_name)} ••••${escapeHtml(l.account_last4)} · ${escapeHtml(l.account_name)}</p>
+      <div class="mt-3 pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center gap-2.5 min-w-0">
+        ${bankLogoHtml({ code: l.bank_code, name: l.bank_name }, 'w-6 h-6')}
+        <p class="min-w-0 truncate text-xs text-gray-500 dark:text-gray-400">Pays <span class="font-semibold text-gray-700 dark:text-gray-200">${escapeHtml(l.bank_name)} ••••${escapeHtml(l.account_last4)}</span> · ${escapeHtml(l.account_name)}</p>
+      </div>
       ${payLinkPaymentsHtml(l.payments)}
-      ${l.status === 'RETIRED' ? '' : `<button type="button" onclick="retirePayLink('${escapeHtml(l.slug)}', this)" class="mt-2 text-xs font-semibold text-gray-400 hover:text-red-500">Retire this link</button>`}
+      ${l.status === 'RETIRED' ? '' : `<div id="pl-retire-${escapeHtml(l.slug)}"><button type="button" onclick="askRetirePayLink('${escapeHtml(l.slug)}')" class="mt-2 text-xs font-semibold text-gray-400 hover:text-red-500">Retire this link</button></div>`}
     </div>`;
   body.innerHTML = `
     <p class="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">A permanent address that pays out to your bank. Share your link, and when someone sends you ${escapeHtml(coins || 'crypto')}, we convert it and pay your account.</p>
@@ -168,54 +171,75 @@ function payLinkPaymentsHtml(p) {
     </div>`;
 }
 
-async function startPayLinkDraft() {
+function startPayLinkDraft() {
   const first = (payLinksConfig.assets || [])[0];
-  payLinkDraft = { slug: '', name: '', asset: first ? first.code : '', bank: '', account: '', accountName: '' };
+  payLinkDraft = { slug: '', name: '', asset: first ? first.code : '', bank: null, account: '', accountName: '', review: false };
+  initBankPicker('pl', bank => {
+    if (!payLinkDraft) return;
+    payLinkDraft.bank = bank;
+    payLinkDraft.accountName = '';
+    renderPayLinkDraft();
+    checkPayLinkAccount();
+    document.getElementById('pl-acct')?.focus();
+  });
   renderPayLinkDraft();
-  if (!payLinkBanks) {
-    try {
-      const res = await fetch(`${API_BASE}/api/institutions?country=NG&currency=NGN&channel=BANK`);
-      const payload = await res.json();
-      payLinkBanks = (payload.data || []).filter(b => b && b.code && b.name).sort((a, b) => a.name.localeCompare(b.name));
-    } catch (e) {
-      payLinkBanks = [];
-    }
-    if (payLinkDraft) renderPayLinkDraft();
-  }
+  loadPickerBanks(); // so the list opens instantly
+}
+
+function payLinkStep(n, title, done) {
+  return `
+    <div class="flex items-center gap-2 mb-2">
+      <span class="w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center ${done ? 'bg-velcro-green text-velcro-navy' : 'bg-gray-100 dark:bg-slate-800 text-gray-500'}">${done ? '✓' : n}</span>
+      <p class="text-sm font-semibold text-gray-700 dark:text-gray-200">${title}</p>
+    </div>`;
+}
+
+const PAYLINK_SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
+function payLinkReady(d) {
+  return PAYLINK_SLUG_RE.test(d.slug) && !d.slug.includes('--') && d.name.trim().length >= 2 && d.asset && d.bank && d.accountName;
+}
+function syncPayLinkReview() {
+  const btn = document.getElementById('pl-review');
+  if (btn && payLinkDraft) btn.disabled = !payLinkReady(payLinkDraft);
 }
 
 function renderPayLinkDraft() {
   const body = document.getElementById('paylinks-body');
   const d = payLinkDraft;
   if (!body || !d) return;
-  const banks = payLinkBanks || [];
+  if (d.review) { renderPayLinkReview(); return; }
+  const tile = on => `rounded-xl border text-left transition-colors ${on ? 'border-velcro-green bg-velcro-green/10 ring-1 ring-velcro-green' : 'border-gray-200 dark:border-slate-700 hover:border-gray-300 dark:hover:border-slate-600'}`;
   body.innerHTML = `
     <button type="button" onclick="payLinkDraft = null; renderPayLinks();" class="text-sm font-semibold text-gray-500 hover:text-velcro-navy dark:hover:text-white">‹ Back</button>
-    <label for="pl-slug" class="mt-4 block text-sm font-medium text-gray-500 mb-2">Link name</label>
-    <div class="flex items-center rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3">
-      <span class="text-sm text-gray-400 whitespace-nowrap">ramp.usevelcro.com/pay/</span>
-      <input id="pl-slug" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escapeHtml(d.slug)}" placeholder="yourname"
-        class="flex-1 min-w-0 py-3 text-base sm:text-sm bg-transparent outline-none text-gray-900 dark:text-white"
-        oninput="this.value = this.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); payLinkDraft.slug = this.value;">
+
+    <div class="mt-4">${payLinkStep(1, 'Your link', PAYLINK_SLUG_RE.test(d.slug) && d.name.trim().length >= 2)}
+      <div class="flex items-center rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 focus-within:border-velcro-green">
+        <span class="text-sm text-gray-400 whitespace-nowrap">ramp.usevelcro.com/pay/</span>
+        <input id="pl-slug" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escapeHtml(d.slug)}" placeholder="yourname" aria-label="Link name"
+          class="flex-1 min-w-0 py-3 text-base sm:text-sm bg-transparent outline-none text-gray-900 dark:text-white"
+          oninput="this.value = this.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); payLinkDraft.slug = this.value; syncPayLinkReview();">
+      </div>
+      <input id="pl-name" maxlength="60" class="${plInput} mt-2" value="${escapeHtml(d.name)}" placeholder="Name people see, e.g. Ada's Store" aria-label="Name people see when they pay you" oninput="payLinkDraft.name = this.value; syncPayLinkReview();">
     </div>
-    <label for="pl-name" class="mt-4 block text-sm font-medium text-gray-500 mb-2">Name people see when they pay you</label>
-    <input id="pl-name" maxlength="60" class="${plInput}" value="${escapeHtml(d.name)}" placeholder="e.g. Ada's Store" oninput="payLinkDraft.name = this.value">
-    <p class="mt-4 text-sm font-medium text-gray-500 mb-2">Coin you'll receive</p>
-    <div class="grid grid-cols-2 gap-2">${(payLinksConfig.assets || []).map(a => `
-      <button type="button" onclick="payLinkDraft.asset = '${escapeHtml(a.code)}'; renderPayLinkDraft();"
-        class="h-11 rounded-xl border text-sm font-semibold ${d.asset === a.code ? 'border-velcro-green bg-velcro-green/15 text-velcro-navy dark:text-white' : 'border-gray-200 dark:border-slate-700 text-gray-600 dark:text-gray-300'}">${escapeHtml(a.symbol)} on ${escapeHtml(a.network)}</button>`).join('')}
+
+    <div class="mt-5">${payLinkStep(2, 'Coin you receive', !!d.asset)}
+      <div class="grid grid-cols-2 gap-2">${(payLinksConfig.assets || []).map(a => `
+        <button type="button" onclick="payLinkDraft.asset = '${escapeHtml(a.code)}'; renderPayLinkDraft();" class="${tile(d.asset === a.code)} flex items-center gap-3 px-3 py-2.5">
+          ${coinLogoHtml(a.symbol, chainOf(a.code), 8)}
+          <span class="min-w-0"><span class="block text-sm font-bold text-gray-900 dark:text-white">${escapeHtml(a.symbol)}</span><span class="block text-[11px] text-gray-500 dark:text-gray-400 truncate">on ${escapeHtml(a.network)}</span></span>
+        </button>`).join('')}
+      </div>
     </div>
-    <label for="pl-bank" class="mt-4 block text-sm font-medium text-gray-500 mb-2">Bank to pay</label>
-    <select id="pl-bank" class="${plInput}" onchange="payLinkDraft.bank = this.value; payLinkDraft.accountName = ''; checkPayLinkAccount();">
-      <option value="">${payLinkBanks ? 'Choose your bank' : 'Loading banks…'}</option>
-      ${banks.map(b => `<option value="${escapeHtml(b.code)}"${b.code === d.bank ? ' selected' : ''}>${escapeHtml(b.name)}</option>`).join('')}
-    </select>
-    <label for="pl-acct" class="mt-4 block text-sm font-medium text-gray-500 mb-2">Account number</label>
-    <input id="pl-acct" inputmode="numeric" maxlength="10" autocomplete="off" class="${plInput}" value="${escapeHtml(d.account)}" placeholder="10 digits"
-      oninput="this.value = this.value.replace(/\\D/g, ''); payLinkDraft.account = this.value; payLinkDraft.accountName = ''; checkPayLinkAccount();">
-    <p id="pl-acct-name" class="mt-2 text-xs ${d.accountName ? 'text-velcro-navy dark:text-velcro-green font-semibold' : 'text-gray-400'}">${d.accountName ? escapeHtml(d.accountName) : 'We check the name on the account before saving.'}</p>
-    <button type="button" id="pl-create" onclick="createPayLink(this)" class="mt-5 ${plBtn}">Create link</button>
-    <p class="mt-3 text-center text-[11px] text-gray-400">Every payment to this link is paid only to the account above.</p>`;
+
+    <div class="mt-5">${payLinkStep(3, 'Bank account it pays', !!d.accountName)}
+      ${bankPickerHtml('pl', d.bank)}
+      <input id="pl-acct" inputmode="numeric" maxlength="10" autocomplete="off" class="${plInput} mt-2" value="${escapeHtml(d.account)}" placeholder="10-digit account number"
+        oninput="this.value = this.value.replace(/\\D/g, ''); payLinkDraft.account = this.value; payLinkDraft.accountName = ''; checkPayLinkAccount();">
+      <p id="pl-acct-name" class="mt-2 text-xs ${d.accountName ? 'text-velcro-navy dark:text-velcro-green font-semibold' : 'text-gray-400'}">${d.accountName ? `✓ ${escapeHtml(d.accountName)}` : 'We check the name on the account for you.'}</p>
+    </div>
+
+    <button type="button" id="pl-review" onclick="reviewPayLink()" class="mt-5 ${plBtn}" ${payLinkReady(d) ? '' : 'disabled'}>Review</button>
+    <p class="mt-2 text-center text-[11px] text-gray-400">Every payment to this link is paid only to the account above.</p>`;
 }
 
 // Shows the account holder's name once a bank and 10 digits are in, like the sell form.
@@ -224,9 +248,10 @@ function checkPayLinkAccount() {
   const d = payLinkDraft;
   const out = document.getElementById('pl-acct-name');
   if (!d || !out) return;
+  syncPayLinkReview();
   if (!d.bank || d.account.length !== 10) {
     out.className = 'mt-2 text-xs text-gray-400';
-    out.textContent = 'We check the name on the account before saving.';
+    out.textContent = d.bank ? 'We check the name on the account for you.' : 'Choose your bank first.';
     return;
   }
   out.className = 'mt-2 text-xs text-gray-400';
@@ -236,14 +261,15 @@ function checkPayLinkAccount() {
       const res = await fetch(`${API_BASE}/api/resolve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ country: 'NG', currency: 'NGN', channel: 'BANK', beneficiary: { account_number: d.account, bank_code: d.bank } }),
+        body: JSON.stringify({ country: 'NG', currency: 'NGN', channel: 'BANK', beneficiary: { account_number: d.account, bank_code: d.bank.code } }),
       });
       const payload = await res.json().catch(() => ({}));
       const name = payload && payload.data && (payload.data.account_name || payload.data.accountName);
       if (payLinkDraft !== d) return;
       d.accountName = name || '';
-      out.className = name ? 'mt-2 text-xs text-velcro-navy dark:text-velcro-green font-semibold' : 'mt-2 text-xs text-red-500';
-      out.textContent = name || "We couldn't find this account. Check the bank and number.";
+      if (name) { renderPayLinkDraft(); return; }
+      out.className = 'mt-2 text-xs text-red-500';
+      out.textContent = "We couldn't find this account. Check the bank and number.";
     } catch (e) {
       out.className = 'mt-2 text-xs text-red-500';
       out.textContent = "We couldn't check this account right now. Try again.";
@@ -251,20 +277,64 @@ function checkPayLinkAccount() {
   }, 500);
 }
 
-async function createPayLink(btn) {
+function reviewPayLink() {
   const d = payLinkDraft;
   if (!d) return;
-  if (!/^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/.test(d.slug) || d.slug.includes('--')) { showToast('Link names use 3 to 30 lowercase letters, numbers or single hyphens.', 'warning'); return; }
-  if (d.name.trim().length < 2) { showToast('Enter the name people will see.', 'warning'); return; }
-  if (!d.bank || d.account.length !== 10) { showToast('Choose your bank and enter your 10-digit account number.', 'warning'); return; }
-  if (!d.accountName) { showToast('Wait for the account name check to finish.', 'warning'); return; }
-  const bank = (payLinkBanks || []).find(b => b.code === d.bank);
+  if (!PAYLINK_SLUG_RE.test(d.slug) || d.slug.includes('--')) { showToast('Link names use 3 to 30 lowercase letters, numbers or single hyphens.', 'warning'); return; }
+  if (!payLinkReady(d)) return;
+  d.review = true;
+  renderPayLinkDraft();
+}
+
+// The last step: the link, the coin, and the account it pays.
+function renderPayLinkReview() {
+  const body = document.getElementById('paylinks-body');
+  const d = payLinkDraft;
+  const asset = (payLinksConfig.assets || []).find(a => a.code === d.asset) || { symbol: '', network: '' };
+  body.innerHTML = `
+    <button type="button" onclick="payLinkDraft.review = false; renderPayLinkDraft();" class="text-sm font-semibold text-gray-500 hover:text-velcro-navy dark:hover:text-white">‹ Change something</button>
+    <h4 class="mt-4 text-base font-bold text-gray-900 dark:text-white">Check your link</h4>
+
+    <div class="mt-3 rounded-2xl border border-gray-200/80 dark:border-slate-800 overflow-hidden">
+      <div class="p-4 bg-gray-50 dark:bg-slate-800/60">
+        <p class="text-xs text-gray-500 dark:text-gray-400">People pay you at</p>
+        <p class="mt-0.5 text-sm font-bold text-velcro-navy dark:text-velcro-green break-all">ramp.usevelcro.com/pay/${escapeHtml(d.slug)}</p>
+        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Shown as <span class="font-semibold text-gray-700 dark:text-gray-200">${escapeHtml(d.name.trim())}</span></p>
+      </div>
+      <div class="flex items-center gap-3 p-4">
+        ${coinLogoHtml(asset.symbol, chainOf(d.asset), 10)}
+        <div class="min-w-0">
+          <p class="text-xs text-gray-500 dark:text-gray-400">They send</p>
+          <p class="text-sm font-bold text-gray-900 dark:text-white">${escapeHtml(asset.symbol)} on ${escapeHtml(asset.network)}</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 px-4 -my-1">
+        <span class="w-10 flex justify-center text-velcro-green"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></span>
+        <span class="text-[11px] text-gray-400">converted and paid out automatically</span>
+      </div>
+      <div class="flex items-center gap-3 p-4">
+        ${bankLogoHtml(d.bank, 'w-10 h-10')}
+        <div class="min-w-0">
+          <p class="text-xs text-gray-500 dark:text-gray-400">You receive naira in</p>
+          <p class="text-sm font-bold text-gray-900 dark:text-white truncate">${escapeHtml(d.bank.name)} ••••${escapeHtml(d.account.slice(-4))}</p>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">${escapeHtml(d.accountName)}</p>
+        </div>
+      </div>
+    </div>
+
+    <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">One link per bank account. To change the bank later, retire this link and create a new one.</p>
+    <button type="button" onclick="createPayLink(this)" class="mt-4 ${plBtn}">Create link</button>`;
+}
+
+async function createPayLink(btn) {
+  const d = payLinkDraft;
+  if (!d || !payLinkReady(d)) return;
   btn.disabled = true;
   btn.textContent = 'Creating…';
   try {
     const created = await payLinksFetch('/api/payment-links', {
       method: 'POST',
-      body: JSON.stringify({ email: profileEmail(), slug: d.slug, display_name: d.name.trim(), asset: d.asset, bank_code: d.bank, bank_name: bank ? bank.name : '', account_number: d.account }),
+      body: JSON.stringify({ email: profileEmail(), slug: d.slug, display_name: d.name.trim(), asset: d.asset, bank_code: d.bank.code, bank_name: d.bank.name, account_number: d.account }),
     });
     payLinkDraft = null;
     const ready = created.data && created.data.status === 'ACTIVE';
@@ -274,12 +344,28 @@ async function createPayLink(btn) {
     if (!err.handled) showToast(err.message, 'error');
     btn.disabled = false;
     btn.textContent = 'Create link';
+    // A taken name or a bank account already linked: back to the form to change it.
+    if (/name|bank account/i.test(err.message || '')) { d.review = false; renderPayLinkDraft(); }
   }
 }
 
+// Retiring asks inside the card instead of a browser pop-up.
+function askRetirePayLink(slug) {
+  const box = document.getElementById(`pl-retire-${slug}`);
+  if (!box) return;
+  box.innerHTML = `
+    <div class="mt-3 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-900/10 p-3">
+      <p class="text-xs text-red-700 dark:text-red-300">Retire this link? Its page stops working. Anything still sent to its address is paid to your bank.</p>
+      <div class="mt-2 flex gap-2">
+        <button type="button" onclick="retirePayLink('${escapeHtml(slug)}', this)" class="h-9 px-4 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold disabled:opacity-50">Retire</button>
+        <button type="button" onclick="renderPayLinks()" class="h-9 px-4 rounded-lg border border-gray-200 dark:border-slate-700 text-xs font-semibold text-gray-600 dark:text-gray-300">Keep it</button>
+      </div>
+    </div>`;
+}
+
 async function retirePayLink(slug, btn) {
-  if (!window.confirm(`Retire ${slug}? Its page stops working. Anything still sent to its address is paid to your bank.`)) return;
   btn.disabled = true;
+  btn.textContent = 'Retiring…';
   try {
     await payLinksFetch(`/api/payment-links/${encodeURIComponent(slug)}/retire`, { method: 'POST', body: JSON.stringify({ email: profileEmail() }) });
     showToast('Link retired', 'success');
@@ -287,6 +373,7 @@ async function retirePayLink(slug, btn) {
   } catch (err) {
     if (!err.handled) showToast(err.message, 'error');
     btn.disabled = false;
+    btn.textContent = 'Retire';
   }
 }
 

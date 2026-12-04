@@ -142,6 +142,7 @@ function dedicatedForOwner(array $r): array
         'network' => $network,
         'address' => $r['address'],
         'bank_name' => $r['bank_name'],
+        'bank_code' => $r['bank_code'], // for the bank's logo
         'account_last4' => substr((string) $r['account_number'], -4),
         'account_name' => $r['account_name'],
         'created_at' => $r['created_at'],
