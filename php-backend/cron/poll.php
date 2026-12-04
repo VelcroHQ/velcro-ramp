@@ -35,7 +35,8 @@ try {
     $campaigns = sendCampaignBatch(100);
     $reminders = sendAbandonedOrderReminders(20);
     $disposable = refreshDisposableDomains(); // weekly: the throwaway-email list
-    echo "[" . gmdate('c') . "] Poll complete. Receipts sent: {$receipts}, reminders sent: {$reminders}, campaign emails sent: {$campaigns}, disposable-email list: {$disposable}\n";
+    $stocked = hostfiTopUpAddressPool(); // keep HostFi deposit addresses ready before sells need them
+    echo "[" . gmdate('c') . "] Poll complete. Receipts sent: {$receipts}, reminders sent: {$reminders}, campaign emails sent: {$campaigns}, disposable-email list: {$disposable}, HostFi addresses requested: {$stocked}\n";
 } finally {
     flock($fp, LOCK_UN);
     fclose($fp);

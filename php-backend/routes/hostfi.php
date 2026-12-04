@@ -471,6 +471,20 @@ function hostfiAddressWebhook(array $data): void
     $ref = trim((string) ($rec['identifier'] ?? $rec['customId'] ?? ''));
     // Admin → Audit Logs: what HostFi actually sends, so the matching below can be checked.
     auditLog('HOSTFI_ADDRESS_WEBHOOK', ['identifier' => $ref ?: null, 'hostfi_id' => $hostfiId ?: null, 'data' => substr((string) json_encode($data), 0, 1500)]);
+    // A stock address (customId hfp_…, or HostFi's id when the webhook has no customId).
+    $poolRow = hostfiPoolRow($ref, $hostfiId);
+    if ($poolRow) {
+        $error = '';
+        $live = hostfiApi()->lookupDepositAddress((string) ($poolRow['hostfi_id'] ?? $hostfiId), (string) $poolRow['custom_id'], $error);
+        if ($live !== null) {
+            hostfiPoolMarkReady((string) $poolRow['custom_id'], $live);
+        } elseif (HOSTFI_WEBHOOK_SECRET !== '' && HostfiApiClient::hasAddress($rec)) {
+            hostfiPoolMarkReady((string) $poolRow['custom_id'], $rec);
+        } else {
+            auditLog('HOSTFI_ADDRESS_UNVERIFIED', ['pool' => $poolRow['custom_id'], 'hostfi_id' => $hostfiId, 'lookup' => $error]);
+        }
+        return;
+    }
     if (!preg_match('/^hf_[0-9a-f]{20}$/', $ref) && $hostfiId !== '') {
         // No customId in the webhook: find the order by the id HostFi gave when we asked for the address.
         $row = Database::selectOne(
@@ -491,6 +505,191 @@ function hostfiAddressWebhook(array $data): void
     } else {
         auditLog('HOSTFI_ADDRESS_UNVERIFIED', ['reference' => $ref, 'hostfi_id' => $hostfiId, 'lookup' => $error]);
     }
+}
+
+// ─── Ready-made deposit address stock ───
+// HostFi can take minutes to make an address, so a few are kept ready per coin and network. A sell
+// takes one instantly. Each address serves one order only and is never handed out again, so it's as
+// safe as asking HostFi per order. The stock tops itself up after every hand-out and from the cron job.
+
+const HOSTFI_POOL_GIVE_UP_MINUTES = 30; // a request HostFi hasn't finished by then stops counting
+
+function ensureHostfiPoolSchema(): void
+{
+    static $done = false;
+    $flag = BASE_PATH . '/data/.hostfi_pool_schema_v1';
+    if ($done || file_exists($flag)) {
+        $done = true;
+        return;
+    }
+    Database::pdo()->exec("CREATE TABLE IF NOT EXISTS `hostfi_address_pool` (
+        `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        `custom_id` VARCHAR(64) NOT NULL UNIQUE,
+        `hostfi_id` VARCHAR(100) DEFAULT NULL,
+        `currency` VARCHAR(20) NOT NULL,
+        `network` VARCHAR(40) NOT NULL,
+        `address` VARCHAR(255) DEFAULT NULL,
+        `memo` VARCHAR(255) DEFAULT NULL,
+        `status` VARCHAR(20) NOT NULL DEFAULT 'GENERATING',
+        `order_ref` VARCHAR(255) DEFAULT NULL,
+        `created_at` DATETIME DEFAULT NULL,
+        `ready_at` DATETIME DEFAULT NULL,
+        `assigned_at` DATETIME DEFAULT NULL,
+        KEY `idx_pick` (`currency`, `network`, `status`),
+        KEY `idx_hostfi_id` (`hostfi_id`),
+        KEY `idx_order_ref` (`order_ref`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    @file_put_contents($flag, gmdate('c'));
+    $done = true;
+}
+
+/** Addresses to keep ready or on their way, per coin and network (settings: hostfi_pool_size, 0 = off). */
+function hostfiPoolSize(): int
+{
+    return max(0, min(20, (int) (loadSettings()['hostfi_pool_size'] ?? 5)));
+}
+
+/**
+ * Hand one ready address to an order: the oldest ready one for that coin and network. Null when
+ * the stock is empty (the sell then asks HostFi directly). Never blocks a sell on an error.
+ *
+ * @return array<string,mixed>|null
+ */
+function hostfiClaimPoolAddress(string $symbol, string $network, string $orderRef): ?array
+{
+    try {
+        ensureHostfiPoolSchema();
+        for ($try = 0; $try < 3; $try++) {
+            $row = Database::selectOne(
+                "SELECT * FROM `hostfi_address_pool` WHERE `currency` = :c AND `network` = :n AND `status` = 'READY' ORDER BY `id` LIMIT 1",
+                ['c' => strtoupper($symbol), 'n' => $network]
+            );
+            if (!$row) {
+                return null;
+            }
+            // Only one order can win a given address, even if two sells race for it.
+            $won = Database::execute(
+                "UPDATE `hostfi_address_pool` SET `status` = 'ASSIGNED', `order_ref` = :r, `assigned_at` = :t WHERE `id` = :id AND `status` = 'READY'",
+                ['r' => $orderRef, 't' => date('Y-m-d H:i:s'), 'id' => $row['id']]
+            );
+            if ($won === 1) {
+                return $row;
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('[HostFi] address stock unavailable: ' . $e->getMessage());
+    }
+    return null;
+}
+
+/**
+ * Mark a stock address ready once HostFi has made it. Only fills an empty one.
+ *
+ * @param array<string,mixed> $rec HostFi address record
+ */
+function hostfiPoolMarkReady(string $customId, array $rec): bool
+{
+    $address = trim((string) ($rec['address'] ?? ''));
+    if ($address === '') {
+        return false;
+    }
+    return Database::execute(
+        "UPDATE `hostfi_address_pool` SET `address` = :a, `memo` = :m, `status` = 'READY', `ready_at` = :t
+         WHERE `custom_id` = :c AND `status` IN ('GENERATING', 'FAILED') AND (`address` IS NULL OR `address` = '')",
+        ['a' => $address, 'm' => trim((string) ($rec['memo'] ?? '')) ?: null, 't' => date('Y-m-d H:i:s'), 'c' => $customId]
+    ) > 0;
+}
+
+/** The stock row an address webhook is about: by our customId (hfp_…), else by HostFi's id. */
+function hostfiPoolRow(string $customId, string $hostfiId): ?array
+{
+    try {
+        ensureHostfiPoolSchema();
+        if (preg_match('/^hfp_[0-9a-f]{20}$/', $customId)) {
+            return Database::selectOne('SELECT * FROM `hostfi_address_pool` WHERE `custom_id` = :c', ['c' => $customId]);
+        }
+        if ($customId === '' && $hostfiId !== '') {
+            return Database::selectOne('SELECT * FROM `hostfi_address_pool` WHERE `hostfi_id` = :h', ['h' => $hostfiId]);
+        }
+    } catch (Throwable $e) {
+        error_log('[HostFi] address stock unavailable: ' . $e->getMessage());
+    }
+    return null;
+}
+
+/**
+ * Keep hostfiPoolSize() addresses ready or on their way for every coin and network HostFi sells.
+ * Also collects addresses HostFi finished without a webhook reaching us, and stops counting
+ * requests it never finished. One run at a time. Returns how many addresses were requested.
+ */
+function hostfiTopUpAddressPool(int $maxNew = 12): int
+{
+    $size = hostfiPoolSize();
+    if ($size < 1 || !hostfiApi()->isConfigured()) {
+        return 0;
+    }
+    $lock = @fopen(BASE_PATH . '/data/hostfi_pool.lock', 'c');
+    if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
+        return 0; // another top-up is running
+    }
+    $made = 0;
+    try {
+        ensureHostfiPoolSchema();
+        foreach (Database::safeSelect("SELECT * FROM `hostfi_address_pool` WHERE `status` = 'GENERATING' ORDER BY `id` LIMIT 30", [], []) as $row) {
+            $age = time() - (strtotime((string) $row['created_at']) ?: time());
+            if ($age < 45) {
+                continue; // too fresh to be done; the webhook usually brings it
+            }
+            $rec = hostfiApi()->lookupDepositAddress((string) ($row['hostfi_id'] ?? ''), (string) $row['custom_id']);
+            if ($rec !== null) {
+                hostfiPoolMarkReady((string) $row['custom_id'], $rec);
+            } elseif ($age > HOSTFI_POOL_GIVE_UP_MINUTES * 60) {
+                Database::execute("UPDATE `hostfi_address_pool` SET `status` = 'FAILED' WHERE `id` = :id AND `status` = 'GENERATING'", ['id' => $row['id']]);
+            }
+        }
+        foreach (hostfiEnabledAssets('sell') as $symbol) {
+            try {
+                $asset = hostfiApi()->walletAsset($symbol);
+                $networks = HostfiApiClient::depositNetworks($asset);
+            } catch (Throwable $e) {
+                continue;
+            }
+            foreach ($networks as $network) {
+                $have = (int) (Database::selectOne(
+                    "SELECT COUNT(*) AS `n` FROM `hostfi_address_pool` WHERE `currency` = :c AND `network` = :n AND `status` IN ('READY', 'GENERATING')",
+                    ['c' => $symbol, 'n' => $network]
+                )['n'] ?? 0);
+                for (; $have < $size && $made < $maxNew; $have++) {
+                    $customId = 'hfp_' . bin2hex(random_bytes(10));
+                    try {
+                        $rec = hostfiApi()->requestDepositAddress((string) $asset['id'], $customId, $network);
+                    } catch (Throwable $e) {
+                        auditLog('HOSTFI_POOL_REQUEST_FAILED', ['symbol' => $symbol, 'network' => $network, 'error' => $e->getMessage()]);
+                        break; // try again on the next run
+                    }
+                    $ready = HostfiApiClient::hasAddress($rec);
+                    Database::insert('hostfi_address_pool', [
+                        'custom_id' => $customId,
+                        'hostfi_id' => is_scalar($rec['id'] ?? null) ? (string) $rec['id'] : null,
+                        'currency' => $symbol,
+                        'network' => $network,
+                        'address' => $ready ? (string) $rec['address'] : null,
+                        'memo' => $ready && !empty($rec['memo']) ? (string) $rec['memo'] : null,
+                        'status' => $ready ? 'READY' : 'GENERATING',
+                        'created_at' => date('Y-m-d H:i:s'),
+                        'ready_at' => $ready ? date('Y-m-d H:i:s') : null,
+                    ]);
+                    $made++;
+                }
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('[HostFi] address stock top-up failed: ' . $e->getMessage());
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+    return $made;
 }
 
 /**
@@ -522,6 +721,10 @@ function hostfiRecordDeposit(array $d): ?int
     }
     // Deposit does not belong to any order in Velcro Ramp: ignore cleanly (e.g. from another product sharing this HostFi account)
     if (!$order) {
+        if (str_starts_with($customId, 'hfp_')) {
+            // Our stock address, but never handed to an order. Nobody should know it, so flag it for a person.
+            auditLog('HOSTFI_POOL_DEPOSIT_UNMATCHED', ['custom_id' => $customId, 'address' => $d['address'] ?? null, 'currency' => $d['currency'] ?? null, 'amount' => $d['amount'] ?? null, 'deposit_ref' => $d['ref']]);
+        }
         return null;
     }
     try {
@@ -1257,7 +1460,11 @@ function registerHostfiRoutes(Router $router): void
 
             $step = 'Could not create your deposit address';
             $reference = 'hf_' . bin2hex(random_bytes(10));
-            $addr = hostfiApi()->requestDepositAddress((string) $asset['id'], $reference, $network);
+            // A ready-made address from the stock if there is one (instant); otherwise ask HostFi now.
+            $pooled = hostfiClaimPoolAddress($symbol, $network, $reference);
+            $addr = $pooled
+                ? ['id' => $pooled['hostfi_id'], 'address' => $pooled['address'], 'memo' => $pooled['memo']]
+                : hostfiApi()->requestDepositAddress((string) $asset['id'], $reference, $network);
             $ready = HostfiApiClient::hasAddress($addr);
             $addressId = is_scalar($addr['id'] ?? null) ? (string) $addr['id'] : '';
             $memo = $ready && !empty($addr['memo']) ? (string) $addr['memo'] : null;
@@ -1291,6 +1498,8 @@ function registerHostfiRoutes(Router $router): void
                     'symbol' => $symbol,
                     'network' => $network,
                     'address_id' => $addressId !== '' ? $addressId : null,
+                    'address_custom_id' => $pooled ? $pooled['custom_id'] : $reference,
+                    'address_source' => $pooled ? 'stock' : 'request',
                     'memo' => $memo,
                     'address_pending' => !$ready,
                     'expires_at' => time() + $minutes * 60,
@@ -1330,6 +1539,8 @@ function registerHostfiRoutes(Router $router): void
                 }
             }
 
+            // Replace what this sell used, after the customer has their answer.
+            runAfterResponse(static fn () => hostfiTopUpAddressPool(4), 'HostFi address stock top-up');
             jsonResponse(successResponse([
                 'reference' => $reference,
                 'pending' => !$ready,
@@ -1452,6 +1663,16 @@ function registerHostfiRoutes(Router $router): void
             } catch (Throwable $e) {
                 $out['error'] = $e->getMessage(); // admin only: the real reason
             }
+            // Ready-made deposit addresses, per coin, network and status (READY = waiting to be handed out).
+            ensureHostfiPoolSchema();
+            $out['address_stock'] = [
+                'target_per_network' => hostfiPoolSize(),
+                'counts' => Database::safeSelect(
+                    'SELECT `currency`, `network`, `status`, COUNT(*) AS `n` FROM `hostfi_address_pool` GROUP BY `currency`, `network`, `status` ORDER BY `currency`, `network`, `status`',
+                    [],
+                    []
+                ),
+            ];
             $out['deposits'] = Database::safeSelect(
                 "SELECT d.*, t.email, t.status AS order_status FROM `hostfi_deposits` d LEFT JOIN `transactions` t ON t.reference = d.order_ref
                  ORDER BY CASE WHEN d.status IN ('REVIEW','PAYOUT_FAILED') THEN 0 ELSE 1 END, d.id DESC LIMIT 50",

@@ -17,9 +17,17 @@ $tmp = sys_get_temp_dir() . '/velcro_hostfi_test_' . getmypid();
 @mkdir($tmp . '/data', 0777, true);
 $mockState = $tmp . '/mock.json';
 file_put_contents($mockState, '');
-foreach (['.referral_schema_v1', '.receipt_schema_v1', '.hostfi_schema_v1', '.hostfi_buy_schema_v1', '.merchant_schema_v1', '.store_schema_v1', '.store_schema_v2'] as $flag) {
+foreach (['.referral_schema_v1', '.receipt_schema_v1', '.hostfi_schema_v1', '.hostfi_buy_schema_v1', '.hostfi_pool_schema_v1', '.merchant_schema_v1', '.store_schema_v1', '.store_schema_v2'] as $flag) {
     file_put_contents($tmp . '/data/' . $flag, 'test'); // MySQL DDL; tables built below instead
 }
+// The ready-address stock is off except in its own tests, so other tests see one address request per sell.
+file_put_contents($tmp . '/data/settings.json', json_encode(['hostfi_pool_size' => 0]));
+$setPool = static function (int $n) use ($tmp): void {
+    $file = $tmp . '/data/settings.json';
+    $s = json_decode((string) @file_get_contents($file), true) ?: [];
+    $s['hostfi_pool_size'] = $n;
+    file_put_contents($file, json_encode($s));
+};
 
 $mockPort = random_int(20000, 30000);
 $appPort = random_int(30001, 40000);
@@ -66,6 +74,8 @@ $pdo->exec('CREATE TABLE hostfi_deposits (id INTEGER PRIMARY KEY, deposit_ref TE
 $pdo->exec("CREATE TABLE hostfi_buys (id INTEGER PRIMARY KEY, payment_ref TEXT NOT NULL UNIQUE, order_ref TEXT, ngn_amount REAL, paid_ngn REAL, currency TEXT, network TEXT, wallet TEXT,
     status TEXT DEFAULT 'RECEIVED', swap_ngn REAL, coin_amount REAL, fee_coin REAL, send_amount REAL, swap_ref TEXT, swap_pair_ref TEXT, send_ref TEXT, send_client_ref TEXT,
     send_attempts INTEGER DEFAULT 0, tx_hash TEXT, note TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+$pdo->exec("CREATE TABLE hostfi_address_pool (id INTEGER PRIMARY KEY, custom_id TEXT NOT NULL UNIQUE, hostfi_id TEXT, currency TEXT NOT NULL, network TEXT NOT NULL, address TEXT, memo TEXT,
+    status TEXT NOT NULL DEFAULT 'GENERATING', order_ref TEXT, created_at TEXT, ready_at TEXT, assigned_at TEXT)");
 $pdo->exec('CREATE TABLE referrers (id INTEGER PRIMARY KEY, email TEXT UNIQUE, code TEXT UNIQUE, fee_percent REAL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
 $pdo->exec('CREATE TABLE audit_logs (id INTEGER PRIMARY KEY, action TEXT, ip TEXT, user_agent TEXT, details TEXT)');
 
@@ -637,6 +647,45 @@ try {
     check($code === 400, 'BTC kill switch blocks new BTC sells');
     [$code] = $app_('POST', '/api/admin/settings', ['sell_timer_minutes' => ['BTC' => 5]], $admin);
     check($code === 400, 'sell timer below 15 minutes is rejected');
+
+    // ── Ready-made address stock (last, so its deposits and top-ups can't shift earlier counts) ──
+    $app_('POST', '/api/admin/settings', ['hostfi_assets' => ['BTC' => true, 'SOL' => false]], $admin);
+    $pdo->exec("UPDATE transactions SET status = 'CANCELLED' WHERE status = 'AWAITING_DEPOSIT'"); // unpaid-orders guard
+    $resetLimits();
+    $setPool(2);
+    [, $res] = $sellBtc(); // stock empty: HostFi is asked directly, then the stock is topped up
+    $firstRef = (string) ($res['data']['reference'] ?? '');
+    usleep(1500000); // the top-up runs after the response
+    $readyBy = static fn (string $cur) => (int) $pdo->query("SELECT COUNT(*) FROM hostfi_address_pool WHERE status = 'READY' AND currency = " . $pdo->quote($cur))->fetchColumn();
+    check(($res['data']['address'] ?? '') === 'ADDR_' . $firstRef && $readyBy('BTC') === 2 && $readyBy('ETH') === 2,
+        'address stock: empty at first (address asked for directly), then topped up to 2 per coin and network');
+    $stock = $pdo->query("SELECT address, custom_id FROM hostfi_address_pool WHERE currency = 'BTC' AND status = 'READY' ORDER BY id LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+    $requestsBefore = count($state()['address_requests']);
+    [, $res] = $sellBtc();
+    $stockRef = (string) ($res['data']['reference'] ?? '');
+    $row = $pdo->query('SELECT status, order_ref FROM hostfi_address_pool WHERE custom_id = ' . $pdo->quote((string) $stock['custom_id']))->fetch(PDO::FETCH_ASSOC);
+    check(($res['data']['address'] ?? '') === $stock['address'] && ($res['data']['pending'] ?? true) === false
+        && ($row['status'] ?? '') === 'ASSIGNED' && ($row['order_ref'] ?? '') === $stockRef && $order($stockRef)['deposit_address'] === $stock['address'],
+        'address stock: a sell gets a ready address instantly, tied to that order only');
+    usleep(1500000);
+    check($readyBy('BTC') === 2 && count($state()['address_requests']) === $requestsBefore + 1, 'address stock: the address used is replaced straight after the sell');
+
+    $mock_('/__test/deposit', ['reference' => 'dep-stock', 'address' => $stock['address'], 'currency' => 'BTC', 'amount' => 0.001, 'network' => 'BTC']);
+    $hook('dep-stock', (string) $stock['address']);
+    $dep = $pdo->query("SELECT order_ref FROM hostfi_deposits WHERE deposit_ref = 'dep-stock'")->fetch(PDO::FETCH_ASSOC);
+    check(($dep['order_ref'] ?? '') === $stockRef, 'address stock: a deposit to a stock address is credited to the order it was given to');
+
+    $mock_('/__test/set', ['async_no_lookup' => true]);
+    $setPool(3);
+    $sellBtc(); // takes a ready address; the top-up's new requests are made by HostFi in the background
+    usleep(1500000);
+    $mock_('/__test/set', ['async_no_lookup' => false]);
+    $gen = $pdo->query("SELECT custom_id, hostfi_id FROM hostfi_address_pool WHERE status = 'GENERATING' ORDER BY id LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: [];
+    $app_('POST', '/webhook/hostfi', ['event' => 'ADDRESS_CREATED', 'data' => ['id' => $gen['hostfi_id'] ?? '', 'identifier' => $gen['custom_id'] ?? '', 'address' => 'LATE_' . ($gen['custom_id'] ?? '')]]);
+    $late = $pdo->query('SELECT status, address FROM hostfi_address_pool WHERE custom_id = ' . $pdo->quote((string) ($gen['custom_id'] ?? '')))->fetch(PDO::FETCH_ASSOC) ?: [];
+    check($gen !== [] && ($late['status'] ?? '') === 'READY' && ($late['address'] ?? '') === 'LATE_' . $gen['custom_id'],
+        'address stock: an address HostFi finishes later is marked ready by the ADDRESS_CREATED webhook');
+    $setPool(0);
 } finally {
     proc_terminate($app);
     proc_terminate($mock);
