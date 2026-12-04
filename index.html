@@ -188,7 +188,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link href="style.css?v=9" rel="stylesheet">
+  <link href="style.css?v=10" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="/js/qrcode.min.js"></script>
   <script>if (typeof QRCode === 'undefined') { document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>'); }</script>
@@ -1214,6 +1214,15 @@
           </div>
           <svg class="sheet-chevron hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </div>
+        <!-- "Soon" until dedicated addresses are switched on in the admin (js/dedicated.js) -->
+        <div id="dedicated-entry" class="asset-picker-item sheet-link is-disabled" aria-disabled="true">
+          <span class="sheet-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>
+          <div class="asset-picker-info">
+            <div class="asset-picker-symbol">Dedicated addresses <span class="sheet-badge">Soon</span></div>
+            <div class="asset-picker-name">Your own crypto addresses that pay straight into your bank</div>
+          </div>
+          <svg class="sheet-chevron hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </div>
         <a href="https://wa.me/2347035428475?text=Hello%20Velcro%2C%20I%27d%20like%20to%20talk%20about%20payments%20for%20my%20business" target="_blank" rel="noopener noreferrer" class="asset-picker-item sheet-link">
           <span class="sheet-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
           <div class="asset-picker-info">
@@ -1238,6 +1247,22 @@
       </div>
       <div class="p-5 sm:p-6 overflow-y-auto max-h-[70vh]">
         <div id="paylinks-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated addresses (js/dedicated.js) -->
+  <div id="dedicated-modal" class="asset-picker-modal" role="dialog" aria-modal="true" aria-labelledby="dedicated-title">
+    <div class="asset-picker-backdrop" onclick="closeDedicated()"></div>
+    <div class="asset-picker-sheet">
+      <div class="asset-picker-header">
+        <h3 id="dedicated-title">Dedicated addresses</h3>
+        <button type="button" class="asset-picker-close" onclick="closeDedicated()" aria-label="Close">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="p-5 sm:p-6 overflow-y-auto max-h-[70vh]">
+        <div id="dedicated-body"></div>
       </div>
     </div>
   </div>
@@ -1320,12 +1345,13 @@
   <div id="toast-container" class="fixed top-4 right-4 z-[9999] space-y-3 pointer-events-none"></div>
 
 
-  <script src="/js/core.js?v=16"></script>
+  <script src="/js/core.js?v=17"></script>
   <script src="/js/rates.js?v=24"></script>
   <script src="/js/form.js?v=18"></script>
   <script src="/js/order.js?v=14"></script>
   <script src="/js/account.js?v=5"></script>
   <script src="/js/paylinks.js?v=2"></script>
+  <script src="/js/dedicated.js?v=1"></script>
   <script src="/js/history.js?v=14"></script>
   <script src="/js/main.js?v=34"></script>
 

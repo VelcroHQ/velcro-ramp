@@ -4121,13 +4121,14 @@ function switchSection(id) {
     }
     if (id === 'settings') {
         fetchPayLinksAdmin();
+        fetchDedicatedAdmin();
     }
     if (window.lucide) lucide.createIcons();
     closeSidebar();
 }
 
 // ─── Payment links (Settings) ───
-// Off: customers see "Coming soon". Turn on only once Switch's permanent addresses are connected.
+// A Switch static address per link (Solana) that pays out to the owner's bank. Off: customers see "Coming soon".
 
 async function fetchPayLinksAdmin() {
     const list = document.getElementById('paylinks-admin-list');
@@ -4183,6 +4184,83 @@ async function setPayLinksEnabled(input) {
         showToast(e.message, 'error');
     } finally {
         input.disabled = false;
+    }
+}
+
+// ─── Dedicated addresses (Settings) ───
+// Permanent USDT/USDC addresses, each tied for good to a customer's bank account. Off: customers see "Soon".
+
+async function fetchDedicatedAdmin() {
+    const list = document.getElementById('dedicated-admin-list');
+    try {
+        const res = await fetch(`${API_BASE}/api/admin/dedicated-addresses`, { headers: { 'Authorization': adminKey } });
+        const data = scrub(await res.json());
+        if (!res.ok) throw new Error(data.error || 'Could not load dedicated addresses');
+        renderDedicatedAdmin(data);
+    } catch (e) {
+        if (list) list.innerHTML = `<p style="color: var(--text-secondary);">${e.message}</p>`;
+    }
+}
+
+function renderDedicatedAdmin(data) {
+    const toggle = document.getElementById('dedicated-admin-toggle');
+    if (toggle) toggle.checked = !!data.enabled;
+    const sub = document.getElementById('dedicated-admin-sub');
+    if (sub) sub.innerText = data.enabled ? 'On: customers can create dedicated addresses.' : 'Off: customers see "Soon". Addresses already made keep paying out.';
+    const hidden = document.getElementById('dedicated-admin-hidden');
+    if (hidden) {
+        const nets = data.hidden_networks || [];
+        hidden.innerHTML = nets.length
+            ? `Hidden because Switch gave a new address each time: <b>${nets.join(', ')}</b>. <button type="button" class="btn-secondary" style="margin-left: 6px; padding: 4px 10px; font-size: 12px;" onclick="retryDedicatedNetworks(this)">Offer them again</button>`
+            : '';
+        hidden.style.display = nets.length ? '' : 'none';
+    }
+    const list = document.getElementById('dedicated-admin-list');
+    if (!list) return;
+    const rows = data.addresses || [];
+    list.innerHTML = rows.length ? `
+        <table>
+            <thead><tr><th>Address</th><th>Owner</th><th>Pays to</th><th>Received</th><th>Created</th></tr></thead>
+            <tbody>${rows.map(a => `
+                <tr>
+                    <td data-label="Address"><b>${a.symbol} on ${a.network}</b>${a.label ? ` · ${a.label}` : ''}<div style="font-size: 11px; color: var(--text-secondary); font-family: monospace; word-break: break-all;">${a.address}</div></td>
+                    <td data-label="Owner">${a.email}</td>
+                    <td data-label="Pays to">${a.bank_name} ••••${a.account_last4}<div style="font-size: 11px; color: var(--text-secondary);">${a.account_name}</div></td>
+                    <td data-label="Received">${a.paid_count ? `₦${Number(a.paid_total || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 })}<div style="font-size: 11px; color: var(--text-secondary);">${a.paid_count} payment${a.paid_count === 1 ? '' : 's'}</div>` : '—'}</td>
+                    <td data-label="Created">${fmtDateTime(a.created_at)}</td>
+                </tr>`).join('')}
+            </tbody>
+        </table>` : '<p style="color: var(--text-secondary);">No dedicated addresses yet.</p>';
+}
+
+async function setDedicatedEnabled(input) {
+    const on = input.checked;
+    if (on && !confirm('Turn dedicated addresses on for customers?\n\nCustomers with a verified email can then create permanent addresses that pay out to their bank.')) {
+        input.checked = false;
+        return;
+    }
+    input.disabled = true;
+    try {
+        await adminPost('/api/admin/dedicated-addresses/settings', { enabled: on });
+        showToast(on ? 'Dedicated addresses are on' : 'Dedicated addresses are off', 'success');
+        fetchDedicatedAdmin();
+    } catch (e) {
+        input.checked = !on;
+        showToast(e.message, 'error');
+    } finally {
+        input.disabled = false;
+    }
+}
+
+async function retryDedicatedNetworks(btn) {
+    btn.disabled = true;
+    try {
+        await adminPost('/api/admin/dedicated-addresses/settings', { retry_networks: true });
+        showToast('Hidden networks are offered again. Each is checked on its next new address.', 'success');
+        fetchDedicatedAdmin();
+    } catch (e) {
+        showToast(e.message, 'error');
+        btn.disabled = false;
     }
 }
 

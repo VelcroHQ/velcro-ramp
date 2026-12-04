@@ -40,8 +40,11 @@ if ($path === '/offramp/initiate') {
         echo json_encode(['success' => false, 'message' => 'Upstream liquidity provider unavailable']);
         exit;
     }
+    // Static is kept on every network but Tron, which hands out a new address each time (as if unsupported).
     $acct = (string) ($body['beneficiary']['account_number'] ?? '');
-    $address = !empty($body['static']) ? 'SoLStatic' . $acct : 'SoLOneOff' . bin2hex(random_bytes(6));
+    $asset = (string) ($body['asset'] ?? '');
+    $prefix = str_starts_with($asset, 'solana:') ? 'SoL' : (str_starts_with($asset, 'tron:') ? 'T' : '0x');
+    $address = !empty($body['static']) && !str_starts_with($asset, 'tron:') ? $prefix . 'Static' . $acct : $prefix . 'OneOff' . bin2hex(random_bytes(6));
     echo json_encode(['success' => true, 'message' => 'Offramp initiated successfully', 'data' => [
         'status' => 'AWAITING_DEPOSIT',
         'type' => 'OFFRAMP',

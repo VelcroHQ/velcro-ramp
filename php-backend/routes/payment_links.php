@@ -122,7 +122,7 @@ function paymentLinkRequestAddress(array $l): bool
             'reference' => $reference,
             'static' => true,
             // Nobody to refund on a payment link, so a failed payout comes back to our own wallet and the admin is alerted.
-            'refund_address' => getDeveloperRecipientForAsset((string) $l['asset']) ?: null,
+            'refund_address' => refundAddressForAsset((string) $l['asset']) ?: null,
         ]);
         $d = $res['data'] ?? [];
         $address = trim((string) ($d['deposit']['address'] ?? ''));
@@ -530,6 +530,14 @@ function registerPaymentLinkRoutes(Router $router): void
             ['b' => $bankCode, 'a' => $accountNumber]
         )) {
             jsonResponse(errorResponse('This bank account already has a payment link. Use that one, or retire it first.'), 409);
+        }
+        // Dedicated addresses use the same Switch addresses: one on Solana for this account already owns it.
+        if (Database::safeSelect(
+            "SELECT `id` FROM `dedicated_addresses` WHERE `bank_code` = :b AND `account_number` = :a AND `asset` LIKE 'solana:%' LIMIT 1",
+            ['b' => $bankCode, 'a' => $accountNumber],
+            []
+        )) {
+            jsonResponse(errorResponse('This bank account already has a dedicated Solana address, which payments can go to. Use another bank account for a link.'), 409);
         }
         $active = (int) (Database::selectOne(
             "SELECT COUNT(*) AS `n` FROM `payment_links` WHERE `email` = :e AND `status` <> 'RETIRED'",

@@ -110,14 +110,17 @@ function registerWebhookRoutes(Router $router): void
                 }
             }
 
-            // Not an order: a payment to a payment link's permanent address (matched by the address).
-            // Only Switch's own data or a signed webhook is recorded.
-            if (!$tx && $statusData && function_exists('recordPaymentLinkPayment')) {
+            // Not an order: a payment to a permanent address (a dedicated address, or a payment link's),
+            // matched by the address. Only Switch's own data or a signed webhook is recorded. Dedicated
+            // addresses go first: a retired payment link's address can live on as a dedicated address.
+            if (!$tx && $statusData) {
                 $forLink = $statusData;
                 if (empty($forLink['deposit']['address']) && !empty($pData['deposit']['address']) && ($statusFromLive || $hasValidSignature)) {
                     $forLink['deposit'] = (is_array($forLink['deposit'] ?? null) ? $forLink['deposit'] : []) + ['address' => $pData['deposit']['address']];
                 }
-                if (recordPaymentLinkPayment($forLink, $statusFromLive || $hasValidSignature)) {
+                $trusted = $statusFromLive || $hasValidSignature;
+                if ((function_exists('recordDedicatedPayment') && recordDedicatedPayment($forLink, $trusted))
+                    || (function_exists('recordPaymentLinkPayment') && recordPaymentLinkPayment($forLink, $trusted))) {
                     jsonResponse(['success' => true, 'received' => true]);
                 }
             }

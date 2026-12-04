@@ -822,6 +822,7 @@ const OPEN_LAYERS = [
   ['vip', 'vip-modal', () => closeVipModal()],
   ['profile', 'profile-modal', () => hideProfile()],
   ['paylinks', 'paylinks-modal', () => closePayLinks()],
+  ['dedicated', 'dedicated-modal', () => closeDedicated()],
   ['history', 'history-modal', () => hideHistoryModal()],
   ['success', 'success-modal', () => hideSuccessModal()],
   ['navMenu', 'nav-menu-dropdown', () => closeNavMenu()],

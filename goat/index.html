@@ -1001,6 +1001,32 @@
                     <div id="paylinks-admin-list" class="settings-field-group" style="font-size: 13px;"></div>
                 </div>
 
+                <!-- Dedicated addresses -->
+                <div class="table-card settings-card">
+                    <div class="settings-card-header">
+                        <div class="settings-card-header-left">
+                            <div class="stat-icon-sm blue" style="background: #e0f2fe; color: #0369a1;"><i data-lucide="wallet"></i></div>
+                            <div>
+                                <h3>Dedicated addresses</h3>
+                                <p>Permanent USDT and USDC addresses, each tied for good to a customer's bank account. Customers see "Soon" until this is on.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <label class="cfg-toggle-card">
+                        <div class="cfg-toggle-info">
+                            <span class="cfg-toggle-title">Offer dedicated addresses</span>
+                            <span class="cfg-toggle-sub" id="dedicated-admin-sub">Off: customers see "Soon".</span>
+                        </div>
+                        <div class="cfg-switch-wrap">
+                            <input type="checkbox" id="dedicated-admin-toggle" class="cfg-switch-input" onchange="setDedicatedEnabled(this)">
+                            <span class="cfg-switch-slider"></span>
+                        </div>
+                    </label>
+                    <p id="dedicated-admin-hidden" style="display: none; font-size: 13px; color: var(--text-secondary); margin: 12px 0;"></p>
+                    <div id="dedicated-admin-list" class="settings-field-group" style="font-size: 13px;"></div>
+                </div>
+
                 <!-- Telegram Alerts -->
                 <div class="table-card settings-card">
                     <div class="settings-card-header">
@@ -2163,6 +2189,6 @@
         </div>
     </div>
 
-    <script src="admin.js?v=36"></script>
+    <script src="admin.js?v=37"></script>
 </body>
 </html>

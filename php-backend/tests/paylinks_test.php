@@ -27,7 +27,7 @@ file_put_contents($tmp . '/data/.app_key', $appKey);
 
 $mockPort = random_int(20000, 30000);
 $appPort = random_int(30001, 40000);
-$feeWallet = 'SoLFeeWallet1111111111111111111111111111111';
+$feeWallet = '9wFFyRfZBsuAha4YcuxcXLKwMxJR43S7fPfQLusDBzvT'; // a well-formed Solana address
 putenv('VELCRO_TEST_BASE=' . $tmp);
 putenv("SWITCH_BASE_URL=http://127.0.0.1:{$mockPort}");
 putenv('SWITCH_SERVICE_KEY=test');
