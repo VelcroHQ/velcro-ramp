@@ -120,10 +120,11 @@ function closeAllDropdowns() {
   // Every tap on the page runs this, including the tap that just opened the menu or a sheet, so only
   // unlock page scrolling when a dropdown was really open and nothing else still needs the lock.
   const hadOpenDropdown = !!document.querySelector('.custom-select-options.open, .asset-picker-modal.open');
-  // Do not blur search inputs inside open modals/dropdowns when closing
+  // Do not blur search inputs inside open modals/dropdowns when closing, nor a native <select>:
+  // Android closes its picker the moment the select loses focus.
   if (document.activeElement && typeof document.activeElement.blur === 'function') {
     const tag = document.activeElement.tagName;
-    if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
       document.activeElement.blur();
     }
   }

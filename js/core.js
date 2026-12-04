@@ -400,8 +400,14 @@ const PAJ_TOKENS = [
 ];
 const COIN_NAMES = { BTC: 'Bitcoin', ETH: 'Ethereum', SOL: 'Solana', USDT: 'Tether USD', USDC: 'USD Coin' };
 
+// HostFi and PAJ only take and pay out naira, so outside Nigeria only Switch's coins are offered.
+const NAIRA_ONLY_PROVIDERS = ['hostfi', 'paj'];
+
 // Admin switches: a Switch or PAJ coin listed in routesOff (e.g. "buy:paj:USDT") is hidden.
 function routeOn(side, provider, symbol) {
+  if (NAIRA_ONLY_PROVIDERS.includes(provider) && typeof currentCountry !== 'undefined' && currentCountry && currentCountry !== 'NG') {
+    return false;
+  }
   return !routesOff.includes(`${side}:${provider}:${String(symbol).toUpperCase()}`);
 }
 

@@ -33,7 +33,7 @@ async function fetchSettings() {
         BUY_MAX_LIMIT = parseInt(data.data.buy_max_limit, 10) || 1000000;
         const maxLabel = document.getElementById('buy-max-label');
         const errMsg = document.getElementById('buy-limit-error');
-        if (maxLabel) maxLabel.textContent = `Max: ₦${BUY_MAX_LIMIT.toLocaleString()}`;
+        if (maxLabel && (typeof currentCountry === 'undefined' || currentCountry === 'NG')) maxLabel.textContent = `Max: ₦${BUY_MAX_LIMIT.toLocaleString()}`;
         if (errMsg) errMsg.textContent = `The maximum per order is ₦${BUY_MAX_LIMIT.toLocaleString()}.`;
       }
       if (typeof data.data.sell_min_limit === 'number') {
@@ -530,12 +530,9 @@ function updateCurrencySymbols() {
   }
   const maxLabel = document.getElementById('buy-max-label');
   if (maxLabel) {
-    if (cfg.code === 'NG') {
-      maxLabel.textContent = `Max: ₦${BUY_MAX_LIMIT.toLocaleString()}`;
-    } else {
-      const approxMax = Math.round(3500 * (Number(currentRate.buy) || 12));
-      maxLabel.innerHTML = `Max: ${cfg.symbol}${approxMax.toLocaleString()}`;
-    }
+    // Only naira buys have a Velcro maximum (Settings); other currencies use the provider's own
+    // limits, so no figure is shown rather than a guessed one.
+    maxLabel.textContent = cfg.code === 'NG' ? `Max: ₦${BUY_MAX_LIMIT.toLocaleString()}` : '';
   }
 
   updateCurrencyPillState();
@@ -930,13 +927,8 @@ function renderCountryPicker(filter = '') {
 
 async function selectCountry(code) {
   const isBuy = !document.getElementById('form-buy')?.classList.contains('hidden');
-  const provider = isBuy ? (typeof buyProvider !== 'undefined' ? buyProvider : 'switch') : (typeof sellProvider !== 'undefined' ? sellProvider : 'switch');
-  if (provider !== 'switch' && code !== 'NG') {
-    if (typeof showToast === 'function') {
-      showToast('This asset settles in Naira (NGN).', 'warning');
-    }
-    return;
-  }
+  // A naira-only coin (HostFi/PAJ) no longer blocks the switch: it's swapped for one this country offers below.
+  const coinBefore = isBuy ? currentBuyAsset : currentSellAsset;
 
   const cfg = getCountryConfig(code);
   if (!isCountryEnabled(code)) {
@@ -959,6 +951,16 @@ async function selectCountry(code) {
   validateBuyPayer();
 
   closeCountryPicker();
+
+  // Coins from naira-only providers (HostFi, PAJ) come and go with Nigeria: redraw both lists and,
+  // if the chosen coin isn't offered in this country, switch to one that is.
+  if (typeof renderSellAssetList === 'function') renderSellAssetList();
+  if (typeof renderBuyAssetList === 'function') renderBuyAssetList();
+  if (typeof ensureActiveAssetsSelected === 'function') ensureActiveAssetsSelected();
+  const coinAfter = isBuy ? currentBuyAsset : currentSellAsset;
+  if (coinBefore && coinAfter && coinBefore !== coinAfter && typeof showToast === 'function') {
+    showToast(`${coinBefore} is only available with naira, so we switched you to ${coinAfter}.`, 'info');
+  }
 
   updateCurrencySymbols();
 
@@ -1006,6 +1008,9 @@ async function selectCountry(code) {
 let lastModalClose = 0;
 
 document.addEventListener('click', (e) => {
+  // A native <select> (the mobile money Network box) opens its own picker; closing menus here
+  // would take its focus, and Android closes the picker the moment it loses focus.
+  if (e.target.closest('select')) return;
   const isSelect = e.target.closest('.custom-select');
   const isOption = e.target.closest('.custom-option');
   const isDropdown = e.target.closest('.custom-select-options');
