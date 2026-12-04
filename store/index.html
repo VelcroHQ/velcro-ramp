@@ -39,8 +39,8 @@
       window.storefrontRequest.catch(function () { /* loadStore reports it */ });
     })();
   </script>
-  <link rel="preload" href="/store/store.js?v=46" as="script">
-  <link href="/store/store.css?v=44" rel="stylesheet">
+  <link rel="preload" href="/store/store.js?v=48" as="script">
+  <link href="/store/store.css?v=45" rel="stylesheet">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- The fonts never hold up the page: system text shows until they arrive. -->
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -143,15 +143,12 @@
               </div>
             </div>
 
-            <div class="s-tear" aria-hidden="true"></div>
-
-            <p class="s-summary" id="s-dest">Delivered directly to your wallet</p>
+            <dl class="s-quote">
+              <div><dt>Rate</dt><dd id="s-rate-line">–</dd></div>
+              <div><dt>Arrives</dt><dd><span class="s-live" aria-hidden="true"></span><span id="s-speed-msg">In your wallet in about 60 seconds</span></dd></div>
+            </dl>
             <p class="s-note" id="s-note"></p>
             <button type="button" id="s-go" class="s-btn s-go" onclick="goTrade()">Continue</button>
-            <div class="s-speed-pill" id="s-speed-pill">
-              <span class="s-speed-dot"></span>
-              <span id="s-speed-msg">Typically in your wallet within <b>60 seconds</b></span>
-            </div>
             <p class="s-trust"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Payments are handled by Velcro. You never send money to a person.</p>
           </div>
           <div id="s-checkout" class="s-checkout" hidden></div>
@@ -223,7 +220,7 @@
   <div id="s-toast" class="s-toast" role="status" aria-live="polite"></div>
   <script src="/store/qrcode.min.js"></script>
   <script>if (typeof QRCode === 'undefined') { document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>'); }</script>
-  <script src="/store/store.js?v=46"></script>
+  <script src="/store/store.js?v=48"></script>
 </body>
 
 </html>

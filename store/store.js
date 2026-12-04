@@ -31,6 +31,7 @@ let me = null;
 let authMode = 'signin';
 let googleReady = false;
 let pendingTrade = false; // they tapped Buy/Sell before signing in; carry on once they have
+let _storeNavBack = false; // set when we go back ourselves (closing sign-in), so popstate ignores it
 try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { /* private mode */ }
 
 const fmtNgn = v => '₦' + Number(v).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -41,7 +42,8 @@ const fmtDate = v => {
   return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 };
 const shortRef = r => { const s = String(r || ''); return s.length > 18 ? `${s.slice(0, 8)}…${s.slice(-6)}` : s; };
-const tradeTime = (sym, buying) => (sym === 'BTC' ? (buying ? '10–60 minutes' : '20–60 minutes') : 'A few minutes');
+// How long an order usually takes, as the trade card says it.
+const tradeTime = (sym, buying) => (sym === 'BTC' ? (buying ? '10–30 minutes' : '20–60 minutes') : 'about 60 seconds');
 
 function toast(msg) {
   const t = $('s-toast');
@@ -73,11 +75,29 @@ function setToken(t) {
   try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignore */ }
 }
 
+const hexRgb = hex => { const n = parseInt(String(hex).slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const rgbHex = rgb => '#' + rgb.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+const luminance = rgb => {
+  const [r, g, b] = rgb.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
 // Readable text on the brand colour: white on dark colours, near-black on light ones.
 function onBrand(hex) {
-  const n = parseInt(String(hex).slice(1), 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? '#14142b' : '#ffffff';
+  return luminance(hexRgb(hex)) > 0.45 ? '#14142b' : '#ffffff';
+}
+
+// The brand colour, darkened (on white) or lightened (on a dark page) just enough to read as text.
+function readableOn(hex, bgHex) {
+  const c = hexRgb(hex);
+  const bg = hexRgb(bgHex);
+  const to = luminance(bg) > 0.5 ? [0, 0, 0] : [255, 255, 255];
+  for (let t = 0; t <= 1; t += 0.05) {
+    const m = c.map((v, i) => v + (to[i] - v) * t);
+    if (contrast(m, bg) >= 3.4) return rgbHex(m);
+  }
+  return rgbHex(to);
 }
 
 function paintLogo(el) {
@@ -114,9 +134,13 @@ async function loadStore() {
   }
   const s = store.info;
   document.title = `${s.name} · Crypto to your bank, and back`;
-  document.documentElement.style.setProperty('--brand', s.color);
-  document.documentElement.style.setProperty('--on-brand', s.button_text || onBrand(s.color));
-  document.documentElement.style.setProperty('--on-brand-auto', onBrand(s.color));
+  if (!/^#[0-9a-f]{6}$/i.test(String(s.color || ''))) s.color = '#0d0d59';
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty('--brand', s.color);
+  rootStyle.setProperty('--on-brand', s.button_text || onBrand(s.color));
+  rootStyle.setProperty('--on-brand-auto', onBrand(s.color));
+  rootStyle.setProperty('--brand-ink', readableOn(s.color, '#ffffff'));
+  rootStyle.setProperty('--brand-on-dark', readableOn(s.color, '#0b0d12'));
   document.body.classList.add('s-layout-' + (s.layout || 'classic'));
   $('s-name').textContent = s.name;
   $('s-title').textContent = s.name;
@@ -199,7 +223,7 @@ function paintBoard() {
   const side = store.side || 'buy';
   $('s-rates-side').textContent = side === 'buy' ? 'you pay, per $1' : 'you get, per $1';
   $('s-board-rows').innerHTML = Object.values(store.coins).filter(c => c[side + '_on'] && c[side + '_rate']).map(c =>
-    `<button type="button" class="s-rate" data-sym="${c.symbol}" aria-label="${side === 'buy' ? 'Buy' : 'Sell'} ${esc(c.symbol)} at ${fmtNgn(c[side + '_rate'])} per dollar"><span><img src="${COIN_LOGOS[c.symbol]}" alt="">${esc(c.symbol)}</span><b>${fmtNgn(c[side + '_rate'])}</b></button>`
+    `<button type="button" class="s-rate" data-sym="${c.symbol}" aria-label="${side === 'buy' ? 'Buy' : 'Sell'} ${esc(c.symbol)} at ${fmtNgn(c[side + '_rate'])} per dollar"><span class="s-rate-coin"><img src="${COIN_LOGOS[c.symbol]}" alt=""><span><b>${esc(c.symbol)}</b><small>${esc(c.name)}</small></span></span><span class="s-rate-val">${fmtNgn(c[side + '_rate'])}</span></button>`
   ).join('') || '<p class="s-rates-empty">No rates right now.</p>';
   document.querySelectorAll('#s-board-rows .s-rate').forEach(b => b.addEventListener('click', () => pickFromBoard(b.dataset.sym, side)));
   markBoard();
@@ -253,15 +277,10 @@ function setSide(side) {
   }
   // Steps and details read differently for buying and selling.
   const buying = side === 'buy';
-  const speedMsg = $('s-speed-msg');
-  if (speedMsg) {
-    speedMsg.innerHTML = buying ? 'Typically in your wallet within <b>60 seconds</b>' : 'Typically in your bank within <b>60 seconds</b>';
-  }
   $('how-2-title').textContent = buying ? 'Pay by bank transfer' : 'Send your crypto';
   $('how-2-text').textContent = buying ? 'You get an account number for your order. Transfer from any Nigerian bank.' : 'You get a deposit address for your order. Send from any wallet or exchange.';
   $('how-3-title').textContent = buying ? 'Receive your crypto' : 'Get paid in naira';
   $('how-3-text').textContent = buying ? "It's sent to your wallet automatically. Follow every step and get a receipt by email." : 'Naira goes to your bank account automatically. Follow every step and get a receipt by email.';
-  $('s-dest').textContent = buying ? 'Delivered directly to your wallet' : 'Paid directly to your bank account';
   $('s-chips').innerHTML = buying ? BUY_CHIPS.map(v => `<button type="button" data-v="${v}" aria-label="Pay ${fmtNgn(v)}">₦${v / 1000}k</button>`).join('') : '';
   document.querySelectorAll('#s-chips button').forEach(b => b.addEventListener('click', () => {
     $('f-in').value = Number(b.dataset.v).toLocaleString('en-US');
@@ -418,21 +437,15 @@ function render() {
   $('s-note').textContent = '';
   if (!c) {
     $('s-note').textContent = `No coins to ${store.side} right now.`;
+    $('s-rate-line').textContent = '–';
     $('s-go').disabled = true;
     return;
   }
-  if ($('s-time')) $('s-time').textContent = tradeTime(c.symbol, buying);
-  const speedMsg = $('s-speed-msg');
-  if (speedMsg) {
-    if (c.symbol === 'BTC') {
-      speedMsg.innerHTML = buying ? 'Typically in your wallet in <b>10–30 mins</b>' : 'Typically in your bank in <b>20–60 mins</b>';
-    } else {
-      speedMsg.innerHTML = buying ? 'Typically in your wallet within <b>60 seconds</b>' : 'Typically in your bank within <b>60 seconds</b>';
-    }
-  }
+  $('s-coin-name').textContent = c.name;
+  $('s-speed-msg').textContent = `In your ${buying ? 'wallet' : 'bank'} in ${tradeTime(c.symbol, buying)}`;
   const rate = buying ? c.buy_rate : c.sell_rate;
   if (!rate || !c.usd_price) {
-    $('s-coin-name').textContent = 'Rate unavailable right now';
+    $('s-rate-line').textContent = 'Unavailable right now';
     $('f-out').value = '';
     $('s-go').disabled = true;
     return;
@@ -441,8 +454,7 @@ function render() {
   // The merchant chooses: one final rate, or Velcro's rate plus their markup.
   const base = buying ? c.velcro_buy_rate : c.velcro_sell_rate;
   const pct = buying ? c.buy_markup_percent : c.sell_markup_percent;
-  // The rate sits under the coin in the picker.
-  $('s-coin-name').textContent = store.info.rate_display === 'breakdown' && base
+  $('s-rate-line').textContent = store.info.rate_display === 'breakdown' && base
     ? `$1 = ${fmtNgn(base)} + ${pct}% fee`
     : `$1 = ${fmtNgn(rate)}`;
 
@@ -645,6 +657,15 @@ function getBankLogoUrl(bank) {
   return '/logos/banks/generic-bank.svg';
 }
 
+// A bank's logo, or its first letter when there's no logo or it can't load.
+function bankLogoHtml(bank, small = false) {
+  const name = String((bank && bank.name) || '').trim();
+  const letter = esc((name.match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase());
+  const url = getBankLogoUrl(bank);
+  const img = url.endsWith('/generic-bank.svg') ? '' : `<img src="${url}" alt="" onerror="this.onerror=null;this.parentNode.classList.add('is-letter');this.remove()">`;
+  return `<span class="s-bank-logo-wrap${small ? ' s-bank-logo-sm' : ''}${img ? '' : ' is-letter'}" data-l="${letter}">${img}</span>`;
+}
+
 const FALLBACK_NIGERIAN_BANKS = [
   { code: '100004', name: 'OPay' },
   { code: '000014', name: 'Access Bank' },
@@ -717,7 +738,12 @@ async function banksFor(provider) {
 // ── Checkout ──
 
 // Networks come from HostFi's own list, so the code we send is exactly the one it expects.
-const CHAIN_LABELS = { bitcoin: 'Bitcoin', ethereum: 'Ethereum', base: 'Base', bsc: 'BNB Chain', solana: 'Solana', polygon: 'Polygon', arbitrum: 'Arbitrum', optimism: 'Optimism', tron: 'Tron' };
+const CHAIN_LABELS = {
+  bitcoin: 'Bitcoin', ethereum: 'Ethereum', base: 'Base', bsc: 'BNB Chain', solana: 'Solana', polygon: 'Polygon', arbitrum: 'Arbitrum', optimism: 'Optimism', tron: 'Tron',
+  avalanche: 'Avalanche', celo: 'Celo', gnosis: 'Gnosis', monad: 'Monad', plasma: 'Plasma', sonic: 'Sonic', linea: 'Linea', mantle: 'Mantle', sui: 'Sui', berachain: 'Berachain', hyperevm: 'HyperEVM',
+};
+// Providers sometimes send network names in capitals ("AVALANCHE"); show them like the rest.
+const chainName = name => (/^[A-Z0-9 ]{4,}$/.test(name) ? name.toLowerCase().replace(/\b[a-z]/g, ch => ch.toUpperCase()) : name);
 const CHAIN_LOGOS = {
   bitcoin: '/logos/bitcoin.png',
   ethereum: '/logos/ethereum.png',
@@ -813,7 +839,7 @@ async function switchNetworks(symbol, selling = false) {
   return sorted.map(ch => ({
     code: `${ch}:${symbol.toLowerCase()}`,
     chain: ch,
-    label: CHAIN_LABELS[ch] || ((switchAssets.blockchains && switchAssets.blockchains[ch]) ? switchAssets.blockchains[ch].name : (ch.charAt(0).toUpperCase() + ch.slice(1)))
+    label: CHAIN_LABELS[ch] || ((switchAssets.blockchains && switchAssets.blockchains[ch]) ? chainName(String(switchAssets.blockchains[ch].name)) : (ch.charAt(0).toUpperCase() + ch.slice(1)))
   }));
 }
 
@@ -845,6 +871,7 @@ const ICON_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9"
 const ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>';
 const ICON_DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const ICON_SEARCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
+const ICON_ALERT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>';
 
 function stopTimers() {
   clearInterval(pollTimer);
@@ -854,7 +881,7 @@ function stopTimers() {
 function showForm() {
   stopTimers();
   checkout = null;
-  document.body.classList.remove('s-in-checkout');
+  document.body.classList.remove('s-in-checkout', 's-has-order');
   $('s-checkout').hidden = true;
   $('s-form').hidden = false;
 }
@@ -903,6 +930,8 @@ function renderCheckout() {
     }
   } catch (e) {}
   document.body.classList.add('s-in-checkout');
+  // An open order has its own help link (with the order number), so the general one steps aside.
+  document.body.classList.toggle('s-has-order', checkout.step === 'pay');
   $('s-form').hidden = true;
   const box = $('s-checkout');
   box.hidden = false;
@@ -911,11 +940,9 @@ function renderCheckout() {
   else if (checkout.step === 'pay') {
     box.innerHTML = selling ? sellPayHtml() : checkoutPayHtml();
     if (selling && checkout.order && checkout.order.address) {
+      // Drawn at twice the size it shows, so it stays sharp on phone screens.
       const qrEl = $('co-sell-qr');
-      if (qrEl) {
-        const qrSize = Math.max(220, Math.min(280, (window.innerWidth || 360) - 80));
-        safeRenderStoreQrCode(qrEl, checkout.order.address, qrSize);
-      }
+      if (qrEl) safeRenderStoreQrCode(qrEl, checkout.order.address, 324);
     }
   }
   else if (checkout.step === 'orders') box.innerHTML = ordersHtml();
@@ -999,36 +1026,22 @@ function orderReceiptHtml(o) {
     fiatAmt = rawFiat > 0 ? fmtNgn(rawFiat) : 'Worked out on arrival';
   }
   const explorerUrl = (o.progress && o.progress.explorer_url) ? o.progress.explorer_url : (o.hash ? getExplorerUrl(o.hash, o.network || o.coin) : '');
-  const shortW = shortAddr(o.wallet);
-  const shortH = shortAddr(o.hash);
+  const row = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+  const copyBtn = v => `<button type="button" class="s-copy-sm" data-copy="${esc(v)}">Copy</button>`;
 
   return `
-    <div class="s-receipt-box">
-      <div class="s-receipt-grid">
-        <div class="s-receipt-item"><small>${isBuy ? 'You pay' : 'You send'}</small><b>${isBuy ? fiatAmt : cryptoAmt}</b></div>
-        <div class="s-receipt-item"><small>You receive</small><b>${isBuy ? cryptoAmt : fiatAmt}</b></div>
-      </div>
-      ${isBuy && o.wallet ? `
-        <div class="s-receipt-row">
-          <small>Receiving wallet (${esc(o.network || o.coin)})</small>
-          <div class="s-receipt-val"><code title="${esc(o.wallet)}">${esc(shortW)}</code><button type="button" class="s-copy-sm" data-copy="${esc(o.wallet)}">Copy</button></div>
-        </div>` : ''}
-      ${!isBuy && (o.payoutBank || o.payoutAccount) ? `
-        <div class="s-receipt-row">
-          <small>Payout destination</small>
-          <div class="s-receipt-val"><b>${esc(resolveStoreBankName(o))}</b> · <code>${esc(o.payoutAccount || '')}</code>${o.payoutName ? ` <small>(${esc(o.payoutName)})</small>` : ''}</div>
-        </div>` : ''}
-      ${o.hash ? `
-        <div class="s-receipt-row">
-          <small>Transaction hash</small>
-          <div class="s-receipt-val"><code title="${esc(o.hash)}">${esc(shortH)}</code><button type="button" class="s-copy-sm" data-copy="${esc(o.hash)}">Copy</button>${explorerUrl ? `<a href="${esc(explorerUrl)}" target="_blank" rel="noopener" class="s-exp-sm">Explorer ↗</a>` : ''}</div>
-        </div>` : ''}
-      ${o.createdAt ? `
-        <div class="s-receipt-row">
-          <small>Order date</small>
-          <div class="s-receipt-val"><span>${fmtDate(o.createdAt)}</span></div>
-        </div>` : ''}
-    </div>`;
+    <section class="s-details" aria-label="Order details">
+      <h3>Order details</h3>
+      <dl class="s-dl">
+        ${row(isBuy ? 'You pay' : 'You send', isBuy ? fiatAmt : cryptoAmt)}
+        ${row(isBuy ? 'You get' : 'You receive', isBuy ? cryptoAmt : fiatAmt)}
+        ${isBuy && o.wallet ? row(`Wallet${o.network ? ` · ${esc(o.network)}` : ''}`, `<code title="${esc(o.wallet)}">${esc(shortAddr(o.wallet))}</code>${copyBtn(o.wallet)}`) : ''}
+        ${!isBuy && (o.payoutBank || o.payoutAccount) ? row('Paid to', `${esc(resolveStoreBankName(o))} · ${esc(o.payoutAccount || '')}${o.payoutName ? `<small>${esc(o.payoutName)}</small>` : ''}`) : ''}
+        ${o.hash ? row('Transaction', `<code title="${esc(o.hash)}">${esc(shortAddr(o.hash))}</code>${copyBtn(o.hash)}${explorerUrl ? `<a href="${esc(explorerUrl)}" target="_blank" rel="noopener" class="s-exp-sm">Explorer ↗</a>` : ''}`) : ''}
+        ${o.createdAt ? row('Date', fmtDate(o.createdAt)) : ''}
+        ${o.reference ? row('Order number', `<code title="${esc(o.reference)}">${esc(shortRef(o.reference))}</code>${copyBtn(o.reference)}`) : ''}
+      </dl>
+    </section>`;
 }
 
 const bankRow = (label, value, copy, cls = '') => `<div><div class="s-bank-k"><span>${label}</span><b class="${cls}">${value}</b></div>${copy ? `<button type="button" class="s-copy" data-copy="${esc(copy)}" aria-label="Copy ${label}">${ICON_COPY}Copy</button>` : ''}</div>`;
@@ -1047,8 +1060,8 @@ const orderFootHtml = o => {
   const s = store && store.info;
   const isWa = s && s.support_url && /wa\.me|whatsapp/i.test(s.support_url);
   const helpUrl = waSupportLink(s, o, 'I need help with my Order');
-  const helpLink = s && s.support_url ? ` · <a href="${esc(helpUrl)}" target="_blank" rel="noopener" class="s-help-link">Need help? Chat with ${esc(s.name)}${isWa ? ' on WhatsApp' : ''}</a>` : '';
-  return `<p class="s-order-ref">Order <button type="button" data-copy="${esc(o.reference)}" title="Copy order number"><code>${esc(shortRef(o.reference))}</code></button> · your receipt goes to ${esc(me ? me.email : 'your email')}${helpLink}</p>`;
+  const helpLink = s && s.support_url ? ` <a href="${esc(helpUrl)}" target="_blank" rel="noopener">Need help? Chat with ${esc(s.name)}${isWa ? ' on WhatsApp' : ''}</a>` : '';
+  return `<p class="s-order-foot">Your receipt goes to ${esc(me ? me.email : 'your email')}.${helpLink}</p>`;
 };
 
 // Where an order stands. An account or address past its time is never shown as payable.
@@ -1102,8 +1115,7 @@ function selectBank(id) {
   const selectedEl = $('co-bank-selected');
   if (selectedEl) {
     if (bank) {
-      const logoUrl = getBankLogoUrl(bank);
-      selectedEl.innerHTML = `<span class="s-bank-logo-wrap s-bank-logo-sm"><img src="${logoUrl}" alt="" onerror="this.src='/logos/banks/generic-bank.svg'"></span><span>${esc(bank.name)}</span>`;
+      selectedEl.innerHTML = `${bankLogoHtml(bank, true)}<span>${esc(bank.name)}</span>`;
       selectedEl.className = 'has-bank';
     } else {
       selectedEl.textContent = 'Choose your bank';
@@ -1124,10 +1136,9 @@ function renderBankList(query) {
     return;
   }
   listEl.innerHTML = banks.map(b => {
-    const logoUrl = getBankLogoUrl(b);
     return `<button type="button" role="option" class="s-bank-item${b.id === checkout.bank ? ' is-selected' : ''}" data-bid="${esc(b.id)}">
       <span class="s-bank-item-in">
-        <span class="s-bank-logo-wrap"><img src="${logoUrl}" alt="" onerror="this.src='/logos/banks/generic-bank.svg'"></span>
+        ${bankLogoHtml(b)}
         <span class="s-bank-name">${esc(b.name)}</span>
       </span>
       ${b.id === checkout.bank ? ICON_CHECK : ''}
@@ -1145,13 +1156,12 @@ function renderBankList(query) {
     listEl.addEventListener('touchstart', (e) => {
       if (e.touches && e.touches[0]) startY = e.touches[0].clientY;
     }, { passive: true });
+    // Only a finger dragging the list closes the keyboard. The list also scrolls when it's redrawn
+    // after a keystroke or when the keyboard resizes the sheet, and that must not close it.
     listEl.addEventListener('touchmove', (e) => {
       if (e.touches && e.touches[0] && Math.abs(e.touches[0].clientY - startY) > 6) {
         $('co-bank-search')?.blur();
       }
-    }, { passive: true });
-    listEl.addEventListener('scroll', () => {
-      $('co-bank-search')?.blur();
     }, { passive: true });
   }
 }
@@ -1171,7 +1181,6 @@ function sellDetailsHtml() {
   const est = checkout.amount > 0 ? payoutFor(c.symbol, checkout.amount) : 0;
   const currentBank = (checkout.banks || []).find(b => b.id === checkout.bank);
   const selectedBankName = currentBank ? currentBank.name : '';
-  const selectedBankLogo = currentBank ? getBankLogoUrl(currentBank) : '';
 
   return `
     <button type="button" class="s-back" data-act="back">${ICON_BACK}Back</button>
@@ -1186,7 +1195,7 @@ function sellDetailsHtml() {
     <div class="s-bank-select" id="co-bank-wrap">
       <button type="button" class="s-bank-trigger" id="co-bank-btn" aria-labelledby="co-bank-label" aria-haspopup="listbox" aria-expanded="false" onclick="toggleBankDropdown()">
         <span id="co-bank-selected" class="${selectedBankName ? 'has-bank' : 'is-empty'}">
-          ${selectedBankName ? `<span class="s-bank-logo-wrap s-bank-logo-sm"><img src="${selectedBankLogo}" alt="" onerror="this.src='/logos/banks/generic-bank.svg'"></span><span>${esc(selectedBankName)}</span>` : 'Choose your bank'}
+          ${selectedBankName ? `${bankLogoHtml(currentBank, true)}<span>${esc(selectedBankName)}</span>` : 'Choose your bank'}
         </span>
         ${ICON_DOWN}
       </button>
@@ -1221,32 +1230,20 @@ function sellPayHtml() {
     <button type="button" class="s-back" data-act="back">${ICON_BACK}Back</button>
     <h2 class="s-co-title">${title}</h2>
     ${ended ? endedHtml(o) : !waiting ? '' : o.claimed && !o.showDetails ? checkingHtml(o, `your ${amount}`) : `
-    <p class="s-co-lede">Send ${o.exact ? 'exactly this amount' : (o.sendAmount ? 'your ' + esc(o.coin) : 'any amount of ' + esc(o.coin))} to the address below${o.network ? `, on the <b>${esc(o.network)}</b> network` : ''}. We'll detect it automatically.</p>
-    <div class="s-net-alert">
-      <div class="s-net-badge">
-        <span class="s-net-dot"></span>
-        <span>Network: <b>${esc(o.network || o.coin)}</b></span>
-      </div>
-      <p class="s-net-desc">⚠️ Send only <b>${esc(o.coin)}</b> on the <b>${esc(o.network || o.coin)}</b> network. Sending via other networks will result in permanent loss.</p>
-    </div>
-    ${o.address ? `
-    <div class="s-qr-wrap">
-      <div class="s-qr-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg><span>Scan to pay</span></div>
-      <div id="co-sell-qr" class="s-qr-code"></div>
-      <span class="s-qr-caption">Scan with any <b>${esc(o.coin)}</b> wallet</span>
-    </div>` : ''}
+    <p class="s-co-lede">Send ${o.exact ? 'exactly this amount' : (o.sendAmount ? 'your ' + esc(o.coin) : 'any amount of ' + esc(o.coin))} to the address below. We'll pick it up automatically.</p>
+    <div class="s-warn">${ICON_ALERT}<span>Send only <b>${esc(o.coin)}</b> on <b>${esc(o.network || o.coin)}</b>. Crypto sent on any other network can't be recovered.</span></div>
     <div class="s-bank">
-      ${bankRow('Address', esc(o.address), o.address, 's-mono')}
+      ${o.address ? `<div class="s-qr"><div id="co-sell-qr" class="s-qr-code"></div><span>Scan with your ${esc(o.coin)} wallet</span></div>` : ''}
+      ${bankRow('Deposit address', esc(o.address), o.address, 's-mono')}
       ${o.memo ? bankRow('Memo', esc(o.memo), o.memo, 's-mono') : ''}
       ${o.sendAmount ? bankRow('Amount', amount, String(o.sendAmount)) : ''}
-      ${o.payTo ? bankRow('Payout destination', esc(o.payTo)) : ''}
     </div>
     <p class="s-expiry" id="co-expiry"></p>
     ${o.claimed ? '<button type="button" class="s-link-btn" data-act="hide-details">Back to checking</button>' : `<button type="button" class="s-btn s-go" data-act="paid">I’ve sent the ${esc(o.coin)}</button>
     <p class="s-hint s-center-text">Tap this once it has left your wallet.</p>`}`}
-    ${orderReceiptHtml(o)}
-    <div class="s-tear" aria-hidden="true"></div>
+    <div class="s-rule"></div>
     <ol class="s-progress" id="co-steps">${sellProgressHtml(o)}</ol>
+    ${orderReceiptHtml(o)}
     ${done ? '<button type="button" class="s-btn s-go" data-act="new">Start a new order</button>' : ''}
     ${orderFootHtml(o)}`;
 }
@@ -1278,7 +1275,7 @@ function sellProgressHtml(o) {
 
   const steps = [
     [received ? 'Order created' : `Waiting for your ${esc(o.coin)}`, received ? 'done' : 'now', received ? '' : 'We check for it every few seconds.'],
-    [`${esc(o.coin)} received`, received ? 'done' : 'next', received ? (p.amount ? `${fmtCoin(p.amount, o.coin)} ${esc(o.coin)}` : 'Confirmed on blockchain') + (expUrl ? ` · <a href="${esc(expUrl)}" target="_blank" rel="noopener" style="color:var(--s-accent);text-decoration:underline;">View on explorer ↗</a>` : '') : ''],
+    [`${esc(o.coin)} received`, received ? 'done' : 'next', received ? (p.amount ? `${fmtCoin(p.amount, o.coin)} ${esc(o.coin)}` : 'Confirmed on blockchain') + (expUrl ? ` · <a href="${esc(expUrl)}" target="_blank" rel="noopener">View on explorer ↗</a>` : '') : ''],
     ['Paying your bank', paid ? 'done' : (received ? 'now' : 'next'), convertNote],
     ['Naira paid', paid ? 'done' : 'next', p.payout_amount ? fmtNgn(p.payout_amount) : ''],
   ];
@@ -1472,19 +1469,19 @@ function checkoutPayHtml() {
     <button type="button" class="s-back" data-act="back">${ICON_BACK}Back</button>
     <h2 class="s-co-title">${title}</h2>
     ${ended ? endedHtml(o) : !waiting ? '' : o.claimed && !o.showDetails ? checkingHtml(o, `your ${fmtNgn(o.amount)} transfer`) : `
-    <p class="s-co-lede">Send exactly this amount from any Nigerian bank to the account below. We'll detect it automatically.</p>
+    <p class="s-co-lede">Send exactly this amount from any Nigerian bank to the account below. We'll pick it up automatically.</p>
     <div class="s-bank">
       ${bankRow('Account number', esc(o.account), o.account, 'is-big')}
-      ${bankRow('Bank', `<span class="s-bank-row-val"><span class="s-bank-logo-wrap s-bank-logo-sm"><img src="${getBankLogoUrl({name: o.bank})}" alt="" onerror="this.src=\'/logos/banks/generic-bank.svg\'"></span><span>${esc(o.bank)}</span></span>`)}
+      ${bankRow('Bank', `<span class="s-bank-row-val">${bankLogoHtml({ name: o.bank }, true)}<span>${esc(o.bank)}</span></span>`)}
       ${bankRow('Account name', esc(o.accountName))}
       ${bankRow('Amount', fmtNgn(o.amount), String(o.amount))}
     </div>
     <p class="s-expiry" id="co-expiry"></p>
     ${o.claimed ? '<button type="button" class="s-link-btn" data-act="hide-details">Back to checking</button>' : `<button type="button" class="s-btn s-go" data-act="paid">I’ve sent the money</button>
     <p class="s-hint s-center-text">Tap this once your transfer has gone through.</p>`}`}
-    ${orderReceiptHtml(o)}
-    <div class="s-tear" aria-hidden="true"></div>
+    <div class="s-rule"></div>
     <ol class="s-progress" id="co-steps">${progressHtml(o)}</ol>
+    ${orderReceiptHtml(o)}
     ${done ? '<button type="button" class="s-btn s-go" data-act="new">Start a new order</button>' : ''}
     ${orderFootHtml(o)}`;
 }
@@ -1542,7 +1539,13 @@ function wireCheckout() {
     $('co-acct').onpaste = () => setTimeout(checkAccountName, 50);
   }
   box.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
-    try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copied'); } catch (e) { toast(b.dataset.copy); }
+    try { await navigator.clipboard.writeText(b.dataset.copy); } catch (e) { return toast(b.dataset.copy); }
+    // The big copy buttons say so themselves; the small ones use a toast.
+    if (!b.classList.contains('s-copy')) return toast('Copied');
+    clearTimeout(b._copied);
+    b.classList.add('is-done');
+    b.innerHTML = `${ICON_CHECK}Copied`;
+    b._copied = setTimeout(() => { b.classList.remove('is-done'); b.innerHTML = `${ICON_COPY}Copy`; }, 1600);
   });
   box.querySelectorAll('[data-order]').forEach(b => b.onclick = () => openOrder(b.dataset.order));
   const paid = box.querySelector('[data-act="paid"]');
@@ -1755,7 +1758,7 @@ function ordersHtml() {
       // A buy is priced in naira; a sell in the coin the customer sends.
       const amount = buy ? fmtNgn(o.amount) : (Number(o.send_amount) > 0 ? `${fmtCoin(o.send_amount, sym)} ${esc(sym)}` : esc(sym));
       return `<li><button type="button" data-order="${esc(o.reference)}">${COIN_LOGOS[sym] ? `<img src="${COIN_LOGOS[sym]}" alt="">` : ''}<span class="s-orders-l"><b>${esc(sym)} ${buy ? 'to wallet' : 'to bank'}</b><small>${fmtDate(o.created_at)}</small></span><span class="s-orders-r"><b>${amount}</b><em class="s-pill is-${cls}">${esc(label)}</em></span></button></li>`;
-    }).join('')}</ul>` : '<p class="s-co-lede">No orders yet. Your orders on this exchange will show up here.</p>'}`;
+    }).join('')}</ul>` : `<p class="s-empty">No orders yet.<br>Your orders with ${esc(store.info.name)} will show up here.</p>`}`;
 }
 
 // The coin of an order, whichever side: "base:usdt", "USDT" or the currency columns.
@@ -1897,6 +1900,8 @@ function setAuthMode(mode) {
   $('a-pass-row').hidden = mode === 'signup' || mode === 'reset';
   $('a-forgot').hidden = mode !== 'signin';
   $('a-pass-hint').hidden = !codeStep;
+  $('a-pass-hint').textContent = 'At least 8 characters, with letters and numbers.';
+  $('a-pass-hint').classList.remove('is-ok');
   $('a-pass-label').textContent = codeStep ? 'Choose a password' : 'Password';
 
   if ($('a-pass-new')) {
@@ -1972,7 +1977,8 @@ function generateAndSetStorePassword() {
 
     const hint = $('a-pass-hint');
     if (hint) {
-      hint.innerHTML = '<span style="color:#16a34a;font-weight:600">✓ Strong password generated & copied to clipboard!</span>';
+      hint.textContent = 'Strong password made and copied. Save it in your password manager.';
+      hint.classList.add('is-ok');
       hint.hidden = false;
     }
   }
@@ -2102,12 +2108,12 @@ function setupNetworkStatus() {
   const netEl = $('s-net-status');
   if (!netEl) return;
   window.addEventListener('offline', () => {
-    netEl.textContent = '⚠️ Network connection lost. Reconnecting…';
+    netEl.textContent = 'You’re offline. We’ll reconnect when your connection is back.';
     netEl.className = 's-net-banner is-offline';
     netEl.hidden = false;
   });
   window.addEventListener('online', () => {
-    netEl.textContent = '✅ Connection restored';
+    netEl.textContent = 'Back online';
     netEl.className = 's-net-banner is-online';
     refreshRates();
     setTimeout(() => { netEl.hidden = true; }, 3200);
@@ -2126,7 +2132,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleCoins(false); });
 
   // Navigation Guard: Intercept browser & device Back button
-  let _storeNavBack = false;
   window.addEventListener('popstate', () => {
     if (_storeNavBack) {
       _storeNavBack = false;
@@ -2139,7 +2144,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     // 2. If coins selector dropdown is open, close it
-    const coinOpts = $('s-coin-opts');
+    const coinOpts = $('s-coin-list');
     if (coinOpts && !coinOpts.hidden) {
       toggleCoins(false);
       return;

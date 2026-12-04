@@ -2553,6 +2553,8 @@ function paintBrand() {
   $('brand-dirty').classList.toggle('is-dirty', dirty);
 }
 
+const PREVIEW_COIN_NAMES = { BTC: 'Bitcoin', ETH: 'Ethereum', SOL: 'Solana', USDT: 'Tether', USDC: 'USD Coin' };
+
 // A phone-sized copy of the store page, drawn from the draft.
 function renderPhone(brand, btnText) {
   const d = brandDraft;
@@ -2577,17 +2579,17 @@ function renderPhone(brand, btnText) {
     <div class="bp-top"><span class="bp-logo" id="bp-logo"></span><b>${esc(name)}</b><span>Sign in</span></div>
     ${welcome ? `<p class="bp-welcome">${esc(welcome)}</p>` : ''}
     <div class="bp-ticket">
-      <div class="bp-tabs"><span class="is-on">Buy</span><span>Sell</span></div>
+      <div class="bp-tabs"><span class="is-on">Bank to crypto</span><span>Crypto to bank</span></div>
       <div class="bp-stack">
-        <div class="bp-coin">${logoImg(first)}<span><b>${first}</b><small>${rate ? rateText(rate) : 'Rate unavailable right now'}</small></span></div>
+        <div class="bp-coin">${logoImg(first)}<span><b>${first}</b><small>${PREVIEW_COIN_NAMES[first] || ''}</small></span></div>
         <div class="bp-field"><small>You pay</small><p><b>100,000</b><em>NGN</em></p></div>
         <div class="bp-field is-out"><small>You get</small><p><b>${getText}</b><em>${first}</em></p></div>
       </div>
-      <div class="bp-tear" aria-hidden="true"></div>
-      <span class="bp-cta">Buy ${first}</span>
+      <p class="bp-quote"><span>Rate</span><b>${rate ? rateText(rate) : 'Unavailable right now'}</b></p>
+      <span class="bp-cta">Get ${first}</span>
     </div>
     <div class="bp-rates">
-      <b>Today's rates <small>to buy, per $1</small></b>
+      <b>Today's rates <small>you pay, per $1</small></b>
       ${shown.length ? `<div class="bp-rate-row">${shown.map(sym => `<div class="bp-rate"><span>${logoImg(sym)}${sym}</span><b>${nairaRate(buyRate(sym))}</b></div>`).join('')}</div>` : '<p class="bp-empty">Switch on coins in Prices to show rates.</p>'}
     </div>
     <p class="bp-foot">${esc(name)} · Powered by Velcro</p>`;
