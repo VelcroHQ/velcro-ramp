@@ -19,7 +19,7 @@
     <link rel="icon" type="image/png" href="velcro_favicon.png">
     <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="admin.css?v=17">
+    <link rel="stylesheet" href="admin.css?v=18">
 </head>
 
 <body>
@@ -352,24 +352,24 @@
             <div class="table-card" style="margin-bottom: 20px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
                     <div>
-                        <h3 style="font-size: 16px; margin: 0 0 4px;">Audience &amp; Email Lists</h3>
-                        <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">Upload customer lists or send to automatically captured transaction users.</p>
+                        <h3 style="font-size: 16px; margin: 0 0 4px;">Audience and email lists</h3>
+                        <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">Send to customers who have ordered, to a list you upload, or both.</p>
                     </div>
                     <button class="btn-secondary" style="width: auto; padding: 9px 16px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;" onclick="toggleUploadListModal()">
-                        <i data-lucide="upload" style="width: 15px; height: 15px;"></i> Upload / Import Emails
+                        <i data-lucide="upload" style="width: 15px; height: 15px;"></i> Import emails
                     </button>
                 </div>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
                     <div style="background: var(--bg-light); border: 1px solid var(--border); border-radius: 12px; padding: 14px;">
-                        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-secondary); font-weight: 600;">Total Active Audience</span>
+                        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-secondary); font-weight: 600;">Everyone</span>
                         <div id="camp-stat-all" style="font-size: 20px; font-weight: 700; color: var(--text-main); margin-top: 4px;">0</div>
                     </div>
                     <div style="background: var(--bg-light); border: 1px solid var(--border); border-radius: 12px; padding: 14px;">
-                        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-secondary); font-weight: 600;">Platform Transactions</span>
+                        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-secondary); font-weight: 600;">Customers who ordered</span>
                         <div id="camp-stat-tx" style="font-size: 20px; font-weight: 700; color: var(--velcro-navy); margin-top: 4px;">0</div>
                     </div>
                     <div style="background: var(--bg-light); border: 1px solid var(--border); border-radius: 12px; padding: 14px;">
-                        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-secondary); font-weight: 600;">Uploaded Contacts</span>
+                        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-secondary); font-weight: 600;">Uploaded</span>
                         <div id="camp-stat-uploaded" style="font-size: 20px; font-weight: 700; color: var(--success); margin-top: 4px;">0</div>
                     </div>
                     <div style="background: var(--bg-light); border: 1px solid var(--border); border-radius: 12px; padding: 14px;">
@@ -382,12 +382,12 @@
                 <div id="camp-import-panel" style="display: none; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);">
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
                         <div>
-                            <label class="camp-label">Upload CSV or TXT File</label>
+                            <label class="camp-label">Upload a CSV or TXT file</label>
                             <input type="file" id="camp-import-file" accept=".csv,.txt" style="margin-bottom: 6px; padding: 8px;">
                             <p style="font-size: 11px; color: var(--text-secondary); margin: 0;">Any CSV, TXT, or exported sheet containing email addresses.</p>
                         </div>
                         <div>
-                            <label class="camp-label">Or Paste Email Addresses</label>
+                            <label class="camp-label">Or paste email addresses</label>
                             <textarea id="camp-import-text" rows="3" placeholder="user1@example.com, user2@example.com&#10;user3@example.com" style="margin-bottom: 6px; font-family: monospace; font-size: 12px;"></textarea>
                             <p style="font-size: 11px; color: var(--text-secondary); margin: 0;">Comma, space, or newline separated.</p>
                         </div>
@@ -405,11 +405,11 @@
                 <div class="table-card camp-form">
                     <h3 style="margin-bottom: 16px; font-size: 16px;">New campaign</h3>
                     
-                    <label class="camp-label" for="camp-target-audience">Send To</label>
+                    <label class="camp-label" for="camp-target-audience">Send to</label>
                     <select id="camp-target-audience" style="width: 100%; margin-bottom: 14px; padding: 11px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--input-bg); color: var(--text-main); font: inherit; font-size: 14px;">
-                        <option value="all">All Contacts (Transactions + Uploaded List)</option>
-                        <option value="uploaded">Uploaded List Only</option>
-                        <option value="transactions">Platform Transactions Only</option>
+                        <option value="all">Everyone (customers and uploaded list)</option>
+                        <option value="uploaded">Uploaded list only</option>
+                        <option value="transactions">Customers who ordered only</option>
                     </select>
 
                     <label class="camp-label" for="camp-subject">Subject</label>
@@ -418,11 +418,11 @@
                     <label class="camp-label" for="camp-preheader">Preview text <span>(shown next to the subject in the inbox)</span></label>
                     <input id="camp-preheader" maxlength="200" placeholder="Optional" oninput="previewCampaignDebounced()">
                     
-                    <label class="camp-label" for="camp-image-url">Header / Banner Picture <span>(optional)</span></label>
+                    <label class="camp-label" for="camp-image-url">Banner picture <span>(optional)</span></label>
                     <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px;">
                         <input id="camp-image-url" placeholder="https://... or upload a picture" style="flex: 1; margin-bottom: 0;" oninput="onCampaignImageChanged()">
                         <label class="btn-secondary" style="width: auto; padding: 11px 16px; margin: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;">
-                            <i data-lucide="image" style="width: 15px; height: 15px;"></i> Upload Pic
+                            <i data-lucide="image" style="width: 15px; height: 15px;"></i> Upload
                             <input type="file" id="camp-image-file" accept="image/*" style="display: none;" onchange="uploadCampaignHeroImage(this)">
                         </label>
                     </div>
@@ -437,11 +437,11 @@
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                         <label class="camp-label" for="camp-body" style="margin: 0;">Message <span>(blank line = new paragraph)</span></label>
                         <label style="cursor: pointer; font-size: 12px; color: var(--primary-link); display: inline-flex; align-items: center; gap: 4px; font-weight: 600;" title="Upload an image to insert directly into your message">
-                            <i data-lucide="image-plus" style="width: 14px; height: 14px;"></i> Insert Pic into Message
+                            <i data-lucide="image-plus" style="width: 14px; height: 14px;"></i> Add a picture
                             <input type="file" id="camp-inline-image-file" accept="image/*" style="display: none;" onchange="uploadCampaignInlineImage(this)">
                         </label>
                     </div>
-                    <textarea id="camp-body" rows="8" maxlength="15000" placeholder="Write your message… (Tip: Use ![Description](url) to insert images anywhere)" oninput="previewCampaignDebounced()"></textarea>
+                    <textarea id="camp-body" rows="8" maxlength="15000" placeholder="Write your message…" oninput="previewCampaignDebounced()"></textarea>
                     
                     <div class="camp-row">
                         <div><label class="camp-label" for="camp-cta-label">Button text</label><input id="camp-cta-label" maxlength="60" placeholder="Optional" oninput="previewCampaignDebounced()"></div>
@@ -577,8 +577,8 @@
         <div id="section-coins" class="view-content">
             <header>
                 <div class="header-title">
-                    <h1>Coins &amp; providers</h1>
-                    <p>Switch each coin on or off for buying and selling, per provider. The site and the order endpoints both follow these switches.</p>
+                    <h1>Coins &amp; countries</h1>
+                    <p>Turn each coin on or off for buying and selling, per provider, and choose which countries customers can pay or get paid in.</p>
                 </div>
                 <div class="header-actions">
                     <button class="refresh-btn" onclick="fetchRoutes()"><i data-lucide="rotate-cw"></i></button>
@@ -594,7 +594,7 @@
                 <p id="coins-warning" class="coins-warning" style="display: none;"></p>
                 <table>
                     <thead>
-                        <tr><th>Coin</th><th>Master (All On/Off)</th><th>Buy · Switch</th><th>Buy · PAJ</th><th>Buy · HostFi</th><th>Sell · Switch</th><th>Sell · PAJ</th><th>Sell · HostFi</th></tr>
+                        <tr><th>Coin</th><th>All providers</th><th>Buy · Switch</th><th>Buy · PAJ</th><th>Buy · HostFi</th><th>Sell · Switch</th><th>Sell · PAJ</th><th>Sell · HostFi</th></tr>
                     </thead>
                     <tbody id="coins-body">
                         <tr><td colspan="8" style="text-align: center; padding: 24px; color: var(--text-secondary);">Loading…</td></tr>
@@ -602,16 +602,12 @@
                 </table>
             </div>
 
-            <div class="card" style="margin-top: 24px;">
-                <div class="card-header" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
-                    <div>
-                        <h2 style="font-size: 16px; font-weight: 700; margin: 0 0 4px 0;">Fiat Currencies &amp; Countries (Switch API)</h2>
-                        <p style="font-size: 12px; color: var(--text-secondary); margin: 0;">Enable or disable regional fiat currencies. Disabled currencies appear locked and blurred in the user country selector.</p>
-                    </div>
-                    <div style="display: flex; gap: 8px;">
-                        <input type="search" id="countries-search" placeholder="Search countries" oninput="renderCountrySettings()" aria-label="Search countries">
-                        <button class="btn-primary" id="countries-save-btn" onclick="saveCountrySettings()" disabled>Save country settings</button>
-                    </div>
+            <div class="table-card" style="margin-top: 24px;">
+                <h3 style="font-size: 16px; margin: 0 0 4px;">Countries</h3>
+                <p class="coins-note" style="margin-top: 0;">Turn a country on to offer its currency. Countries that are off show as unavailable in the customer's country picker. Nigeria is always on.</p>
+                <div class="coins-toolbar">
+                    <input type="search" id="countries-search" placeholder="Search countries" oninput="renderCountrySettings()" aria-label="Search countries">
+                    <button class="btn-primary" id="countries-save-btn" onclick="saveCountrySettings()" disabled>Save changes</button>
                 </div>
                 <table>
                     <thead>
@@ -863,490 +859,532 @@
             <header>
                 <div class="header-title">
                     <h1>Settings</h1>
-                    <p>Fees, order limits, alerts, email and the PAJ session.</p>
+                    <p>Fees, products, alerts, providers and security. Pick a tab.</p>
                 </div>
                 <div class="header-actions">
                     <button class="refresh-btn" onclick="fetchData()" title="Reload settings" aria-label="Reload settings"><i data-lucide="rotate-cw"></i></button>
                 </div>
             </header>
 
-            <div class="settings-grid">
-                <!-- Platform Configuration -->
-                <div class="table-card settings-card">
-                    <div class="settings-card-header">
-                        <div class="settings-card-header-left">
-                            <div class="stat-icon-sm navy"><i data-lucide="sliders-horizontal"></i></div>
-                            <div>
-                                <h3>Fees and limits</h3>
-                                <p>What Velcro charges and how big one order can be</p>
-                            </div>
-                        </div>
-                    </div>
+            <nav class="set-tabs" role="tablist" aria-label="Settings sections">
+                <button type="button" class="set-tab is-active" role="tab" aria-selected="true" data-set-tab="fees" onclick="showSettingsTab('fees')"><i data-lucide="sliders-horizontal"></i><span>Fees &amp; limits</span></button>
+                <button type="button" class="set-tab" role="tab" aria-selected="false" data-set-tab="products" onclick="showSettingsTab('products')"><i data-lucide="layers"></i><span>Products</span></button>
+                <button type="button" class="set-tab" role="tab" aria-selected="false" data-set-tab="alerts" onclick="showSettingsTab('alerts')"><i data-lucide="bell"></i><span>Alerts &amp; email</span></button>
+                <button type="button" class="set-tab" role="tab" aria-selected="false" data-set-tab="providers" onclick="showSettingsTab('providers')"><i data-lucide="plug"></i><span>Providers</span></button>
+                <button type="button" class="set-tab" role="tab" aria-selected="false" data-set-tab="security" onclick="showSettingsTab('security')"><i data-lucide="shield"></i><span>Security</span></button>
+                <button type="button" class="set-tab" role="tab" aria-selected="false" data-set-tab="repairs" onclick="showSettingsTab('repairs')"><i data-lucide="wrench"></i><span>Repairs</span></button>
+            </nav>
 
-                    <!-- Developer Fee Schedule -->
-                    <div>
-                        <div class="settings-section-title">Fees</div>
-
-                        <div class="settings-field-group">
-                            <div class="settings-label-row">
-                                <label for="fee-input" class="settings-field-label">Switch fee (%)</label>
-                                <span class="settings-range-badge">0.00% – 10.00%</span>
-                            </div>
-                            <div class="cfg-input-group">
-                                <input type="number" id="fee-input" placeholder="0.5" step="0.01" min="0" max="10">
-                                <span class="cfg-affix">%</span>
-                            </div>
-                            <p class="settings-field-hint">Charged on orders that go through Switch.</p>
-                        </div>
-
-                        <div class="settings-field-group">
-                            <div class="settings-label-row">
-                                <label for="paj-fee-input" class="settings-field-label">PAJ fee (%)</label>
-                                <span class="settings-range-badge">0.00% – 10.00%</span>
-                            </div>
-                            <div class="cfg-input-group">
-                                <input type="number" id="paj-fee-input" placeholder="0.5" step="0.01" min="0" max="10">
-                                <span class="cfg-affix">%</span>
-                            </div>
-                            <p class="settings-field-hint">Charged on PAJ orders. PAJ credits it to your PAJ balance in USDC.</p>
-                        </div>
-
-                        <div class="settings-field-group">
-                            <div class="settings-label-row">
-                                <label for="paj-margin-input" class="settings-field-label">PAJ rate margin (₦)</label>
-                            </div>
-                            <div class="cfg-input-group">
-                                <input type="number" id="paj-margin-input" placeholder="0.0" step="0.5">
-                                <span class="cfg-affix">₦</span>
-                            </div>
-                            <p class="settings-field-hint">Naira added to PAJ's buy rate and taken off its sell rate. 0 uses PAJ's rate as it is.</p>
-                        </div>
-                    </div>
-
-                    <!-- Transaction Limits -->
-                    <div>
-                        <div class="settings-section-title">Order limits</div>
-
-                        <div class="settings-field-group">
-                            <div class="settings-label-row">
-                                <label for="buy-max-input" class="settings-field-label">Largest buy (₦)</label>
-                                <span class="settings-range-badge">₦1,000 – ₦10,000,000</span>
-                            </div>
-                            <div class="cfg-input-group">
-                                <span class="cfg-affix is-prefix">₦</span>
-                                <input type="number" id="buy-max-input" placeholder="1000000" min="1000" max="10000000" step="1000">
-                                <span class="cfg-affix">NGN</span>
-                            </div>
-                            <p class="settings-field-hint">The most a customer can pay in naira for one buy.</p>
-                        </div>
-
-                        <div class="settings-field-group">
-                            <div class="settings-label-row">
-                                <span class="settings-field-label">Sell size ($ of crypto)</span>
-                            </div>
-                            <div class="cfg-limits-row">
+            <!-- ── Fees & limits ── -->
+            <div class="set-panel is-active" data-set-panel="fees" role="tabpanel">
+                <div class="set-cols">
+                    <div class="table-card settings-card">
+                        <div class="settings-card-header">
+                            <div class="settings-card-header-left">
+                                <div class="stat-icon-sm navy"><i data-lucide="sliders-horizontal"></i></div>
                                 <div>
-                                    <span class="settings-sub-label">Minimum</span>
-                                    <div class="cfg-input-group">
-                                        <span class="cfg-affix is-prefix">$</span>
-                                        <input type="number" id="sell-min-input" placeholder="1" min="1" max="100000">
-                                    </div>
-                                </div>
-                                <div>
-                                    <span class="settings-sub-label">Maximum</span>
-                                    <div class="cfg-input-group">
-                                        <span class="cfg-affix is-prefix">$</span>
-                                        <input type="number" id="sell-max-input" placeholder="10000" min="10" max="1000000">
-                                    </div>
+                                    <h3>Fees and limits</h3>
+                                    <p>What Velcro charges and how big one order can be</p>
                                 </div>
                             </div>
-                            <p class="settings-field-hint">Smallest and largest sell per order, in dollars of crypto.</p>
                         </div>
-                    </div>
 
-                    <div class="cfg-note-box">
-                        <i data-lucide="info" class="ico-sm"></i>
-                        <span>Which coins each provider offers is configured on the <a href="#" onclick="switchSection('coins'); return false;">Coins</a> page.</span>
-                    </div>
+                        <div>
+                            <div class="settings-section-title">Fees</div>
 
-                    <div id="settings-message" class="hidden" style="margin-bottom: 16px; padding: 12px 14px; border-radius: 10px; font-size: 13px; font-weight: 500;"></div>
-                    <button class="btn-primary settings-btn-save" id="btn-save-settings" onclick="saveSettings()">
-                        <i data-lucide="save"></i>
-                        <span>Save fees and limits</span>
-                    </button>
-                </div>
+                            <div class="settings-field-group">
+                                <div class="settings-label-row">
+                                    <label for="fee-input" class="settings-field-label">Switch fee (%)</label>
+                                    <span class="settings-range-badge">0.00% – 10.00%</span>
+                                </div>
+                                <div class="cfg-input-group">
+                                    <input type="number" id="fee-input" placeholder="0.5" step="0.01" min="0" max="10">
+                                    <span class="cfg-affix">%</span>
+                                </div>
+                                <p class="settings-field-hint">Charged on orders that go through Switch, payment links and dedicated addresses included.</p>
+                            </div>
 
-                <!-- Payment links -->
-                <div class="table-card settings-card">
-                    <div class="settings-card-header">
-                        <div class="settings-card-header-left">
-                            <div class="stat-icon-sm blue" style="background: #ecfccb; color: #4d7c0f;"><i data-lucide="link"></i></div>
-                            <div>
-                                <h3>Payment links</h3>
-                                <p>A permanent address that pays out to the customer's bank. Customers see "Coming soon" until this is on.</p>
+                            <div class="settings-field-group">
+                                <div class="settings-label-row">
+                                    <label for="paj-fee-input" class="settings-field-label">PAJ fee (%)</label>
+                                    <span class="settings-range-badge">0.00% – 10.00%</span>
+                                </div>
+                                <div class="cfg-input-group">
+                                    <input type="number" id="paj-fee-input" placeholder="0.5" step="0.01" min="0" max="10">
+                                    <span class="cfg-affix">%</span>
+                                </div>
+                                <p class="settings-field-hint">Charged on PAJ orders. PAJ credits it to your PAJ balance in USDC.</p>
+                            </div>
+
+                            <div class="settings-field-group">
+                                <div class="settings-label-row">
+                                    <label for="paj-margin-input" class="settings-field-label">PAJ rate margin (₦)</label>
+                                </div>
+                                <div class="cfg-input-group">
+                                    <input type="number" id="paj-margin-input" placeholder="0.0" step="0.5">
+                                    <span class="cfg-affix">₦</span>
+                                </div>
+                                <p class="settings-field-hint">Naira added to PAJ's buy rate and taken off its sell rate. 0 uses PAJ's rate as it is.</p>
                             </div>
                         </div>
-                    </div>
 
-                    <label class="cfg-toggle-card">
-                        <div class="cfg-toggle-info">
-                            <span class="cfg-toggle-title">Offer payment links</span>
-                            <span class="cfg-toggle-sub" id="paylinks-admin-sub">Off: customers see "Coming soon".</span>
-                        </div>
-                        <div class="cfg-switch-wrap">
-                            <input type="checkbox" id="paylinks-admin-toggle" class="cfg-switch-input" onchange="setPayLinksEnabled(this)">
-                            <span class="cfg-switch-slider"></span>
-                        </div>
-                    </label>
-                    <div id="paylinks-admin-list" class="settings-field-group" style="font-size: 13px;"></div>
-                </div>
+                        <div>
+                            <div class="settings-section-title">Order limits</div>
 
-                <!-- Dedicated addresses -->
-                <div class="table-card settings-card">
-                    <div class="settings-card-header">
-                        <div class="settings-card-header-left">
-                            <div class="stat-icon-sm blue" style="background: #e0f2fe; color: #0369a1;"><i data-lucide="wallet"></i></div>
-                            <div>
-                                <h3>Dedicated addresses</h3>
-                                <p>Permanent USDT and USDC addresses, each tied for good to a customer's bank account. Customers see "Soon" until this is on.</p>
+                            <div class="settings-field-group">
+                                <div class="settings-label-row">
+                                    <label for="buy-max-input" class="settings-field-label">Largest buy (₦)</label>
+                                    <span class="settings-range-badge">₦1,000 – ₦10,000,000</span>
+                                </div>
+                                <div class="cfg-input-group">
+                                    <span class="cfg-affix is-prefix">₦</span>
+                                    <input type="number" id="buy-max-input" placeholder="1000000" min="1000" max="10000000" step="1000">
+                                    <span class="cfg-affix">NGN</span>
+                                </div>
+                                <p class="settings-field-hint">The most a customer can pay in naira for one buy.</p>
+                            </div>
+
+                            <div class="settings-field-group">
+                                <div class="settings-label-row">
+                                    <span class="settings-field-label">Sell size ($ of crypto)</span>
+                                </div>
+                                <div class="cfg-limits-row">
+                                    <div>
+                                        <span class="settings-sub-label">Minimum</span>
+                                        <div class="cfg-input-group">
+                                            <span class="cfg-affix is-prefix">$</span>
+                                            <input type="number" id="sell-min-input" placeholder="1" min="1" max="100000">
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <span class="settings-sub-label">Maximum</span>
+                                        <div class="cfg-input-group">
+                                            <span class="cfg-affix is-prefix">$</span>
+                                            <input type="number" id="sell-max-input" placeholder="10000" min="10" max="1000000">
+                                        </div>
+                                    </div>
+                                </div>
+                                <p class="settings-field-hint">Smallest and largest sell per order, in dollars of crypto.</p>
                             </div>
                         </div>
-                    </div>
 
-                    <label class="cfg-toggle-card">
-                        <div class="cfg-toggle-info">
-                            <span class="cfg-toggle-title">Offer dedicated addresses</span>
-                            <span class="cfg-toggle-sub" id="dedicated-admin-sub">Off: customers see "Soon".</span>
-                        </div>
-                        <div class="cfg-switch-wrap">
-                            <input type="checkbox" id="dedicated-admin-toggle" class="cfg-switch-input" onchange="setDedicatedEnabled(this)">
-                            <span class="cfg-switch-slider"></span>
-                        </div>
-                    </label>
-                    <p id="dedicated-admin-hidden" style="display: none; font-size: 13px; color: var(--text-secondary); margin: 12px 0;"></p>
-                    <div id="dedicated-admin-list" class="settings-field-group" style="font-size: 13px;"></div>
-                </div>
-
-                <!-- Telegram Alerts -->
-                <div class="table-card settings-card">
-                    <div class="settings-card-header">
-                        <div class="settings-card-header-left">
-                            <div class="stat-icon-sm blue" style="background: #e0f2fe; color: #0284c7;"><i data-lucide="send"></i></div>
-                            <div>
-                                <h3>Telegram alerts</h3>
-                                <p>A message in Telegram whenever an order completes</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <label class="cfg-toggle-card">
-                        <div class="cfg-toggle-info">
-                            <span class="cfg-toggle-title">Send alerts</span>
-                            <span class="cfg-toggle-sub">Turn off to pause alerts without losing the details below</span>
-                        </div>
-                        <div class="cfg-switch-wrap">
-                            <input type="checkbox" id="telegram-alerts-toggle" class="cfg-switch-input">
-                            <span class="cfg-switch-slider"></span>
-                        </div>
-                    </label>
-
-                    <div class="settings-field-group">
-                        <label for="telegram-bot-token" class="settings-field-label">Bot token</label>
-                        <div class="cfg-input-group">
-                            <input type="password" id="telegram-bot-token" placeholder="From @BotFather" autocomplete="off">
-                        </div>
-                        <p class="settings-field-hint">Create a bot with @BotFather in Telegram and paste its token.</p>
-                    </div>
-
-                    <div class="settings-field-group">
-                        <label for="telegram-chat-id" class="settings-field-label">Chat or group ID</label>
-                        <div class="cfg-input-group">
-                            <input type="text" id="telegram-chat-id" placeholder="e.g. 12345678 or -100123456789">
-                        </div>
-                        <p class="settings-field-hint">Where alerts go: your user ID, or a group or channel ID (starts with -100).</p>
-                    </div>
-
-                    <div class="cfg-btn-row">
-                        <button class="btn-primary" onclick="saveTelegramSettings()" style="flex: 1;">Save alerts</button>
-                        <button class="btn-outline cfg-test-btn" onclick="testTelegramAlert()">
-                            <i data-lucide="bell"></i>
-                            <span>Send a test</span>
+                        <div id="settings-message" class="hidden" style="padding: 12px 14px; border-radius: 10px; font-size: 13px; font-weight: 500;"></div>
+                        <button class="btn-primary settings-btn-save" id="btn-save-settings" onclick="saveSettings()">
+                            <i data-lucide="save"></i>
+                            <span>Save fees and limits</span>
                         </button>
                     </div>
-                    <div id="telegram-message" class="hidden" style="margin-top: 14px; padding: 10px 12px; border-radius: 10px; font-size: 12px; font-weight: 500;"></div>
+
+                    <div class="set-stack">
+                        <div class="table-card settings-card">
+                            <div class="settings-card-header">
+                                <div class="settings-card-header-left">
+                                    <div class="stat-icon-sm green"><i data-lucide="wallet-2"></i></div>
+                                    <div>
+                                        <h3>Withdraw Switch fees</h3>
+                                        <p>Sends the Switch fees still held for you to your approved wallet. PAJ fees aren't included.</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="cfg-treasury-panel">
+                                <div class="cfg-treasury-top">
+                                    <button id="btn-withdraw-otp" onclick="requestWithdrawOTP()" title="Request OTP for withdrawal" class="btn-primary cfg-withdraw-trigger">
+                                        <i data-lucide="arrow-up-right"></i>
+                                        <span>Withdraw to wallet</span>
+                                    </button>
+                                    <div class="cfg-recipient-wrap">
+                                        <span class="cfg-recipient-label">Goes to:</span>
+                                        <code id="withdraw-recipient-display" class="sol-recipient-badge">—</code>
+                                    </div>
+                                </div>
+
+                                <div id="withdraw-security-banner" class="hidden cfg-alert-banner is-danger">
+                                    Withdrawals are blocked: this wallet isn't in WITHDRAWAL_ALLOWED_RECIPIENTS in the server's .env.
+                                </div>
+
+                                <div id="withdraw-otp-section" class="hidden cfg-otp-drawer">
+                                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+                                        <i data-lucide="mail" style="width: 18px; height: 18px; color: #a16207;"></i>
+                                        <span style="font-size: 13px; font-weight: 700; color: #854d0e;">Enter the code</span>
+                                    </div>
+                                    <p style="font-size: 12.5px; color: #a16207; margin-bottom: 14px;">We emailed a 6-digit code to the admin email. It expires in 5 minutes.</p>
+                                    <div class="cfg-withdraw-otp-row">
+                                        <input type="text" id="withdraw-otp-input" placeholder="000000" maxlength="10" class="paj-digit-input" style="max-width: 200px;">
+                                        <button class="btn-primary" id="btn-withdraw-confirm" onclick="confirmWithdrawal()" style="width: auto; padding: 0 20px;">Withdraw</button>
+                                        <button onclick="cancelWithdrawal()" class="btn-secondary" style="width: auto; padding: 0 16px;">Cancel</button>
+                                    </div>
+                                    <p id="withdraw-otp-status" style="font-size: 12px; margin-top: 10px; font-weight: 600;"></p>
+                                </div>
+
+                                <p class="cfg-whitelist-notice">
+                                    To change the wallet, edit <code>DEVELOPER_RECIPIENT</code> in the server's <code>.env</code>.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="cfg-note-box">
+                            <i data-lucide="info" class="ico-sm"></i>
+                            <span>HostFi has its own fee and timers on the <a href="#" onclick="switchSection('hostfi'); return false;">HostFi</a> page. Which coins and countries are offered is set on <a href="#" onclick="switchSection('coins'); return false;">Coins &amp; countries</a>.</span>
+                        </div>
+                    </div>
                 </div>
+            </div>
 
-                <!-- Email & SMTP Delivery Settings -->
-                <div class="table-card settings-card">
-                    <div class="settings-card-header">
-                        <div class="settings-card-header-left">
-                            <div class="stat-icon-sm blue"><i data-lucide="mail"></i></div>
-                            <div>
-                                <h3>Email sending</h3>
-                                <p>Receipts, sign-in codes and order updates. Mailhive is used first, SMTP if it fails.</p>
+            <!-- ── Products ── -->
+            <div class="set-panel" data-set-panel="products" role="tabpanel">
+                <div class="set-stack">
+                    <div class="table-card settings-card">
+                        <div class="settings-card-header">
+                            <div class="settings-card-header-left">
+                                <div class="stat-icon-sm" style="background: #ecfccb; color: #4d7c0f;"><i data-lucide="link"></i></div>
+                                <div>
+                                    <h3>Payment links</h3>
+                                    <p>A page at ramp.usevelcro.com/pay/name with a permanent Solana address that pays out to the customer's bank.</p>
+                                </div>
                             </div>
                         </div>
+
+                        <label class="cfg-toggle-card">
+                            <div class="cfg-toggle-info">
+                                <span class="cfg-toggle-title">Offer payment links</span>
+                                <span class="cfg-toggle-sub" id="paylinks-admin-sub">Off: customers see "Coming soon".</span>
+                            </div>
+                            <div class="cfg-switch-wrap">
+                                <input type="checkbox" id="paylinks-admin-toggle" class="cfg-switch-input" onchange="setPayLinksEnabled(this)">
+                                <span class="cfg-switch-slider"></span>
+                            </div>
+                        </label>
+                        <div id="paylinks-admin-list" class="set-table-wrap"></div>
                     </div>
 
-                    <div class="cfg-row-2">
+                    <div class="table-card settings-card">
+                        <div class="settings-card-header">
+                            <div class="settings-card-header-left">
+                                <div class="stat-icon-sm" style="background: #e0f2fe; color: #0369a1;"><i data-lucide="wallet"></i></div>
+                                <div>
+                                    <h3>Dedicated addresses</h3>
+                                    <p>Permanent USDT and USDC addresses, each tied for good to a customer's bank account. Customers see "Soon" until this is on.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <label class="cfg-toggle-card">
+                            <div class="cfg-toggle-info">
+                                <span class="cfg-toggle-title">Offer dedicated addresses</span>
+                                <span class="cfg-toggle-sub" id="dedicated-admin-sub">Off: customers see "Soon".</span>
+                            </div>
+                            <div class="cfg-switch-wrap">
+                                <input type="checkbox" id="dedicated-admin-toggle" class="cfg-switch-input" onchange="setDedicatedEnabled(this)">
+                                <span class="cfg-switch-slider"></span>
+                            </div>
+                        </label>
+                        <p id="dedicated-admin-hidden" class="set-inline-note" style="display: none;"></p>
+                        <div id="dedicated-admin-list" class="set-table-wrap"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Alerts & email ── -->
+            <div class="set-panel" data-set-panel="alerts" role="tabpanel">
+                <div class="set-cols">
+                    <div class="table-card settings-card">
+                        <div class="settings-card-header">
+                            <div class="settings-card-header-left">
+                                <div class="stat-icon-sm blue"><i data-lucide="mail"></i></div>
+                                <div>
+                                    <h3>Email sending</h3>
+                                    <p>Receipts, sign-in codes and order updates. Mailhive is used first, SMTP if it fails.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="cfg-row-2">
+                            <div class="settings-field-group">
+                                <label for="smtp-host" class="settings-field-label">SMTP host</label>
+                                <div class="cfg-input-group">
+                                    <input type="text" id="smtp-host" placeholder="mail.usevelcro.com">
+                                </div>
+                            </div>
+                            <div class="settings-field-group">
+                                <label for="smtp-port" class="settings-field-label">SMTP port</label>
+                                <div class="cfg-input-group">
+                                    <input type="number" id="smtp-port" placeholder="587">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="cfg-row-2">
+                            <div class="settings-field-group">
+                                <label for="smtp-from" class="settings-field-label">Send from</label>
+                                <div class="cfg-input-group">
+                                    <input type="text" id="smtp-from" placeholder="noreply@usevelcro.com">
+                                </div>
+                            </div>
+                            <div class="settings-field-group">
+                                <label for="smtp-user" class="settings-field-label">SMTP username</label>
+                                <div class="cfg-input-group">
+                                    <input type="text" id="smtp-user" placeholder="user@usevelcro.com">
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="settings-field-group">
-                            <label for="smtp-host" class="settings-field-label">SMTP host</label>
+                            <label for="smtp-pass" class="settings-field-label">SMTP password</label>
                             <div class="cfg-input-group">
-                                <input type="text" id="smtp-host" placeholder="mail.usevelcro.com">
+                                <input type="password" id="smtp-pass" placeholder="••••••••">
                             </div>
                         </div>
+
                         <div class="settings-field-group">
-                            <label for="smtp-port" class="settings-field-label">SMTP port</label>
+                            <div class="settings-label-row">
+                                <label for="mailhive-api-key" class="settings-field-label">Mailhive API key</label>
+                                <span class="settings-range-badge">Optional</span>
+                            </div>
                             <div class="cfg-input-group">
-                                <input type="number" id="smtp-port" placeholder="587">
+                                <input type="password" id="mailhive-api-key" placeholder="mhs_…" autocomplete="off">
+                            </div>
+                            <p id="mailhive-key-note" style="display: none; color: var(--text-secondary); font-size: 12px; margin-top: 6px;">Using the key from the server .env file (MAILHIVE_API_KEY). A key saved here is only used when .env has none.</p>
+                        </div>
+
+                        <button class="btn-primary" onclick="saveEmailSettings()" style="width: 100%;">Save email settings</button>
+
+                        <div class="cfg-test-drawer">
+                            <label for="test-email-target" class="settings-field-label">Send a test email to</label>
+                            <div class="cfg-test-row">
+                                <div class="cfg-input-group" style="flex: 1;">
+                                    <span class="cfg-affix is-prefix"><i data-lucide="mail" class="ico-sm"></i></span>
+                                    <input type="email" id="test-email-target" placeholder="you@example.com">
+                                </div>
+                                <button class="btn-outline cfg-test-btn" onclick="sendTestEmail()" id="btn-test-email">
+                                    <i data-lucide="send"></i>
+                                    <span>Send test</span>
+                                </button>
                             </div>
                         </div>
+                        <div id="email-settings-message" class="hidden" style="padding: 10px 12px; border-radius: 10px; font-size: 12px; font-weight: 500;"></div>
                     </div>
 
-                    <div class="cfg-row-2">
+                    <div class="table-card settings-card">
+                        <div class="settings-card-header">
+                            <div class="settings-card-header-left">
+                                <div class="stat-icon-sm blue" style="background: #e0f2fe; color: #0284c7;"><i data-lucide="send"></i></div>
+                                <div>
+                                    <h3>Telegram alerts</h3>
+                                    <p>A message in Telegram whenever an order completes</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <label class="cfg-toggle-card">
+                            <div class="cfg-toggle-info">
+                                <span class="cfg-toggle-title">Send alerts</span>
+                                <span class="cfg-toggle-sub">Turn off to pause alerts without losing the details below</span>
+                            </div>
+                            <div class="cfg-switch-wrap">
+                                <input type="checkbox" id="telegram-alerts-toggle" class="cfg-switch-input">
+                                <span class="cfg-switch-slider"></span>
+                            </div>
+                        </label>
+
                         <div class="settings-field-group">
-                            <label for="smtp-from" class="settings-field-label">Send from</label>
+                            <label for="telegram-bot-token" class="settings-field-label">Bot token</label>
                             <div class="cfg-input-group">
-                                <input type="text" id="smtp-from" placeholder="noreply@usevelcro.com">
+                                <input type="password" id="telegram-bot-token" placeholder="From @BotFather" autocomplete="off">
                             </div>
+                            <p class="settings-field-hint">Create a bot with @BotFather in Telegram and paste its token.</p>
                         </div>
+
                         <div class="settings-field-group">
-                            <label for="smtp-user" class="settings-field-label">SMTP username</label>
+                            <label for="telegram-chat-id" class="settings-field-label">Chat or group ID</label>
                             <div class="cfg-input-group">
-                                <input type="text" id="smtp-user" placeholder="user@usevelcro.com">
+                                <input type="text" id="telegram-chat-id" placeholder="e.g. 12345678 or -100123456789">
+                            </div>
+                            <p class="settings-field-hint">Where alerts go: your user ID, or a group or channel ID (starts with -100).</p>
+                        </div>
+
+                        <div class="cfg-btn-row">
+                            <button class="btn-primary" onclick="saveTelegramSettings()" style="flex: 1;">Save alerts</button>
+                            <button class="btn-outline cfg-test-btn" onclick="testTelegramAlert()">
+                                <i data-lucide="bell"></i>
+                                <span>Send a test</span>
+                            </button>
+                        </div>
+                        <div id="telegram-message" class="hidden" style="padding: 10px 12px; border-radius: 10px; font-size: 12px; font-weight: 500;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Providers ── -->
+            <div class="set-panel" data-set-panel="providers" role="tabpanel">
+                <div class="set-cols">
+                    <div class="table-card settings-card">
+                        <div class="settings-card-header">
+                            <div class="settings-card-header-left">
+                                <div class="stat-icon-sm navy"><i data-lucide="shield-check"></i></div>
+                                <div>
+                                    <h3>PAJ session</h3>
+                                    <p>PAJ orders need a signed-in session. Sign in again when it expires.</p>
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                    <div class="settings-field-group">
-                        <label for="smtp-pass" class="settings-field-label">SMTP password</label>
-                        <div class="cfg-input-group">
-                            <input type="password" id="smtp-pass" placeholder="••••••••">
-                        </div>
-                    </div>
-
-                    <div class="settings-field-group">
-                        <div class="settings-label-row">
-                            <label for="mailhive-api-key" class="settings-field-label">Mailhive API key</label>
-                            <span class="settings-range-badge">Optional</span>
-                        </div>
-                        <div class="cfg-input-group">
-                            <input type="password" id="mailhive-api-key" placeholder="mhs_…" autocomplete="off">
-                        </div>
-                        <p id="mailhive-key-note" style="display: none; color: var(--text-secondary); font-size: 12px; margin-top: 6px;">Using the key from the server .env file (MAILHIVE_API_KEY). A key saved here is only used when .env has none.</p>
-                    </div>
-
-                    <button class="btn-primary" onclick="saveEmailSettings()" style="width: 100%;">Save email settings</button>
-
-                    <div class="cfg-test-drawer">
-                        <label for="test-email-target" class="settings-field-label">Send a test email to</label>
-                        <div class="cfg-test-row">
-                            <div class="cfg-input-group" style="flex: 1;">
-                                <span class="cfg-affix is-prefix"><i data-lucide="mail" class="ico-sm"></i></span>
-                                <input type="email" id="test-email-target" placeholder="you@example.com">
+                        <div id="paj-session-status" class="paj-status-card">
+                            <div id="paj-status-icon" class="paj-status-icon">
+                                <i data-lucide="loader" style="width: 20px; height: 20px; color: #94a3b8;"></i>
                             </div>
-                            <button class="btn-outline cfg-test-btn" onclick="sendTestEmail()" id="btn-test-email">
-                                <i data-lucide="send"></i>
-                                <span>Send test</span>
+                            <div class="paj-status-content">
+                                <p id="paj-status-title" class="paj-status-title">Checking session...</p>
+                                <p id="paj-status-sub" class="paj-status-sub">Please wait</p>
+                            </div>
+                        </div>
+
+                        <div class="settings-field-group">
+                            <label for="paj-email-input" class="settings-field-label">PAJ account email</label>
+                            <div class="paj-email-row">
+                                <div class="cfg-input-group" style="flex: 1;">
+                                    <span class="cfg-affix is-prefix"><i data-lucide="mail" class="ico-sm"></i></span>
+                                    <input type="email" id="paj-email-input" placeholder="your@email.com">
+                                </div>
+                                <button class="btn-primary paj-save-btn" id="paj-save-email-btn" onclick="savePajEmail()">Save</button>
+                            </div>
+                            <p class="settings-field-hint">PAJ sends the sign-in code here.</p>
+                        </div>
+
+                        <div id="paj-message" class="hidden" style="padding: 12px 14px; border-radius: 10px; font-size: 13px; font-weight: 500; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;"></div>
+
+                        <div id="paj-otp-section" class="hidden paj-otp-card">
+                            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+                                <i data-lucide="key-round" style="width: 16px; height: 16px; color: #a16207;"></i>
+                                <span style="font-size: 12px; font-weight: 700; color: #854d0e;">Enter the code</span>
+                            </div>
+                            <p style="font-size: 12px; color: #a16207; margin-bottom: 12px;">PAJ emailed you a 4-digit code.</p>
+                            <div class="paj-otp-row">
+                                <input type="text" id="paj-otp-input" placeholder="0000" maxlength="4" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 4)" class="paj-digit-input">
+                                <button class="btn-primary paj-verify-btn" id="paj-verify-btn" onclick="verifyPajOtp()">Verify</button>
+                            </div>
+                        </div>
+
+                        <div class="cfg-btn-row">
+                            <button class="btn-primary" id="paj-initiate-btn" onclick="initiatePajSession()" style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                                <i data-lucide="send" style="width: 16px; height: 16px;"></i>
+                                <span>Sign in to PAJ</span>
+                            </button>
+                            <button class="refresh-btn cfg-icon-btn" onclick="fetchPajSession()" title="Refresh" aria-label="Check the PAJ session again">
+                                <i data-lucide="rotate-cw"></i>
                             </button>
                         </div>
                     </div>
-                    <div id="email-settings-message" class="hidden" style="margin-top: 14px; padding: 10px 12px; border-radius: 10px; font-size: 12px; font-weight: 500;"></div>
-                </div>
 
-                <!-- PAJ Integration -->
+                    <div class="table-card settings-card">
+                        <div class="settings-card-header">
+                            <div class="settings-card-header-left">
+                                <div class="stat-icon-sm navy"><i data-lucide="plug"></i></div>
+                                <div>
+                                    <h3>Other providers</h3>
+                                    <p>The rest of each provider's settings live on its own page</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="set-links">
+                            <a href="#" class="set-link" onclick="switchSection('hostfi'); return false;">
+                                <i data-lucide="bitcoin"></i>
+                                <span><b>HostFi</b>Fee, timers, ready addresses, deposits and buys</span>
+                                <i data-lucide="chevron-right" class="set-link-go"></i>
+                            </a>
+                            <a href="#" class="set-link" onclick="switchSection('coins'); return false;">
+                                <i data-lucide="toggle-right"></i>
+                                <span><b>Coins &amp; countries</b>Which coins each provider offers, and where</span>
+                                <i data-lucide="chevron-right" class="set-link-go"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Security ── -->
+            <div class="set-panel" data-set-panel="security" role="tabpanel">
+                <div class="table-card settings-card" id="blocklist-card">
+                    <div class="settings-card-header">
+                        <div class="settings-card-header-left">
+                            <div class="stat-icon-sm red"><i data-lucide="shield-ban"></i></div>
+                            <div>
+                                <h3>Blocked customers</h3>
+                                <p>Anything listed here can't place orders, sign up as a merchant, or get a sign-in code. One per line. Blocked attempts show in the Audit log.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="blocklist-grid">
+                        <label class="field">
+                            <span>Emails</span>
+                            <textarea id="block-emails" rows="5" placeholder="scammer@gmail.com"></textarea>
+                        </label>
+                        <label class="field">
+                            <span>Email domains</span>
+                            <textarea id="block-domains" rows="5" placeholder="tempinbox.xyz"></textarea>
+                        </label>
+                        <label class="field">
+                            <span>Wallets</span>
+                            <textarea id="block-wallets" rows="5" placeholder="Wallet address that receives crypto"></textarea>
+                        </label>
+                        <label class="field">
+                            <span>Bank account numbers</span>
+                            <textarea id="block-accounts" rows="5" placeholder="0123456789"></textarea>
+                        </label>
+                    </div>
+                    <p class="settings-field-hint" style="margin: 0;">Blocked automatically, no list needed: 10,000+ temporary-email services (the list updates weekly), new ones detected by their mail servers, domains that can't receive mail, and Velcro's own addresses. To block from an order, open it and use "Block this customer".</p>
+                    <div><button class="btn-primary" id="btn-save-blocklist" onclick="saveBlocklist()" style="width: auto; padding: 12px 22px;">Save blocked list</button></div>
+                </div>
+            </div>
+
+            <!-- ── Repairs ── -->
+            <div class="set-panel" data-set-panel="repairs" role="tabpanel">
                 <div class="table-card settings-card">
                     <div class="settings-card-header">
                         <div class="settings-card-header-left">
-                            <div class="stat-icon-sm navy"><i data-lucide="shield-check"></i></div>
+                            <div class="stat-icon-sm amber"><i data-lucide="wrench"></i></div>
                             <div>
-                                <h3>PAJ session</h3>
-                                <p>PAJ orders need a signed-in session. Sign in again when it expires.</p>
+                                <h3>Repair tools</h3>
+                                <p>One-off fixes for old data. Each is safe to run more than once.</p>
                             </div>
                         </div>
                     </div>
-
-                    <!-- Status Indicator -->
-                    <div id="paj-session-status" class="paj-status-card">
-                        <div id="paj-status-icon" class="paj-status-icon">
-                            <i data-lucide="loader" style="width: 20px; height: 20px; color: #94a3b8;"></i>
-                        </div>
-                        <div class="paj-status-content">
-                            <p id="paj-status-title" class="paj-status-title">Checking session...</p>
-                            <p id="paj-status-sub" class="paj-status-sub">Please wait</p>
-                        </div>
-                    </div>
-
-                    <!-- Email -->
-                    <div class="settings-field-group">
-                        <label for="paj-email-input" class="settings-field-label">PAJ account email</label>
-                        <div class="paj-email-row">
-                            <div class="cfg-input-group" style="flex: 1;">
-                                <span class="cfg-affix is-prefix"><i data-lucide="mail" class="ico-sm"></i></span>
-                                <input type="email" id="paj-email-input" placeholder="your@email.com">
+                    <div class="cfg-maint-grid">
+                        <div class="cfg-maint-tile">
+                            <div class="cfg-maint-tile-head">
+                                <div class="cfg-maint-icon is-purple"><i data-lucide="tag"></i></div>
+                                <span class="cfg-maint-title">Tag old PAJ orders</span>
                             </div>
-                            <button class="btn-primary paj-save-btn" id="paj-save-email-btn" onclick="savePajEmail()">Save</button>
+                            <p class="cfg-maint-desc">Marks old PAJ orders that were saved as Switch (<code>BANK</code>) as PAJ.</p>
+                            <button class="btn-secondary cfg-maint-btn" onclick="fixPajChannels()" id="fix-paj-btn">Run</button>
+                            <p id="fix-paj-status" style="font-size: 12px; margin-top: 8px; display: none;"></p>
                         </div>
-                        <p class="settings-field-hint">PAJ sends the sign-in code here.</p>
-                    </div>
-
-                    <!-- Inline Message -->
-                    <div id="paj-message" class="hidden" style="margin-bottom: 16px; padding: 12px 14px; border-radius: 10px; font-size: 13px; font-weight: 500; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;"></div>
-
-                    <!-- OTP Section -->
-                    <div id="paj-otp-section" class="hidden paj-otp-card">
-                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
-                            <i data-lucide="key-round" style="width: 16px; height: 16px; color: #a16207;"></i>
-                            <span style="font-size: 12px; font-weight: 700; color: #854d0e;">Enter the code</span>
+                        <div class="cfg-maint-tile">
+                            <div class="cfg-maint-tile-head">
+                                <div class="cfg-maint-icon is-amber"><i data-lucide="tags"></i></div>
+                                <span class="cfg-maint-title">Fix old PAJ statuses</span>
+                            </div>
+                            <p class="cfg-maint-desc">Turns PAJ's own words (INIT, PAID) into ours (Awaiting deposit, Detected).</p>
+                            <button class="btn-secondary cfg-maint-btn" onclick="fixPajStatuses()" id="fix-paj-status-btn">Run</button>
+                            <p id="fix-paj-status-result" style="font-size: 12px; margin-top: 8px; display: none;"></p>
                         </div>
-                        <p style="font-size: 12px; color: #a16207; margin-bottom: 12px;">PAJ emailed you a 4-digit code.</p>
-                        <div class="paj-otp-row">
-                            <input type="text" id="paj-otp-input" placeholder="0000" maxlength="4" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 4)" class="paj-digit-input">
-                            <button class="btn-primary paj-verify-btn" id="paj-verify-btn" onclick="verifyPajOtp()">Verify</button>
+                        <div class="cfg-maint-tile">
+                            <div class="cfg-maint-tile-head">
+                                <div class="cfg-maint-icon is-blue"><i data-lucide="wallet"></i></div>
+                                <span class="cfg-maint-title">Fill in missing wallets</span>
+                            </div>
+                            <p class="cfg-maint-desc">Copies the customer's wallet onto older orders that only had it inside the provider's details, so they show up under that customer.</p>
+                            <button class="btn-secondary cfg-maint-btn" onclick="runFixWalletAddresses()" id="btn-fix-wallets">Run</button>
                         </div>
-                    </div>
-
-                    <!-- Action Buttons -->
-                    <div class="cfg-btn-row">
-                        <button class="btn-primary" id="paj-initiate-btn" onclick="initiatePajSession()" style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;">
-                            <i data-lucide="send" style="width: 16px; height: 16px;"></i>
-                            <span>Sign in to PAJ</span>
-                        </button>
-                        <button class="refresh-btn cfg-icon-btn" onclick="fetchPajSession()" title="Refresh">
-                            <i data-lucide="rotate-cw"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Blocked customers -->
-            <div class="table-card settings-card" style="margin-top: 24px;" id="blocklist-card">
-                <div class="settings-card-header">
-                    <div class="settings-card-header-left">
-                        <div class="stat-icon-sm red"><i data-lucide="shield-ban"></i></div>
-                        <div>
-                            <h3>Blocked customers</h3>
-                            <p>Anything listed here can't place orders, sign up as a merchant, or get a sign-in code. One per line. Blocked attempts show in the Audit log.</p>
+                        <div class="cfg-maint-tile">
+                            <div class="cfg-maint-tile-head">
+                                <div class="cfg-maint-icon is-red"><i data-lucide="user-x"></i></div>
+                                <span class="cfg-maint-title">Remove spam sign-ups</span>
+                            </div>
+                            <p class="cfg-maint-desc">Deletes merchants, store customers and referrers with an email at one spam domain (like <code>fldubai.com</code>), and their unpaid orders. Completed orders are kept. Common providers such as Gmail are refused.</p>
+                            <button class="btn-secondary cfg-maint-btn" onclick="cleanSpamAccounts()" id="clean-spam-btn" style="border-color: rgba(239, 68, 68, 0.4); color: #ef4444;">Remove…</button>
+                            <p id="clean-spam-status" style="font-size: 12px; margin-top: 8px; display: none;"></p>
                         </div>
-                    </div>
-                </div>
-                <div class="blocklist-grid">
-                    <label class="field">
-                        <span>Emails</span>
-                        <textarea id="block-emails" rows="5" placeholder="scammer@gmail.com"></textarea>
-                    </label>
-                    <label class="field">
-                        <span>Email domains</span>
-                        <textarea id="block-domains" rows="5" placeholder="tempinbox.xyz"></textarea>
-                    </label>
-                    <label class="field">
-                        <span>Wallets</span>
-                        <textarea id="block-wallets" rows="5" placeholder="Wallet address that receives crypto"></textarea>
-                    </label>
-                    <label class="field">
-                        <span>Bank account numbers</span>
-                        <textarea id="block-accounts" rows="5" placeholder="0123456789"></textarea>
-                    </label>
-                </div>
-                <p class="settings-field-hint" style="margin: 10px 0 14px;">Blocked automatically, no list needed: 10,000+ temporary-email services (the list updates weekly), new ones detected by their mail servers, domains that can't receive mail, and Velcro's own addresses. To block from an order, open it and use "Block this customer".</p>
-                <button class="btn-primary" id="btn-save-blocklist" onclick="saveBlocklist()" style="width: auto; padding: 12px 22px;">Save blocked list</button>
-            </div>
-
-            <!-- Financial Withdrawal -->
-            <div class="table-card settings-card" style="margin-top: 24px;">
-                <div class="settings-card-header">
-                    <div class="settings-card-header-left">
-                        <div class="stat-icon-sm green"><i data-lucide="wallet-2"></i></div>
-                        <div>
-                            <h3>Withdraw Switch fees</h3>
-                            <p>Sends the Switch fees still held for you to your approved wallet. PAJ fees aren't included.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="cfg-treasury-panel">
-                    <div class="cfg-treasury-top">
-                        <button id="btn-withdraw-otp" onclick="requestWithdrawOTP()" title="Request OTP for withdrawal" class="btn-primary cfg-withdraw-trigger">
-                            <i data-lucide="arrow-up-right"></i>
-                            <span>Withdraw to wallet</span>
-                        </button>
-                        <div class="cfg-recipient-wrap">
-                            <span class="cfg-recipient-label">Goes to:</span>
-                            <code id="withdraw-recipient-display" class="sol-recipient-badge">—</code>
-                        </div>
-                    </div>
-
-                    <div id="withdraw-security-banner" class="hidden cfg-alert-banner is-danger">
-                        Withdrawals are blocked: this wallet isn't in WITHDRAWAL_ALLOWED_RECIPIENTS in the server's .env.
-                    </div>
-
-                    <!-- OTP Section -->
-                    <div id="withdraw-otp-section" class="hidden cfg-otp-drawer">
-                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
-                            <i data-lucide="mail" style="width: 18px; height: 18px; color: #a16207;"></i>
-                            <span style="font-size: 13px; font-weight: 700; color: #854d0e;">Enter the code</span>
-                        </div>
-                        <p style="font-size: 12.5px; color: #a16207; margin-bottom: 14px;">We emailed a 6-digit code to the admin email. It expires in 5 minutes.</p>
-                        <div class="cfg-withdraw-otp-row">
-                            <input type="text" id="withdraw-otp-input" placeholder="000000" maxlength="10" class="paj-digit-input" style="max-width: 200px;">
-                            <button class="btn-primary" id="btn-withdraw-confirm" onclick="confirmWithdrawal()" style="width: auto; padding: 0 20px;">Withdraw</button>
-                            <button onclick="cancelWithdrawal()" class="btn-secondary" style="width: auto; padding: 0 16px;">Cancel</button>
-                        </div>
-                        <p id="withdraw-otp-status" style="font-size: 12px; margin-top: 10px; font-weight: 600;"></p>
-                    </div>
-
-                    <p class="cfg-whitelist-notice">
-                        To change the wallet, edit <code>DEVELOPER_RECIPIENT</code> in the server's <code>.env</code>.
-                    </p>
-                </div>
-            </div>
-
-            <!-- System Maintenance -->
-            <div class="table-card settings-card" style="margin-top: 24px;">
-                <div class="settings-card-header">
-                    <div class="settings-card-header-left">
-                        <div class="stat-icon-sm amber"><i data-lucide="wrench"></i></div>
-                        <div>
-                            <h3>Repair tools</h3>
-                            <p>One-off fixes for old data. Each is safe to run more than once.</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="cfg-maint-grid">
-                    <div class="cfg-maint-tile">
-                        <div class="cfg-maint-tile-head">
-                            <div class="cfg-maint-icon is-purple"><i data-lucide="tag"></i></div>
-                            <span class="cfg-maint-title">Tag old PAJ orders</span>
-                        </div>
-                        <p class="cfg-maint-desc">Marks old PAJ orders that were saved as Switch (<code>BANK</code>) as PAJ.</p>
-                        <button class="btn-secondary cfg-maint-btn" onclick="fixPajChannels()" id="fix-paj-btn">Run</button>
-                        <p id="fix-paj-status" style="font-size: 12px; margin-top: 8px; display: none;"></p>
-                    </div>
-                    <div class="cfg-maint-tile">
-                        <div class="cfg-maint-tile-head">
-                            <div class="cfg-maint-icon is-amber"><i data-lucide="tags"></i></div>
-                            <span class="cfg-maint-title">Fix old PAJ statuses</span>
-                        </div>
-                        <p class="cfg-maint-desc">Turns PAJ's own words (INIT, PAID) into ours (Awaiting deposit, Detected).</p>
-                        <button class="btn-secondary cfg-maint-btn" onclick="fixPajStatuses()" id="fix-paj-status-btn">Run</button>
-                        <p id="fix-paj-status-result" style="font-size: 12px; margin-top: 8px; display: none;"></p>
-                    </div>
-                    <div class="cfg-maint-tile">
-                        <div class="cfg-maint-tile-head">
-                            <div class="cfg-maint-icon is-blue"><i data-lucide="wallet"></i></div>
-                            <span class="cfg-maint-title">Fill in missing wallets</span>
-                        </div>
-                        <p class="cfg-maint-desc">Copies the customer's wallet onto older orders that only had it inside the provider's details, so they show up under that customer.</p>
-                        <button class="btn-secondary cfg-maint-btn" onclick="runFixWalletAddresses()" id="btn-fix-wallets">Run</button>
-                    </div>
-                    <div class="cfg-maint-tile">
-                        <div class="cfg-maint-tile-head">
-                            <div class="cfg-maint-icon is-red"><i data-lucide="user-x"></i></div>
-                            <span class="cfg-maint-title">Remove spam sign-ups</span>
-                        </div>
-                        <p class="cfg-maint-desc">Deletes merchants, store customers and referrers with an email at one spam domain (like <code>fldubai.com</code>), and their unpaid orders. Completed orders are kept. Common providers such as Gmail are refused.</p>
-                        <button class="btn-secondary cfg-maint-btn" onclick="cleanSpamAccounts()" id="clean-spam-btn" style="border-color: rgba(239, 68, 68, 0.4); color: #ef4444;">Remove…</button>
-                        <p id="clean-spam-status" style="font-size: 12px; margin-top: 8px; display: none;"></p>
                     </div>
                 </div>
             </div>
@@ -1515,7 +1553,7 @@
                             <label style="font-size: 12px; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 6px;">WHAT TO SCREEN</label>
                             <div class="radio-row">
                                 <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; color: var(--text-main);">
-                                    <input type="radio" name="aml_type" value="CRYPTO_WALLET" checked onchange="toggleAmlFields()"> Crypto Wallet
+                                    <input type="radio" name="aml_type" value="CRYPTO_WALLET" checked onchange="toggleAmlFields()"> Crypto wallet
                                 </label>
                                 <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; color: var(--text-main);">
                                     <input type="radio" name="aml_type" value="INDIVIDUAL" onchange="toggleAmlFields()"> Individual
@@ -1558,13 +1596,13 @@
                         </div>
 
                         <button class="btn-primary" onclick="runAmlLookup()" id="btn-run-aml" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;">
-                            <i data-lucide="search" style="width: 16px; height: 16px;"></i> Run AML Screening
+                            <i data-lucide="search" style="width: 16px; height: 16px;"></i> Run AML screening
                         </button>
                     </div>
 
                     <!-- AML Results Card -->
                     <div class="table-card" style="margin-bottom: 0;">
-                        <h3 style="font-size: 16px; font-weight: 700; color: var(--text-main); margin-bottom: 12px;">Screening Result</h3>
+                        <h3 style="font-size: 16px; font-weight: 700; color: var(--text-main); margin-bottom: 12px;">Screening result</h3>
                         <div id="aml-result-empty" style="text-align: center; padding: 40px 20px; color: var(--text-secondary);">
                             <i data-lucide="shield" style="width: 40px; height: 40px; margin: 0 auto 12px; opacity: 0.3;"></i>
                             <p style="font-size: 13px;">Enter screening details on the left and run screening to view compliance checks.</p>
@@ -2189,6 +2227,6 @@
         </div>
     </div>
 
-    <script src="admin.js?v=37"></script>
+    <script src="admin.js?v=38"></script>
 </body>
 </html>

@@ -347,7 +347,7 @@ async function fetchData() {
         });
         document.getElementById('stat-total-volume').innerText = isRateLimit ? 'Rate limit exceeded' : 'Server unreachable';
         document.getElementById('dash-updated').innerText = errMsg;
-        const retryBtn = `<button onclick="fetchData()" class="btn-primary" style="margin-top:10px;">Retry</button>`;
+        const retryBtn = `<button onclick="fetchData()" class="btn-primary" style="margin-top: 10px; width: auto; padding: 10px 22px;">Try again</button>`;
         document.getElementById('tx-summary-body').innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--failed);padding:20px;">${errMsg}<br>${retryBtn}</td></tr>`;
         document.getElementById('all-tx-body').innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--failed);padding:20px;">${errMsg}<br>${retryBtn}</td></tr>`;
     } finally {
@@ -2449,7 +2449,7 @@ async function fetchMailStatus() {
             const keyLines = (d.mailhive_lines_in_env || []).map(l => `<li>Line ${l.line}: <code>${escapeHtml(l.shape)}</code>${l.has_invisible_chars ? ' (has hidden characters, retype it)' : ''}</li>`).join('');
             detail.innerHTML = `
                 <h3 style="font-size: 15px; margin-bottom: 8px;">Why email isn't sending</h3>
-                <p class="muted-note" style="margin-bottom: 12px;">Add <code>MAILHIVE_API_KEY=mhs_…</code> to <code>php-backend/.env</code> on Hostinger, or save a key under Settings → Email sending.</p>
+                <p class="muted-note" style="margin-bottom: 12px;">Add <code>MAILHIVE_API_KEY=mhs_…</code> to <code>php-backend/.env</code> on Hostinger, or save a key under <a href="#" onclick="openSettingsTab('alerts'); return false;">Settings → Alerts &amp; email</a>.</p>
                 <dl class="kv-list">
                     <dt>.env file found</dt><dd>${yes(d.env_exists)}${d.env_modified ? ` · changed ${escapeHtml(d.env_modified)}` : ''}</dd>
                     <dt>Mailhive key</dt><dd>${keyLines ? `Found in .env but not loaded:<ul>${keyLines}</ul>` : 'Not set'}</dd>
@@ -2530,16 +2530,16 @@ async function sendTestCampaign(btn) {
 async function startCampaign(btn) {
     const fields = campaignFields();
     let countLabel = document.getElementById('camp-stat-all')?.innerText || 'all';
-    let targetLabel = 'All Subscribers';
+    let targetLabel = 'everyone';
     if (fields.audience_source === 'uploaded') {
-        targetLabel = 'Uploaded Contact List Only';
+        targetLabel = 'your uploaded list only';
         countLabel = document.getElementById('camp-stat-uploaded')?.innerText || countLabel;
     } else if (fields.audience_source === 'transactions') {
-        targetLabel = 'Platform Transactions Only';
+        targetLabel = 'customers who ordered only';
         countLabel = document.getElementById('camp-stat-tx')?.innerText || countLabel;
     }
 
-    if (!confirm(`Send "${fields.subject || '(no subject)'}" to ${targetLabel} (${countLabel} recipients)?\n\nThis cannot be undone once emails are dispatched. We recommend sending a test email first.`)) return;
+    if (!confirm(`Send "${fields.subject || '(no subject)'}" to ${targetLabel} (${countLabel} recipients)?\n\nOnce it's sent it can't be taken back. Send yourself a test first if you haven't.`)) return;
     btn.disabled = true;
     try {
         const data = await adminPost('/api/admin/campaigns', fields);
@@ -3402,27 +3402,27 @@ const countryEdits = {};
 
 // Switch's countries (SWITCH_COUNTRIES in php-backend/helpers.php). "Sell only" ones have no buying.
 const ADMIN_SUPPORTED_COUNTRIES = [
-    { code: 'NG', name: 'Nigeria', currency: 'NGN', flag: 'flags/ng.svg', channel: 'Bank Transfer' },
-    { code: 'GH', name: 'Ghana', currency: 'GHS', flag: 'flags/gh.svg', channel: 'Mobile Money' },
-    { code: 'KE', name: 'Kenya', currency: 'KES', flag: 'flags/ke.svg', channel: 'M-Pesa / Mobile Money' },
-    { code: 'TZ', name: 'Tanzania', currency: 'TZS', flag: 'flags/tz.svg', channel: 'Mobile Money' },
-    { code: 'UG', name: 'Uganda', currency: 'UGX', flag: 'flags/ug.svg', channel: 'Mobile Money' },
-    { code: 'RW', name: 'Rwanda', currency: 'RWF', flag: 'flags/rw.svg', channel: 'Mobile Money' },
-    { code: 'CI', name: 'Ivory Coast', currency: 'XOF', flag: 'flags/ci.svg', channel: 'Mobile Money' },
-    { code: 'SN', name: 'Senegal', currency: 'XOF', flag: 'flags/sn.svg', channel: 'Mobile Money' },
-    { code: 'BJ', name: 'Benin', currency: 'XOF', flag: 'flags/bj.svg', channel: 'Mobile Money' },
-    { code: 'ML', name: 'Mali', currency: 'XOF', flag: 'flags/ml.svg', channel: 'Mobile Money' },
-    { code: 'CM', name: 'Cameroon', currency: 'XAF', flag: 'flags/cm.svg', channel: 'Mobile Money' },
-    { code: 'CD', name: 'DR Congo', currency: 'CDF', flag: 'flags/cd.svg', channel: 'Mobile Money' },
-    { code: 'ZM', name: 'Zambia', currency: 'ZMW', flag: 'flags/zm.svg', channel: 'Mobile Money' },
-    { code: 'MW', name: 'Malawi', currency: 'MWK', flag: 'flags/mw.svg', channel: 'Mobile Money' },
-    { code: 'SL', name: 'Sierra Leone', currency: 'SLE', flag: 'flags/sl.svg', channel: 'Mobile Money' },
-    { code: 'LR', name: 'Liberia', currency: 'LRD', flag: 'flags/lr.svg', channel: 'Mobile Money' },
-    { code: 'GM', name: 'Gambia', currency: 'GMD', flag: 'flags/gm.svg', channel: 'Mobile Money' },
-    { code: 'ZA', name: 'South Africa', currency: 'ZAR', flag: 'flags/za.svg', channel: 'Bank Transfer (sell only)' },
-    { code: 'ET', name: 'Ethiopia', currency: 'ETB', flag: 'flags/et.svg', channel: 'Mobile Money (sell only)' },
-    { code: 'GA', name: 'Gabon', currency: 'XAF', flag: 'flags/ga.svg', channel: 'Mobile Money (sell only)' },
-    { code: 'GN', name: 'Guinea', currency: 'GNF', flag: 'flags/gn.svg', channel: 'Mobile Money (sell only)' }
+    { code: 'NG', name: 'Nigeria', currency: 'NGN', flag: 'flags/ng.svg', channel: 'Bank transfer' },
+    { code: 'GH', name: 'Ghana', currency: 'GHS', flag: 'flags/gh.svg', channel: 'Mobile money' },
+    { code: 'KE', name: 'Kenya', currency: 'KES', flag: 'flags/ke.svg', channel: 'M-Pesa / mobile money' },
+    { code: 'TZ', name: 'Tanzania', currency: 'TZS', flag: 'flags/tz.svg', channel: 'Mobile money' },
+    { code: 'UG', name: 'Uganda', currency: 'UGX', flag: 'flags/ug.svg', channel: 'Mobile money' },
+    { code: 'RW', name: 'Rwanda', currency: 'RWF', flag: 'flags/rw.svg', channel: 'Mobile money' },
+    { code: 'CI', name: 'Ivory Coast', currency: 'XOF', flag: 'flags/ci.svg', channel: 'Mobile money' },
+    { code: 'SN', name: 'Senegal', currency: 'XOF', flag: 'flags/sn.svg', channel: 'Mobile money' },
+    { code: 'BJ', name: 'Benin', currency: 'XOF', flag: 'flags/bj.svg', channel: 'Mobile money' },
+    { code: 'ML', name: 'Mali', currency: 'XOF', flag: 'flags/ml.svg', channel: 'Mobile money' },
+    { code: 'CM', name: 'Cameroon', currency: 'XAF', flag: 'flags/cm.svg', channel: 'Mobile money' },
+    { code: 'CD', name: 'DR Congo', currency: 'CDF', flag: 'flags/cd.svg', channel: 'Mobile money' },
+    { code: 'ZM', name: 'Zambia', currency: 'ZMW', flag: 'flags/zm.svg', channel: 'Mobile money' },
+    { code: 'MW', name: 'Malawi', currency: 'MWK', flag: 'flags/mw.svg', channel: 'Mobile money' },
+    { code: 'SL', name: 'Sierra Leone', currency: 'SLE', flag: 'flags/sl.svg', channel: 'Mobile money' },
+    { code: 'LR', name: 'Liberia', currency: 'LRD', flag: 'flags/lr.svg', channel: 'Mobile money' },
+    { code: 'GM', name: 'Gambia', currency: 'GMD', flag: 'flags/gm.svg', channel: 'Mobile money' },
+    { code: 'ZA', name: 'South Africa', currency: 'ZAR', flag: 'flags/za.svg', channel: 'Bank transfer (crypto to bank only)' },
+    { code: 'ET', name: 'Ethiopia', currency: 'ETB', flag: 'flags/et.svg', channel: 'Mobile money (crypto to bank only)' },
+    { code: 'GA', name: 'Gabon', currency: 'XAF', flag: 'flags/ga.svg', channel: 'Mobile money (crypto to bank only)' },
+    { code: 'GN', name: 'Guinea', currency: 'GNF', flag: 'flags/gn.svg', channel: 'Mobile money (crypto to bank only)' }
 ];
 
 async function fetchCountrySettings() {
@@ -3460,10 +3460,10 @@ function renderCountrySettings() {
             <td data-label="Currency"><code>${c.currency}</code></td>
             <td data-label="Channel">${c.channel}</td>
             <td data-label="Status">
-                <span class="status-pill ${isEnabled ? 'completed' : 'cancelled'}">${isEnabled ? 'Active' : 'Disabled'}</span>
+                <span class="status-pill ${isEnabled ? 'completed' : 'cancelled'}">${isEnabled ? 'On' : 'Off'}</span>
             </td>
             <td data-label="Action">
-                ${isDefault ? '<span style="font-size: 11px; font-weight: 700; color: var(--text-secondary);">Default (Always On)</span>' : `
+                ${isDefault ? '<span style="font-size: 11px; font-weight: 700; color: var(--text-secondary);">Always on</span>' : `
                 <input type="checkbox" class="route-toggle" aria-label="Toggle ${c.name}" ${isEnabled ? 'checked' : ''} onchange="editCountry('${c.code}', this.checked)">
                 `}
             </td>
@@ -3473,7 +3473,7 @@ function renderCountrySettings() {
     const btn = document.getElementById('countries-save-btn');
     if (btn) {
         const n = Object.keys(countryEdits).length;
-        btn.innerText = n ? `Save ${n} country change${n === 1 ? '' : 's'}` : 'Save country settings';
+        btn.innerText = n ? `Save ${n} country change${n === 1 ? '' : 's'}` : 'Save changes';
         btn.disabled = !n;
     }
 }
@@ -4120,11 +4120,43 @@ function switchSection(id) {
         fetchCampaigns();
     }
     if (id === 'settings') {
+        showSettingsTab(savedSettingsTab());
         fetchPayLinksAdmin();
         fetchDedicatedAdmin();
     }
     if (window.lucide) lucide.createIcons();
     closeSidebar();
+}
+
+// ─── Settings tabs ───
+// One group at a time; the last tab opened is remembered in this browser.
+
+const SETTINGS_TABS = ['fees', 'products', 'alerts', 'providers', 'security', 'repairs'];
+
+function savedSettingsTab() {
+    try {
+        return localStorage.getItem('velcro_admin_settings_tab') || 'fees';
+    } catch (e) {
+        return 'fees';
+    }
+}
+
+function showSettingsTab(name) {
+    if (!SETTINGS_TABS.includes(name)) name = 'fees';
+    document.querySelectorAll('.set-tab').forEach(b => {
+        const on = b.dataset.setTab === name;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('.set-panel').forEach(p => p.classList.toggle('is-active', p.dataset.setPanel === name));
+    try { localStorage.setItem('velcro_admin_settings_tab', name); } catch (e) { /* private mode */ }
+    if (window.lucide) lucide.createIcons();
+}
+
+// Opens Settings on a given tab, e.g. from a link on another page.
+function openSettingsTab(name) {
+    try { localStorage.setItem('velcro_admin_settings_tab', name); } catch (e) { /* private mode */ }
+    switchSection('settings');
 }
 
 // ─── Payment links (Settings) ───
@@ -4211,7 +4243,7 @@ function renderDedicatedAdmin(data) {
     if (hidden) {
         const nets = data.hidden_networks || [];
         hidden.innerHTML = nets.length
-            ? `Hidden because Switch gave a new address each time: <b>${nets.join(', ')}</b>. <button type="button" class="btn-secondary" style="margin-left: 6px; padding: 4px 10px; font-size: 12px;" onclick="retryDedicatedNetworks(this)">Offer them again</button>`
+            ? `<span>Hidden because Switch gave a new address each time: <b>${nets.join(', ')}</b>.</span><button type="button" class="set-mini-btn" onclick="retryDedicatedNetworks(this)">Offer them again</button>`
             : '';
         hidden.style.display = nets.length ? '' : 'none';
     }
