@@ -932,10 +932,12 @@ function isSellTrxOrEth() {
   return net.includes('eth') || net.includes('ethereum') || net.includes('tron') || net.includes('trx');
 }
 
-// $5 on Ethereum/TRON, $1 elsewhere, and never below Switch's payout minimum for the country.
+// In USD: $5 on Ethereum/TRON, $1 elsewhere, never below the admin's sell minimum
+// (Settings → sell minimum, which the server also enforces), nor Switch's payout minimum for the country.
 function getEffectiveSellMinLimit() {
   const networkMin = isSellTrxOrEth() ? 5 : 1;
-  return sellProvider === 'switch' ? Math.max(networkMin, countryMinUsd()) : networkMin;
+  const adminMin = Number(SELL_MIN_LIMIT) || 0;
+  return Math.max(networkMin, adminMin, sellProvider === 'switch' ? countryMinUsd() : 0);
 }
 
 function validateSellLimit(amount) {
