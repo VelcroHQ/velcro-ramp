@@ -19,7 +19,7 @@
     <link rel="icon" type="image/png" href="velcro_favicon.png">
     <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="admin.css?v=18">
+    <link rel="stylesheet" href="admin.css?v=19">
 </head>
 
 <body>
@@ -74,6 +74,7 @@
                 <li onclick="switchSection('users')" id="nav-users" role="button" tabindex="0"><i data-lucide="users"></i><span>Users</span></li>
                 <li onclick="switchSection('merchants')" id="nav-merchants" role="button" tabindex="0"><i data-lucide="store"></i><span>Merchants</span><b class="nav-badge" id="nav-badge-merchants" hidden></b></li>
                 <li onclick="switchSection('hostfi')" id="nav-hostfi" role="button" tabindex="0"><i data-lucide="bitcoin"></i><span>HostFi</span><b class="nav-badge" id="nav-badge-hostfi" hidden></b></li>
+                <li onclick="switchSection('switch')" id="nav-switch" role="button" tabindex="0"><i data-lucide="repeat"></i><span>Switch</span><b class="nav-badge" id="nav-badge-switch" hidden></b></li>
                 <li onclick="switchSection('referrals')" id="nav-referrals" role="button" tabindex="0"><i data-lucide="gift"></i><span>Referrals</span><b class="nav-badge" id="nav-badge-referrals" hidden></b></li>
             </ul>
             <p class="nav-group">Setup</p>
@@ -706,6 +707,9 @@
             </div>
         </div>
 
+        <!-- Switch: swaps, missed status updates, reconciliation (drawn by switch_tools.js) -->
+        <div id="section-switch" class="view-content"></div>
+
         <div id="section-referrals" class="view-content">
             <header>
                 <div class="header-title">
@@ -1287,6 +1291,11 @@
                             </div>
                         </div>
                         <div class="set-links">
+                            <a href="#" class="set-link" onclick="switchSection('switch'); return false;">
+                                <i data-lucide="repeat"></i>
+                                <span><b>Switch</b>Orders, swaps, webhooks and reconciliation</span>
+                                <i data-lucide="chevron-right" class="set-link-go"></i>
+                            </a>
                             <a href="#" class="set-link" onclick="switchSection('hostfi'); return false;">
                                 <i data-lucide="bitcoin"></i>
                                 <span><b>HostFi</b>Fee, timers, ready addresses, deposits and buys</span>
@@ -2227,6 +2236,7 @@
         </div>
     </div>
 
-    <script src="admin.js?v=38"></script>
+    <script src="admin.js?v=39"></script>
+    <script src="switch_tools.js?v=1"></script>
 </body>
 </html>

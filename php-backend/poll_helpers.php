@@ -10,6 +10,7 @@ require_once __DIR__ . '/paj_api.php';
 
 require_once __DIR__ . '/emails.php';
 require_once __DIR__ . '/routes/hostfi.php';
+require_once __DIR__ . '/routes/swap.php';
 
 function pollSingleTransaction(array $tx): void
 {
@@ -108,4 +109,5 @@ function runBackgroundPoller(): void
     } catch (Throwable $e) {
         error_log('[Poller] Error: ' . $e->getMessage());
     }
+    swapPollOpen(); // stablecoin swaps whose status update may not have arrived
 }

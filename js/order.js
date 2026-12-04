@@ -270,6 +270,7 @@ async function generateWalletAddress() {
   if (!currentBankCode) { showToast('Please select your bank', 'warning'); return; }
   if (!bankNum || bankNum.length < 10) { showToast('Please enter a valid account number', 'warning'); return; }
   if (!accountName) { showToast('Please wait for account name verification', 'warning'); return; }
+  if (typeof rememberSellAccount === 'function') rememberSellAccount(bankNum, accountName); // one tap next time
 
   const btn = document.getElementById('sell-btn');
   document.getElementById('sell-confirm-amount').textContent = Number(amount).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 4});

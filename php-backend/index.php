@@ -67,6 +67,9 @@ require_once __DIR__ . '/routes/store.php';
 require_once __DIR__ . '/routes/merchant_payouts.php';
 require_once __DIR__ . '/routes/payment_links.php';
 require_once __DIR__ . '/routes/dedicated_addresses.php';
+require_once __DIR__ . '/routes/swap.php';
+require_once __DIR__ . '/routes/switch_admin.php';
+require_once __DIR__ . '/routes/saved_accounts.php';
 
 registerPublicRoutes($router);
 registerAdminRoutes($router);
@@ -80,6 +83,9 @@ registerStoreRoutes($router);
 registerMerchantPayoutRoutes($router);
 registerPaymentLinkRoutes($router);
 registerDedicatedAddressRoutes($router);
+registerSwapRoutes($router);
+registerSwitchAdminRoutes($router);
+registerSavedAccountRoutes($router);
 
 // Receipts and status poller: run after the HTTP response has finished flushing.
 register_shutdown_function(static function (): void {

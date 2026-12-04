@@ -188,13 +188,13 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link href="style.css?v=10" rel="stylesheet">
+  <link href="style.css?v=11" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="/js/qrcode.min.js"></script>
   <script>if (typeof QRCode === 'undefined') { document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>'); }</script>
 
 
-  <link href="/css/app.css?v=38" rel="stylesheet">
+  <link href="/css/app.css?v=39" rel="stylesheet">
 </head>
 
 <body class="page-bg min-h-screen">
@@ -375,7 +375,16 @@
             <i data-lucide="arrow-up-right" class="w-4 h-4 max-[359px]:hidden"></i>
             Bank to crypto
           </button>
+          <!-- Shown when the admin has swaps on (js/swap.js) -->
+          <button id="tab-swap" role="tab" aria-selected="false" onclick="switchTab('swap')"
+            class="hidden flex-none py-2.5 px-3 sm:px-5 rounded-lg font-semibold text-[13px] sm:text-sm whitespace-nowrap transition-colors duration-300 relative z-10 flex items-center justify-center gap-2 text-gray-500">
+            <i data-lucide="repeat" class="w-4 h-4 max-[359px]:hidden"></i>
+            Swap
+          </button>
         </div>
+
+        <!-- Swap one stablecoin for another: drawn by js/swap.js -->
+        <div id="form-swap" toolname="swap_stablecoins" tooldescription="Swap one stablecoin for another, e.g. USDT on TRON for USDC on Base" class="hidden animate-fade-in"></div>
 
         <!-- Crypto to bank form -->
         <div id="form-sell" toolname="sell_crypto" tooldescription="Send crypto (USDT, USDC, BTC, ETH, SOL) to a one-time deposit address and get paid in a bank account" class="animate-fade-in space-y-5">
@@ -1346,13 +1355,15 @@
 
 
   <script src="/js/core.js?v=17"></script>
-  <script src="/js/rates.js?v=24"></script>
-  <script src="/js/form.js?v=18"></script>
-  <script src="/js/order.js?v=14"></script>
+  <script src="/js/rates.js?v=25"></script>
+  <script src="/js/form.js?v=19"></script>
+  <script src="/js/order.js?v=15"></script>
   <script src="/js/account.js?v=5"></script>
   <script src="/js/paylinks.js?v=2"></script>
   <script src="/js/dedicated.js?v=1"></script>
   <script src="/js/history.js?v=14"></script>
+  <script src="/js/saved_accounts.js?v=1"></script>
+  <script src="/js/swap.js?v=1"></script>
   <script src="/js/main.js?v=34"></script>
 
   <!-- WebMCP In-Browser Model Context Protocol Tool Registration -->

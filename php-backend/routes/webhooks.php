@@ -69,6 +69,21 @@ function registerWebhookRoutes(Router $router): void
                 if ($tx) break;
             }
 
+            // A swap's update (normally sent to /webhook/switch/swap): re-read it from Switch there.
+            if (!$tx && function_exists('swapByReference')) {
+                foreach ($candidates as $cand) {
+                    try {
+                        $swap = preg_match('/^[0-9a-f-]{36}$/i', $cand) ? swapByReference($cand) : null;
+                    } catch (Throwable $e) {
+                        $swap = null; // no swaps table yet
+                    }
+                    if ($swap) {
+                        swapRefresh($swap, 8);
+                        jsonResponse(['success' => true, 'received' => true]);
+                    }
+                }
+            }
+
             $refToQuery = $tx ? (!empty($tx['switch_reference']) ? (string)$tx['switch_reference'] : (string)$tx['reference']) : $candidates[0];
             $refSecondary = $tx ? (string)$tx['reference'] : null;
 

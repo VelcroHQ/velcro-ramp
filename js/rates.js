@@ -822,6 +822,7 @@ function populateBanks(filter) {
     html += `<div class="custom-option text-gray-400 p-3 text-sm">${isMoMo ? 'No networks found' : 'No banks found'}</div>`;
   }
   listContainer.innerHTML = html;
+  if (typeof renderSavedAccounts === 'function') renderSavedAccounts(); // this country's saved accounts
 }
 
 function openCountryPicker() {

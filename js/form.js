@@ -246,49 +246,55 @@ function filterSellAssets() {
   });
 }
 
-function switchTab(tab) {
-  currentProvider = tab === 'sell' ? sellProvider : buyProvider;
-  if (currentProvider !== 'switch' && typeof currentCountry !== 'undefined' && currentCountry !== 'NG') {
-    currentCountry = 'NG';
-    currentCurrency = 'NGN';
-    if (typeof updateCurrencySymbols === 'function') updateCurrencySymbols();
-  }
-  if (typeof updateCurrencyPillState === 'function') updateCurrencyPillState();
+// The green pill sits under whichever tab is selected (two tabs, or three when Swap is on).
+function positionTabIndicator() {
   const indicator = document.getElementById('tab-indicator');
-  const sellTab = document.getElementById('tab-sell');
-  const buyTab = document.getElementById('tab-buy');
-  const sellForm = document.getElementById('form-sell');
-  const buyForm = document.getElementById('form-buy');
-  const stepLabels = document.getElementById('step-labels');
+  const active = document.querySelector('#convert [role="tab"][aria-selected="true"]');
+  if (!indicator || !active || !active.offsetWidth) return;
+  indicator.style.left = active.offsetLeft + 'px';
+  indicator.style.width = active.offsetWidth + 'px';
+}
+window.addEventListener('resize', () => positionTabIndicator());
 
-  if (tab === 'sell') {
-    indicator.style.left = '4px';
-    sellTab.classList.remove('text-gray-500');
-    sellTab.classList.add('text-velcro-navy');
-    buyTab.classList.remove('text-velcro-navy');
-    buyTab.classList.add('text-gray-500');
-    sellForm.classList.remove('hidden');
-    buyForm.classList.add('hidden');
-    if (stepLabels) stepLabels.innerHTML = '<span>Coin</span><span>Network</span><span>Amount</span><span>Bank</span>';
-  } else {
-    indicator.style.left = 'calc(50% + 2px)';
-    sellTab.classList.remove('text-velcro-navy');
-    sellTab.classList.add('text-gray-500');
-    buyTab.classList.remove('text-gray-500');
-    buyTab.classList.add('text-velcro-navy');
-    sellForm.classList.add('hidden');
-    buyForm.classList.remove('hidden');
-    if (stepLabels) stepLabels.innerHTML = '<span>Coin</span><span>Network</span><span>Amount</span><span>Wallet</span>';
+function switchTab(tab) {
+  if (tab === 'swap' && document.getElementById('tab-swap')?.classList.contains('hidden')) tab = 'sell';
+  const isSwap = tab === 'swap';
+  if (!isSwap) {
+    currentProvider = tab === 'sell' ? sellProvider : buyProvider;
+    if (currentProvider !== 'switch' && typeof currentCountry !== 'undefined' && currentCountry !== 'NG') {
+      currentCountry = 'NG';
+      currentCurrency = 'NGN';
+      if (typeof updateCurrencySymbols === 'function') updateCurrencySymbols();
+    }
+    if (typeof updateCurrencyPillState === 'function') updateCurrencyPillState();
   }
-  sellTab.setAttribute('aria-selected', String(tab === 'sell'));
-  buyTab.setAttribute('aria-selected', String(tab !== 'sell'));
+  const stepLabels = document.getElementById('step-labels');
+  ['sell', 'buy', 'swap'].forEach(name => {
+    const btn = document.getElementById('tab-' + name);
+    const form = document.getElementById('form-' + name);
+    if (btn) {
+      btn.classList.toggle('text-velcro-navy', name === tab);
+      btn.classList.toggle('text-gray-500', name !== tab);
+      btn.setAttribute('aria-selected', String(name === tab));
+    }
+    if (form) form.classList.toggle('hidden', name !== tab);
+  });
+  if (stepLabels) {
+    stepLabels.innerHTML = tab === 'sell' ? '<span>Coin</span><span>Network</span><span>Amount</span><span>Bank</span>'
+      : '<span>Coin</span><span>Network</span><span>Amount</span><span>Wallet</span>';
+  }
+  positionTabIndicator();
+  try { localStorage.setItem('velcro-tab', tab); } catch (e) {}
+  if (isSwap) {
+    safeLucideInit();
+    return;
+  }
   // Some countries are payout only, so Buy falls back to Nigeria there.
   if (tab !== 'sell' && typeof canBuyIn === 'function' && !canBuyIn(currentCountry)) {
     const from = getCountryConfig(currentCountry);
     showToast(`${from.currency} isn't available for bank to crypto yet, so we've switched to NGN.`, 'info');
     selectCountry('NG');
   }
-  try { localStorage.setItem('velcro-tab', tab); } catch (e) {}
   updateStepIndicators(tab === 'sell' ? 'OFFRAMP' : 'ONRAMP');
   fetchRate();
   safeLucideInit();

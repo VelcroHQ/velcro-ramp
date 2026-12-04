@@ -81,6 +81,7 @@ function renderAttention(a) {
     const referrals = a.referral_withdrawals || 0;
     const orders = a.receipt_mismatch || 0;
     const held = a.held_orders || 0;
+    const swaps = a.held_swaps || 0;
     const setBadge = (id, n) => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -91,7 +92,8 @@ function renderAttention(a) {
     setBadge('tab-badge-merchants', merchants);
     setBadge('nav-badge-hostfi', hostfi);
     setBadge('nav-badge-referrals', referrals);
-    setBadge('tab-badge-more', hostfi + referrals);
+    setBadge('nav-badge-switch', swaps);
+    setBadge('tab-badge-more', hostfi + referrals + swaps);
     setBadge('nav-badge-transactions', orders + held);
 
     const box = document.getElementById('attention-list');
@@ -99,6 +101,7 @@ function renderAttention(a) {
     const items = [
         [orders, 'customer was emailed a receipt for an order', 'customers were emailed receipts for orders', "that isn't completed|that aren't completed", "showReceiptMismatches()", 'mail-warning'],
         [held, 'order is', 'orders are', 'on hold or had the payout sent back', "showHeldOrders()", 'shield-alert'],
+        [swaps, 'swap is', 'swaps are', 'on hold or sent back', "switchSection('switch')", 'repeat'],
         [a.merchants, 'merchant application', 'merchant applications', 'to review', "switchSection('merchants'); setMerchantFilter('PENDING')", 'store'],
         [a.domains, 'domain payment', 'domain payments', 'to confirm', "switchSection('merchants'); setMerchantFilter('DOMAINS')", 'globe'],
         [a.merchant_withdrawals, 'merchant payout', 'merchant payouts', 'to send', "switchSection('merchants'); document.getElementById('merchant-withdrawals-card')?.scrollIntoView({ behavior: 'smooth' })", 'banknote'],
@@ -4123,6 +4126,9 @@ function switchSection(id) {
         showSettingsTab(savedSettingsTab());
         fetchPayLinksAdmin();
         fetchDedicatedAdmin();
+    }
+    if (id === 'switch' && typeof fetchSwitchTools === 'function') {
+        fetchSwitchTools();
     }
     if (window.lucide) lucide.createIcons();
     closeSidebar();

@@ -210,6 +210,59 @@ class SwitchApiClient
             ],
         ]);
     }
+
+    // ─── Swaps (one stablecoin to another, e.g. USDT on TRON to USDC on Base) ───
+
+    /** Price for a swap. Switch's quote has no developer-fee field, so its destination is before our fee. */
+    public function swapQuote(string $fromAsset, string $toAsset, float $amount): array
+    {
+        return $this->request('/swap/quote', ['method' => 'POST', 'body' => [
+            'amount' => $amount,
+            'from_asset' => $fromAsset,
+            'to_asset' => $toAsset,
+            'exact_output' => false,
+        ], 'timeout' => 15], 1);
+    }
+
+    /** Starts a swap. Sent once (no retries): a timed-out retry could open a second order. */
+    public function initiateSwap(array $p): array
+    {
+        $body = array_filter([
+            'amount' => $p['amount'],
+            'from_asset' => $p['from_asset'],
+            'to_asset' => $p['to_asset'],
+            'beneficiary' => ['wallet_address' => $p['wallet_address']],
+            'exact_output' => false,
+            'reference' => $p['reference'],
+            'callback_url' => $p['callback_url'] ?? null,
+            'developer_fee' => $p['developer_fee'] ?? null,
+            'developer_recipient' => $p['developer_recipient'] ?? null,
+            'refund_address' => $p['refund_address'] ?? null,
+        ], static fn ($v) => $v !== null && $v !== '');
+        return $this->request('/swap/initiate', ['method' => 'POST', 'body' => $body], 0);
+    }
+
+    // ─── Admin: missed status updates and reconciliation ───
+
+    /** Status updates Switch sent us (or failed to). Filters: type, status (SUCCESSFUL|FAILED), search, start_date, end_date, page, limit. */
+    public function getWebhookHistory(array $query = []): array
+    {
+        $qs = http_build_query(array_filter($query, static fn ($v) => $v !== null && $v !== ''));
+        return $this->request('/webhook/history' . ($qs ? '?' . $qs : ''), ['timeout' => 20], 0);
+    }
+
+    /** Asks Switch to send a payment's status update again. */
+    public function resendWebhook(string $reference): array
+    {
+        return $this->request('/webhook/resend', ['method' => 'POST', 'body' => ['reference' => $reference], 'timeout' => 20], 0);
+    }
+
+    /** Switch's own totals for a date range (YYYY-MM-DD): volume, count, fees, and breakdowns. */
+    public function getPaymentSummary(?string $start = null, ?string $end = null): array
+    {
+        $qs = http_build_query(array_filter(['start_date' => $start, 'end_date' => $end]));
+        return $this->request('/payment/summary' . ($qs ? '?' . $qs : ''), ['timeout' => 20], 0);
+    }
 }
 
 // Singleton accessor for shared-hosting simplicity

@@ -2593,6 +2593,23 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; margin: 0
 .email-flag { display: inline-block; margin-top: 4px; padding: 2px 7px; border-radius: 6px; background: rgba(229, 72, 77, 0.1); color: #c0362c; font-size: 10.5px; font-weight: 700; white-space: nowrap; vertical-align: middle; }
 .dark .email-flag { color: #ff9b97; }
 
+/* ─── Switch tools: swaps, missed status updates, reconciliation ─── */
+.sw-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sw-stat { padding: 14px; border: 1px solid var(--border); border-radius: 14px; }
+.sw-stat span { display: block; font-size: 12px; color: var(--text-secondary); }
+.sw-stat b { display: block; margin-top: 4px; font-size: 20px; font-weight: 800; color: var(--text-main); }
+.sw-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.sw-filters select, .sw-filters input { width: auto; min-width: 0; margin: 0; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--input-bg); color: var(--text-main); font: inherit; font-size: 13px; }
+.sw-filters input[type="search"] { flex: 1 1 200px; }
+.sw-filters .btn-primary, .sw-filters .btn-secondary { width: auto; padding: 9px 16px; }
+.sw-date { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); }
+.sw-row-bad td { background: rgba(239, 68, 68, 0.06); }
+.sw-compare { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 1fr; gap: 10px 16px; font-size: 13px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; }
+.sw-compare > span:nth-child(3n+1) { color: var(--text-secondary); }
+.sw-compare > b { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); }
+.sw-compare small { color: var(--text-secondary); }
+@media (max-width: 640px) { .sw-stats { grid-template-columns: 1fr 1fr; } .sw-compare { grid-template-columns: 1.2fr 1fr 1fr; gap: 8px 10px; } }
+
 /* ─── Settings: one tab at a time instead of every card on one page ─── */
 .set-tabs {
     display: flex;

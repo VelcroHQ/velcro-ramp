@@ -1522,3 +1522,68 @@
 .dark .network-note svg { color: #fbbf24; }
 
 .wallet-input:not(:placeholder-shown) { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+/* ─── Saved payout accounts (sell form) ─── */
+.saved-accounts { margin-bottom: 2px; }
+.saved-accounts-title { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: #6b7280; }
+.dark .saved-accounts-title { color: #94a3b8; }
+.saved-accounts-list { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.saved-accounts-list::-webkit-scrollbar { display: none; }
+.saved-account-chip { display: flex; align-items: center; flex-shrink: 0; max-width: 240px; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; transition: border-color .15s, background-color .15s; }
+.saved-account-chip:hover { border-color: #a8cf45; }
+.saved-account-chip.is-selected { border-color: #a8cf45; background: rgba(168, 207, 69, 0.1); }
+.dark .saved-account-chip { border-color: #334155; background: #0f172a; }
+.dark .saved-account-chip.is-selected { border-color: #a8cf45; background: rgba(168, 207, 69, 0.08); }
+.saved-account-use { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 4px 8px 10px; text-align: left; cursor: pointer; }
+.saved-account-use img { width: 22px; height: 22px; flex-shrink: 0; border-radius: 9999px; border: 1px solid #f3f4f6; background: #fff; object-fit: contain; padding: 2px; }
+.saved-account-text { display: flex; flex-direction: column; min-width: 0; }
+.saved-account-bank { font-size: 13px; font-weight: 600; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.saved-account-name { font-size: 11px; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dark .saved-account-bank { color: #f1f5f9; }
+.dark .saved-account-name { color: #94a3b8; }
+.saved-account-forget { flex-shrink: 0; width: 28px; height: 28px; margin-right: 4px; border-radius: 9999px; font-size: 16px; line-height: 1; color: #9ca3af; cursor: pointer; }
+.saved-account-forget:hover { background: #f3f4f6; color: #374151; }
+.dark .saved-account-forget:hover { background: #1e293b; color: #e2e8f0; }
+
+/* ─── Swap tab ─── */
+.swap-row { display: flex; align-items: center; gap: 12px; }
+.swap-row .display-input { flex: 1; min-width: 0; }
+.swap-select { flex-shrink: 0; max-width: 58%; padding: 8px 30px 8px 12px; border: 1px solid #e5e7eb; border-radius: 9999px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 10px center; font-size: 14px; font-weight: 600; color: #111827; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.swap-select:focus { outline: none; border-color: #a8cf45; }
+.dark .swap-select { border-color: #334155; background-color: #0f172a; color: #f1f5f9; }
+.swap-flip-wrap { display: flex; justify-content: center; margin: -10px 0; position: relative; z-index: 1; }
+.swap-flip { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 9999px; border: 1px solid #e5e7eb; background: #fff; color: #0d0d59; box-shadow: 0 1px 3px rgba(0,0,0,.08); cursor: pointer; transition: transform .2s; }
+.swap-flip:hover { transform: rotate(180deg); border-color: #a8cf45; }
+.dark .swap-flip { border-color: #334155; background: #0f172a; color: #e2e8f0; }
+.swap-qr { display: flex; justify-content: center; margin: 16px auto 12px; }
+.swap-qr img, .swap-qr canvas { padding: 8px; background: #fff; border-radius: 12px; }
+.swap-address { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #f9fafb; text-align: left; }
+.dark .swap-address { background: #0f172a; }
+.dark .swap-address code { color: #f1f5f9; }
+.swap-copy { flex-shrink: 0; padding: 6px 12px; border-radius: 9999px; background: #a8cf45; color: #0d0d59; font-size: 12px; font-weight: 700; cursor: pointer; }
+.swap-summary { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 13px; }
+.swap-summary span { color: #6b7280; }
+.swap-summary b { color: #111827; font-weight: 600; text-align: right; min-width: 0; }
+.dark .swap-summary span { color: #94a3b8; }
+.dark .swap-summary b { color: #f1f5f9; }
+.swap-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.swap-steps li { position: relative; padding-left: 28px; font-size: 14px; font-weight: 500; color: #9ca3af; }
+.swap-steps li::before { content: ''; position: absolute; left: 0; top: 50%; width: 18px; height: 18px; margin-top: -9px; border-radius: 9999px; border: 2px solid #e5e7eb; background: #fff; }
+.swap-steps li.is-active { color: #b45309; }
+.swap-steps li.is-active::before { border-color: #f59e0b; background: #fef3c7; }
+.swap-steps li.is-done { color: #5f7d17; }
+.swap-steps li.is-done::before { border-color: #a8cf45; background: #a8cf45 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230d0d59' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") no-repeat center; }
+.swap-steps li.is-failed { color: #dc2626; }
+.swap-steps li.is-failed::before { border-color: #ef4444; background: #fee2e2; }
+.dark .swap-steps li::before { border-color: #334155; background: #0f172a; }
+.dark .swap-steps li.is-active { color: #fbbf24; }
+.dark .swap-steps li.is-done { color: #c4e860; }
+
+/* Three tabs (Swap on): on phones the icons go so "Crypto to bank" / "Bank to crypto" / "Swap" fit in one row */
+@media (max-width: 480px) {
+  [role="tablist"].has-swap [role="tab"] > svg, [role="tablist"].has-swap [role="tab"] > i { display: none; }
+  [role="tablist"].has-swap [role="tab"] { padding-left: 6px; padding-right: 6px; }
+}
+@media (max-width: 360px) {
+  [role="tablist"].has-swap [role="tab"] { padding-left: 3px; padding-right: 3px; font-size: 12px; letter-spacing: -0.01em; }
+}
