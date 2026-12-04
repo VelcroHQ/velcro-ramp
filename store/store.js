@@ -1229,7 +1229,9 @@ function sellPayHtml() {
   return `
     <button type="button" class="s-back" data-act="back">${ICON_BACK}Back</button>
     <h2 class="s-co-title">${title}</h2>
-    ${ended ? endedHtml(o) : !waiting ? '' : o.claimed && !o.showDetails ? checkingHtml(o, `your ${amount}`) : `
+    ${ended ? endedHtml(o) : !waiting ? '' : o.addressPending ? `
+    <p class="s-co-lede">Creating your deposit address. It appears here on its own, usually within a minute. Please don't send anything yet.</p>
+    <div class="s-warn">${ICON_ALERT}<span>You'll send <b>${esc(o.coin)}</b> on <b>${esc(o.network || o.coin)}</b>. Crypto sent on any other network can't be recovered.</span></div>` : o.claimed && !o.showDetails ? checkingHtml(o, `your ${amount}`) : `
     <p class="s-co-lede">Send ${o.exact ? 'exactly this amount' : (o.sendAmount ? 'your ' + esc(o.coin) : 'any amount of ' + esc(o.coin))} to the address below. We'll pick it up automatically.</p>
     <div class="s-warn">${ICON_ALERT}<span>Send only <b>${esc(o.coin)}</b> on <b>${esc(o.network || o.coin)}</b>. Crypto sent on any other network can't be recovered.</span></div>
     <div class="s-bank">
@@ -1407,8 +1409,9 @@ async function createSell() {
   };
   try {
     if (checkout.provider === 'hostfi') {
-      const d = await api('/api/hostfi/sell', { method: 'POST', body: { store: SLUG, asset: checkout.coin, network: checkout.network, bankCode: bank.code, bankName: bank.name, accountNumber: checkout.account, amount: checkout.amount || 0 } });
-      checkout.order = { ...base, reference: d.reference, address: d.address, memo: d.memo, sendAmount: checkout.amount > 0 ? checkout.amount : null, payoutAmount: Number(d.estimate_ngn) || base.payoutAmount, exact: false, expiresAt: Date.now() + (d.expires_in || 3600) * 1000 };
+      // pending_ok: this page waits for an address HostFi is still generating (see addressPending).
+      const d = await api('/api/hostfi/sell', { method: 'POST', body: { store: SLUG, asset: checkout.coin, network: checkout.network, bankCode: bank.code, bankName: bank.name, accountNumber: checkout.account, amount: checkout.amount || 0, pending_ok: true } });
+      checkout.order = { ...base, reference: d.reference, address: d.address || null, addressPending: !d.address, memo: d.memo, sendAmount: checkout.amount > 0 ? checkout.amount : null, payoutAmount: Number(d.estimate_ngn) || base.payoutAmount, exact: false, expiresAt: Date.now() + (d.expires_in || 3600) * 1000 };
     } else if (checkout.provider === 'paj') {
       const d = await api('/api/paj/sell', { method: 'POST', body: { store: SLUG, fiatAmount: Math.floor(payoutFor(checkout.coin, checkout.amount)), mint: PAJ_MINTS[checkout.coin], bank: bank.id, bankName: bank.name, accountNumber: checkout.account, accountName: checkout.accountName } });
       checkout.order = { ...base, reference: d.id, address: d.address, sendAmount: Number(d.amount) || checkout.amount, payoutAmount: Number(d.fiatAmount) || base.payoutAmount, exact: true, expiresAt: Date.now() + 3600 * 1000 };
@@ -1680,6 +1683,17 @@ function startPolling(every = 5000) {
   expiryTimer = setInterval(tickExpiry, 1000);
   const poll = async () => {
     try {
+      // A HostFi address still being generated: fetch it, then redraw with the address.
+      if (o.addressPending && o.side === 'sell' && WAITING_STATUSES.includes(o.status)) {
+        const a = await api('/api/hostfi/orders/' + encodeURIComponent(o.reference) + '/address').catch(() => ({}));
+        if (a && a.address) {
+          o.address = a.address;
+          o.memo = a.memo || null;
+          o.addressPending = false;
+          if (checkout && checkout.order === o) renderCheckout();
+          return;
+        }
+      }
       const t = await api('/api/transactions/' + encodeURIComponent(o.reference));
       const was = o.status;
       o.status = String(t.status || '').toUpperCase();
@@ -1788,7 +1802,8 @@ function openOrder(ref) {
       bank: o.deposit_bank_name,
       account: o.deposit_account_number,
       accountName: o.deposit_account_name,
-      address: o.deposit_address,
+      address: o.deposit_address || null,
+      addressPending: sell && channel === 'HOSTFI' && !o.deposit_address,
       memo: String(o.deposit_note || '').replace(/^Memo:\s*/, '') || null,
       network: o.network || CHAIN_LABELS[chain] || (channel === 'PAJ' ? 'Solana' : ''),
       wallet: o.wallet_address || null,

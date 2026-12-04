@@ -116,9 +116,9 @@ $hook = static fn (string $ref, string $address, string $currency = 'BTC', float
     'event' => 'CRYPTO_DEPOSIT',
     'data' => ['reference' => $ref, 'amount' => ['currency' => $currency, 'value' => $amount], 'metadata' => [['name' => 'address', 'value' => $address]]],
 ]);
-$sellBtc = static fn (float $amount = 0.001) => $app_('POST', '/api/hostfi/sell', [
+$sellBtc = static fn (float $amount = 0.001, bool $pendingOk = false) => $app_('POST', '/api/hostfi/sell', [
     'asset' => 'BTC', 'network' => 'BTC', 'amount' => $amount, 'bankCode' => '100004', 'bankName' => 'OPay', 'accountNumber' => '0123456789', 'email' => 'ada@example.com',
-]);
+] + ($pendingOk ? ['pending_ok' => true] : []));
 
 try {
     // ── Catalogue and settings ──
@@ -325,18 +325,49 @@ try {
     $mock_('/__test/set', ['async_addresses' => false]);
     $resetLimits();
 
-    // ── Success reply with an empty address: the order fails and Audit Logs keep HostFi's reply ──
+    // ── Address still being generated, page can't wait (older store pages): clear error, order cancelled ──
     $mock_('/__test/set', ['empty_addresses' => true]);
     [$code, $res] = $sellBtc();
-    $sent = end($state()['address_requests']);
+    $lastSell = $pdo->query("SELECT reference, status FROM transactions WHERE channel = 'HOSTFI' AND type = 'OFFRAMP' ORDER BY id DESC LIMIT 1")->fetch();
     $failEntry = json_decode((string) $pdo->query("SELECT details FROM audit_logs WHERE action = 'HOSTFI_SELL_FAILED' ORDER BY id DESC LIMIT 1")->fetchColumn(), true) ?: [];
-    $err = (string) ($failEntry['error'] ?? '');
-    check($code >= 400 && ($res['message'] ?? '') === 'Could not create your deposit address. Please try again.',
-        'empty address reply: customer sees only our own message');
-    // PHP decodes HostFi's {} to an empty array, so the logged reply shows it as [].
-    check(str_contains($err, 'customId ' . $sent['customId']) && str_contains($err, '"address":[]'),
-        'empty address reply: Audit Logs show the customId and HostFi\'s exact reply');
+    check($code >= 400 && ($res['message'] ?? '') === 'Could not create your deposit address. Please try again.'
+        && ($lastSell['status'] ?? '') === 'CANCELLED' && str_contains((string) ($failEntry['error'] ?? ''), 'still generating'),
+        'address not ready, page cannot wait: customer gets our own error, the half-made order is cancelled');
+    $resetLimits();
+
+    // ── Address still being generated after the wait: the order is kept and the page waits for it ──
+    [$code, $res] = $sellBtc(0.001, true);
+    $pendingRef = (string) ($res['data']['reference'] ?? '');
+    check($code === 200 && ($res['data']['pending'] ?? false) === true && array_key_exists('address', $res['data'] ?? []) && $res['data']['address'] === null
+        && $pendingRef !== '' && (string) ($order($pendingRef)['deposit_address'] ?? '') === '',
+        'address not ready in time: order saved, customer told it is being created');
+    [, $poll] = $app_('GET', "/api/hostfi/orders/{$pendingRef}/address");
+    check(($poll['data']['pending'] ?? false) === true, 'address poll: still pending while HostFi has no address');
     $mock_('/__test/set', ['empty_addresses' => false]);
+
+    // ── ADDRESS_GENERATED webhook: confirmed against HostFi's record, the waiting order gets it ──
+    $mock_('/__test/set', ['identifier_lookup' => true]);
+    $app_('POST', '/webhook/hostfi', ['event' => 'ADDRESS_GENERATED', 'data' => ['id' => 'job-' . $pendingRef, 'identifier' => $pendingRef, 'address' => 'ADDR_' . $pendingRef]]);
+    check($order($pendingRef)['deposit_address'] === 'ADDR_' . $pendingRef, 'ADDRESS_GENERATED webhook: the waiting order gets its address');
+    [, $poll] = $app_('GET', "/api/hostfi/orders/{$pendingRef}/address");
+    check(($poll['data']['pending'] ?? true) === false && ($poll['data']['address'] ?? '') === 'ADDR_' . $pendingRef,
+        'address poll: returns the address once it is ready');
+    $app_('POST', '/webhook/hostfi', ['event' => 'ADDRESS_GENERATED', 'data' => ['id' => 'job-' . $pendingRef, 'identifier' => $pendingRef, 'address' => 'ATTACKER_ADDR']]);
+    check($order($pendingRef)['deposit_address'] === 'ADDR_' . $pendingRef, 'ADDRESS_GENERATED webhook: never replaces an address already given');
+    $mock_('/__test/set', ['identifier_lookup' => false]);
+    $resetLimits();
+
+    // ── No webhook arrives: the address poll asks HostFi itself ──
+    $mock_('/__test/set', ['empty_addresses' => true]);
+    [, $res] = $sellBtc(0.001, true);
+    $pollRef = (string) ($res['data']['reference'] ?? '');
+    $mock_('/__test/set', ['empty_addresses' => false, 'identifier_lookup' => true]);
+    [, $poll] = $app_('GET', "/api/hostfi/orders/{$pollRef}/address");
+    check($pollRef !== '' && ($poll['data']['address'] ?? '') === 'ADDR_' . $pollRef && $order($pollRef)['deposit_address'] === 'ADDR_' . $pollRef,
+        'no webhook: the address poll fetches it from HostFi and saves it');
+    $mock_('/__test/set', ['identifier_lookup' => false]);
+    // Close these two unpaid test orders, or the 3-unpaid-orders guard refuses the orders below.
+    $pdo->exec("UPDATE transactions SET status = 'CANCELLED' WHERE reference IN (" . $pdo->quote($pendingRef) . ', ' . $pdo->quote($pollRef) . ')');
     $resetLimits();
 
     // ── HostFi's id can't be looked up ("Sub address not found"), our customId can ──

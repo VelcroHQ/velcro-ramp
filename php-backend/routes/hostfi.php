@@ -379,6 +379,110 @@ function hostfiNotify(int $id, string $status): void
     }
 }
 
+// ─── Deposit addresses HostFi finishes in the background ───
+// When generation takes too long, HostFi replies without an address, finishes it in the background
+// and sends an ADDRESS_GENERATED webhook. Until then, looking it up answers "Sub address not found".
+
+/**
+ * Put a finished address on a sell order that was waiting for one, then send the order-started
+ * email (held back until the customer has somewhere to send). Only an empty address is ever
+ * filled, so nothing can swap the address a customer has already been shown.
+ *
+ * @param array<string,mixed> $rec HostFi address record
+ */
+function hostfiSaveOrderAddress(string $ref, array $rec, string $source): bool
+{
+    $address = trim((string) ($rec['address'] ?? ''));
+    if ($address === '') {
+        return false;
+    }
+    $order = Database::selectOne("SELECT * FROM `transactions` WHERE `reference` = :r AND `channel` = 'HOSTFI' AND `type` = 'OFFRAMP'", ['r' => $ref]);
+    if (!$order || trim((string) ($order['deposit_address'] ?? '')) !== '') {
+        return false;
+    }
+    $memo = trim((string) ($rec['memo'] ?? ''));
+    $meta = json_decode((string) ($order['meta'] ?? ''), true) ?: [];
+    $meta['hostfi'] = (array) ($meta['hostfi'] ?? []);
+    $meta['hostfi']['address_id'] = $meta['hostfi']['address_id'] ?? (is_scalar($rec['id'] ?? null) ? (string) $rec['id'] : null);
+    $meta['hostfi']['memo'] = $memo !== '' ? $memo : null;
+    unset($meta['hostfi']['address_pending']);
+    $saved = Database::execute(
+        "UPDATE `transactions` SET `deposit_address` = :a, `deposit_note` = :n, `meta` = :m
+         WHERE `reference` = :r AND (`deposit_address` IS NULL OR `deposit_address` = '')",
+        ['a' => $address, 'n' => $memo !== '' ? 'Memo: ' . $memo : null, 'm' => json_encode($meta), 'r' => $ref]
+    );
+    if ($saved < 1) {
+        return false;
+    }
+    auditLog('HOSTFI_ADDRESS_READY', ['reference' => $ref, 'source' => $source]);
+    if (!empty($order['email'])) {
+        try {
+            $fresh = Database::selectOne('SELECT * FROM `transactions` WHERE `reference` = :r', ['r' => $ref]);
+            sendOrderInitiatedEmailNow($fresh ?: $order);
+        } catch (Throwable $e) {
+            error_log('[HostFi] Order email failed: ' . $e->getMessage());
+        }
+    }
+    return true;
+}
+
+/**
+ * Wait up to $seconds for a sell order's address: filled in by the webhook, or found by asking
+ * HostFi (every few seconds). Returns the address record, or null if it's still being made.
+ *
+ * @return array<string,mixed>|null
+ */
+function hostfiAwaitOrderAddress(string $ref, string $hostfiId, int $seconds): ?array
+{
+    $deadline = microtime(true) + $seconds;
+    $nextLookup = 0.0;
+    while (true) {
+        $order = Database::selectOne('SELECT `deposit_address`, `meta` FROM `transactions` WHERE `reference` = :r', ['r' => $ref]);
+        if ($order && trim((string) ($order['deposit_address'] ?? '')) !== '') {
+            $meta = json_decode((string) ($order['meta'] ?? ''), true) ?: [];
+            return ['id' => $hostfiId, 'address' => $order['deposit_address'], 'memo' => $meta['hostfi']['memo'] ?? null];
+        }
+        if (microtime(true) >= $nextLookup) {
+            $nextLookup = microtime(true) + 3;
+            $rec = hostfiApi()->lookupDepositAddress($hostfiId, $ref);
+            if ($rec !== null) {
+                hostfiSaveOrderAddress($ref, $rec, 'lookup');
+                continue; // read it back from the order, whoever saved it
+            }
+        }
+        if (microtime(true) + 1 > $deadline) {
+            return null;
+        }
+        usleep(1000000);
+    }
+}
+
+/**
+ * HostFi's ADDRESS_GENERATED webhook. The order is found by our customId (its reference). The
+ * address is taken from HostFi's own record when that lookup works, and from the webhook body only
+ * when the webhook proved it's from HostFi (our secret).
+ *
+ * @param array<string,mixed> $data
+ */
+function hostfiAddressWebhook(array $data): void
+{
+    $rec = HostfiApiClient::addressRecord($data);
+    $ref = trim((string) ($rec['identifier'] ?? $rec['customId'] ?? ''));
+    if (!preg_match('/^hf_[0-9a-f]{20}$/', $ref)) {
+        return; // another product on this HostFi account
+    }
+    $hostfiId = is_scalar($rec['id'] ?? null) ? (string) $rec['id'] : '';
+    $error = '';
+    $live = hostfiApi()->lookupDepositAddress($hostfiId, $ref, $error);
+    if ($live !== null) {
+        hostfiSaveOrderAddress($ref, $live, 'webhook');
+    } elseif (HOSTFI_WEBHOOK_SECRET !== '' && HostfiApiClient::hasAddress($rec)) {
+        hostfiSaveOrderAddress($ref, $rec, 'webhook_secret');
+    } else {
+        auditLog('HOSTFI_ADDRESS_UNVERIFIED', ['reference' => $ref, 'hostfi_id' => $hostfiId, 'lookup' => $error]);
+    }
+}
+
 /**
  * Store a deposit HostFi has confirmed. Idempotent on HostFi's reference.
  *
@@ -970,6 +1074,37 @@ function registerHostfiRoutes(Router $router): void
         })));
     });
 
+    // The deposit address of a sell order HostFi is still generating. The order page polls this.
+    // If HostFi's webhook doesn't reach us, it also asks HostFi directly, at most every 4 s per order.
+    $router->get('/api/hostfi/orders/(hf_[0-9a-f]{20})/address', function (string $ref) {
+        ensureHostfiSchema();
+        $find = static fn () => Database::selectOne(
+            "SELECT `status`, `deposit_address`, `meta` FROM `transactions` WHERE `reference` = :r AND `channel` = 'HOSTFI' AND `type` = 'OFFRAMP'",
+            ['r' => $ref]
+        );
+        $t = $find();
+        if (!$t) {
+            jsonResponse(errorResponse('Order not found'), 404);
+        }
+        $meta = json_decode((string) ($t['meta'] ?? ''), true) ?: [];
+        if (trim((string) ($t['deposit_address'] ?? '')) === '' && strtoupper((string) $t['status']) === 'AWAITING_DEPOSIT'
+            && hostfiApi()->isConfigured() && rateLimitCheck('hostfi_addr_' . $ref, 1, 4)) {
+            $rec = hostfiApi()->lookupDepositAddress((string) ($meta['hostfi']['address_id'] ?? ''), $ref);
+            if ($rec !== null && hostfiSaveOrderAddress($ref, $rec, 'poll')) {
+                $t = $find();
+                $meta = json_decode((string) ($t['meta'] ?? ''), true) ?: [];
+            }
+        }
+        $address = trim((string) ($t['deposit_address'] ?? ''));
+        jsonResponse(successResponse([
+            'reference' => $ref,
+            'pending' => $address === '',
+            'address' => $address !== '' ? $address : null,
+            'memo' => $meta['hostfi']['memo'] ?? null,
+            'status' => $t['status'],
+        ]));
+    });
+
     // Customer "Retry payout" from History or the order screen. Safe to expose without login:
     // it can only re-send this deposit's own payout amount to the bank fixed on the order when it
     // was created, and only after HostFi confirms the last attempt failed (hostfiRetryPayout).
@@ -1112,10 +1247,10 @@ function registerHostfiRoutes(Router $router): void
 
             $step = 'Could not create your deposit address';
             $reference = 'hf_' . bin2hex(random_bytes(10));
-            $addr = hostfiApi()->createDepositAddress((string) $asset['id'], $reference, $network);
-            if (empty($addr['address'])) {
-                throw new RuntimeException('HostFi did not return an address');
-            }
+            $addr = hostfiApi()->requestDepositAddress((string) $asset['id'], $reference, $network);
+            $ready = HostfiApiClient::hasAddress($addr);
+            $addressId = is_scalar($addr['id'] ?? null) ? (string) $addr['id'] : '';
+            $memo = $ready && !empty($addr['memo']) ? (string) $addr['memo'] : null;
             $chain = hostfiChain($network);
             $minutes = sellTimerMinutes($symbol);
             $estimate = $amount > 0 ? round($amount * $quote['ngn_per_unit'] - HOSTFI_PAYOUT_FEE_NGN, 2) : null;
@@ -1133,8 +1268,8 @@ function registerHostfiRoutes(Router $router): void
                 'source_currency' => $symbol,
                 'destination_amount' => $estimate,
                 'destination_currency' => 'NGN',
-                'deposit_address' => (string) $addr['address'],
-                'deposit_note' => !empty($addr['memo']) ? 'Memo: ' . $addr['memo'] : null,
+                'deposit_address' => $ready ? (string) $addr['address'] : null,
+                'deposit_note' => $memo !== null ? 'Memo: ' . $memo : null,
                 'beneficiary' => jsonEncodeNullable([
                     'holder_name' => $accountName,
                     'account_number' => $accountNumber,
@@ -1145,8 +1280,9 @@ function registerHostfiRoutes(Router $router): void
                 'meta' => jsonEncodeNullable(['hostfi' => [
                     'symbol' => $symbol,
                     'network' => $network,
-                    'address_id' => $addr['id'] ?? null,
-                    'memo' => $addr['memo'] ?? null,
+                    'address_id' => $addressId !== '' ? $addressId : null,
+                    'memo' => $memo,
+                    'address_pending' => !$ready,
                     'expires_at' => time() + $minutes * 60,
                     'timer_minutes' => $minutes,
                     // Quote at order time, so History can show "$1 = ₦X" plus our fee.
@@ -1158,7 +1294,24 @@ function registerHostfiRoutes(Router $router): void
             $step = 'Could not save your order';
             Database::insert('transactions', $txRecord);
 
-            if ($email !== '') {
+            if (!$ready) {
+                // HostFi is finishing the address in the background. Wait a few seconds so most
+                // customers still get it straight away; otherwise their page waits for it
+                // (GET /api/hostfi/orders/{ref}/address). The order email goes out once it's saved.
+                $step = 'Could not create your deposit address';
+                $addr = hostfiAwaitOrderAddress($reference, $addressId, 10) ?? [];
+                $ready = HostfiApiClient::hasAddress($addr);
+                $memo = $ready && !empty($addr['memo']) ? (string) $addr['memo'] : null;
+                if (!$ready && !body($b, 'pending_ok')) {
+                    // This page can't wait for an address (older store pages): cancel the half-made
+                    // order so it never counts as unpaid, and fail as before.
+                    Database::execute("UPDATE `transactions` SET `status` = 'CANCELLED' WHERE `reference` = :r AND `status` = 'AWAITING_DEPOSIT'", ['r' => $reference]);
+                    throw new RuntimeException("HostFi is still generating the address (HostFi id {$addressId}, customId {$reference}); this page can't wait for it");
+                }
+                if (!$ready) {
+                    auditLog('HOSTFI_ADDRESS_PENDING', ['reference' => $reference, 'hostfi_id' => $addressId, 'symbol' => $symbol, 'network' => $network]);
+                }
+            } elseif ($email !== '') {
                 try {
                     $freshTx = Database::selectOne('SELECT * FROM `transactions` WHERE `reference` = :r', ['r' => $reference]);
                     sendOrderInitiatedEmailNow($freshTx ?: $txRecord);
@@ -1169,8 +1322,9 @@ function registerHostfiRoutes(Router $router): void
 
             jsonResponse(successResponse([
                 'reference' => $reference,
-                'address' => (string) $addr['address'],
-                'memo' => $addr['memo'] ?? null,
+                'pending' => !$ready,
+                'address' => $ready ? (string) $addr['address'] : null,
+                'memo' => $memo,
                 'network' => $network,
                 'chain' => $chain,
                 'expires_in' => $minutes * 60,
@@ -1246,6 +1400,9 @@ function registerHostfiRoutes(Router $router): void
             if (!hostfiHandleFiatDeposit($data)) {
                 jsonResponse(['received' => true, 'verified' => false]);
             }
+        } elseif (str_contains($event, 'ADDRESS')) {
+            // ADDRESS_GENERATED (the docs' example says ADDRESS_CREATED): an address HostFi finished in the background.
+            hostfiAddressWebhook($data);
         } elseif (str_contains($event, 'SWAP') || isset($payload['transactions']) || isset($data['transactions'])) {
             // Asset Swap webhook: {transactions: [debit leg, credit leg]}. Re-fetched before use.
             hostfiSwapWebhook((array) ($payload['transactions'] ?? $data['transactions'] ?? []));

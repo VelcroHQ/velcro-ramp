@@ -290,21 +290,36 @@ async function generateWalletAddress() {
           bankName: currentBankName,
           accountNumber: bankNum,
           email: userEmail,
-          ref: localStorage.getItem('velcro_ref') || ''
+          ref: localStorage.getItem('velcro_ref') || '',
+          pending_ok: true // this page waits for an address HostFi is still generating
         })
       });
       const payload = await res.json().catch(() => ({}));
       if (!res.ok || !payload.success) throw new Error(payload.message || 'Could not create your deposit address. Please try again.');
       const data = payload.data;
       currentReference = data.reference;
-      document.getElementById('sell-wallet-address').textContent = data.address;
+      const addressEl = document.getElementById('sell-wallet-address');
+      const showAddress = (address, memo) => {
+        addressEl.textContent = address;
+        delete addressEl.dataset.pending;
+        document.getElementById('sell-memo').classList.toggle('hidden', !memo);
+        safeSetText('sell-memo-value', memo || '');
+        const explorerLink = document.getElementById('sell-status-explorer-link');
+        if (explorerLink) explorerLink.href = getWalletExplorerUrl(address, data.chain);
+        renderSellDepositQr(address);
+      };
       document.getElementById('sell-reference').textContent = data.reference;
       document.getElementById('sell-confirm-amount').textContent = 'Any amount of';
-      document.getElementById('sell-memo').classList.toggle('hidden', !data.memo);
-      safeSetText('sell-memo-value', data.memo || '');
-      const explorerLink = document.getElementById('sell-status-explorer-link');
-      if (explorerLink) explorerLink.href = getWalletExplorerUrl(data.address, data.chain);
-      renderSellDepositQr(data.address);
+      if (data.pending || !data.address) {
+        // HostFi is still generating the address. It appears here on its own, usually within a minute.
+        addressEl.textContent = 'Creating your deposit address…';
+        addressEl.dataset.pending = '1';
+        document.getElementById('sell-memo').classList.add('hidden');
+        renderSellDepositQr('');
+        waitForHostfiAddress(data.reference, a => showAddress(a.address, a.memo));
+      } else {
+        showAddress(data.address, data.memo);
+      }
 
       // Bitcoin waits for confirmations, so it gets a longer window and different expectations.
       const seconds = Number(data.expires_in) || 3600;
@@ -1305,8 +1320,33 @@ function updateStatusUI(status, type, stamp = true) {
   safeLucideInit();
 }
 
+// Polls for a HostFi deposit address that's still being generated. Stops when it arrives, when the
+// customer starts over (currentReference changes), when the order ends, or after 15 minutes.
+let hostfiAddressTimer = null;
+function waitForHostfiAddress(ref, onReady) {
+  clearTimeout(hostfiAddressTimer);
+  const started = Date.now();
+  const tick = async () => {
+    if (currentReference !== ref) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/hostfi/orders/${encodeURIComponent(ref)}/address`);
+      const p = await res.json().catch(() => ({}));
+      const d = (p && p.data) || {};
+      if (d.address) { if (currentReference === ref) onReady(d); return; }
+      if (d.status && d.status !== 'AWAITING_DEPOSIT') return;
+    } catch (e) { /* network blip: try again */ }
+    if (Date.now() - started > 15 * 60 * 1000) {
+      safeSetText('sell-wallet-address', "We couldn't create your address. Tap Start over, or contact support with your reference.");
+      return;
+    }
+    hostfiAddressTimer = setTimeout(tick, 3000);
+  };
+  hostfiAddressTimer = setTimeout(tick, 2000);
+}
+
 function copyAddress(elementId) {
   const el = document.getElementById(elementId);
+  if (el.dataset.pending) { showToast('Your deposit address is still being created.', 'info'); return; }
   const text = el.textContent;
   navigator.clipboard.writeText(text).then(() => {
     showToast('Copied to clipboard!', 'success');
@@ -1412,6 +1452,8 @@ function unlockSellForm() {
 }
 async function resetSellTransaction() {
   if (typeof popOrderHistory === 'function') popOrderHistory('sell');
+  clearTimeout(hostfiAddressTimer);
+  delete document.getElementById('sell-wallet-address').dataset.pending;
   document.getElementById('sell-tx-hash').placeholder = '0x...';
   if (currentReference) {
     try {

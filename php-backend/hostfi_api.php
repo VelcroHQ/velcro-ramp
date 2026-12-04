@@ -192,52 +192,54 @@ class HostfiApiClient
 
     // ─── Collections ───
 
-    /** @return array<string,mixed> address object: id, address, network, memo, ... */
-    public function createDepositAddress(string $assetId, string $customId, string $network): array
+    /**
+     * Ask HostFi for a deposit address. When generation takes too long, HostFi finishes it in the
+     * background and announces it with an ADDRESS_GENERATED webhook, so the reply may have an id
+     * and no address yet (see hasAddress / lookupDepositAddress).
+     *
+     * @return array<string,mixed> address object: id, address, network, memo, ...
+     */
+    public function requestDepositAddress(string $assetId, string $customId, string $network): array
     {
-        // Every failure message below names the call that failed, our customId and HostFi's own
-        // words. It goes to Admin → Audit Logs only, for HostFi's support team.
         try {
             $raw = $this->request('POST', '/v1/collections/crypto/addresses', [
                 'assetId' => $assetId,
                 'customId' => $customId,
                 'network' => $network,
                 'countryCode' => 'NG',
-                // With async on, HostFi makes the address in the background and only sends it by webhook.
                 'async' => false,
             ], false);
         } catch (Throwable $e) {
+            // Admin → Audit Logs only: the failing call, our customId and HostFi's words, for their support team.
             throw new RuntimeException("HostFi refused to create the address (POST, customId {$customId}, network {$network}): " . $e->getMessage(), (int) $e->getCode(), $e);
         }
-        $res = self::addressRecord($raw);
-        // If HostFi answered before the address existed, read it back for a few seconds: by the id
-        // HostFi returned, then by our customId (HostFi's docs call the lookup key both).
-        $keys = array_values(array_unique(array_filter([is_scalar($res['id'] ?? null) ? (string) $res['id'] : '', $customId])));
-        $lookupError = '';
-        for ($i = 0; !self::hasAddress($res) && $i < 4; $i++) {
-            usleep(1500000);
-            foreach ($keys as $key) {
-                try {
-                    $got = self::addressRecord($this->request('GET', '/v1/collections/crypto/addresses/' . rawurlencode($key)));
-                } catch (Throwable $e) {
-                    $lookupError = "GET {$key}: " . $e->getMessage();
-                    continue;
-                }
-                if (self::hasAddress($got)) {
-                    $res = $got;
-                    break;
-                }
+        return self::addressRecord($raw);
+    }
+
+    /**
+     * The finished address, if HostFi has made it: looked up by HostFi's id, then by our customId
+     * (HostFi accepts either). Null while it's still being generated ("Sub address not found").
+     *
+     * @return array<string,mixed>|null
+     */
+    public function lookupDepositAddress(string $hostfiId, string $customId, ?string &$error = null): ?array
+    {
+        foreach (array_values(array_unique(array_filter([$hostfiId, $customId]))) as $key) {
+            try {
+                $got = self::addressRecord($this->request('GET', '/v1/collections/crypto/addresses/' . rawurlencode($key), null, false));
+            } catch (Throwable $e) {
+                $error = "GET {$key}: " . $e->getMessage();
+                continue;
+            }
+            if (self::hasAddress($got)) {
+                return $got;
             }
         }
-        if (!self::hasAddress($res)) {
-            throw new RuntimeException("HostFi did not return an address (customId {$customId}, network {$network}). Create reply: "
-                . substr((string) json_encode($raw), 0, 1500) . ($lookupError !== '' ? ". Last lookup failed: {$lookupError}" : ''));
-        }
-        return $res;
+        return null;
     }
 
     /** @param array<string,mixed> $res */
-    private static function hasAddress(array $res): bool
+    public static function hasAddress(array $res): bool
     {
         return is_string($res['address'] ?? null) && trim($res['address']) !== '';
     }
@@ -249,7 +251,7 @@ class HostfiApiClient
      * @param array<string,mixed> $res
      * @return array<string,mixed>
      */
-    private static function addressRecord(array $res): array
+    public static function addressRecord(array $res): array
     {
         if (is_array($res['address'] ?? null)) {
             return $res['address'] + $res;
