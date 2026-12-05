@@ -238,26 +238,16 @@ try {
     check(($dep3['status'] ?? '') === 'COMPLETED' && (int) ($dep3['address_id'] ?? 0) === (int) ($base['data']['id'] ?? -1),
         'cron finds a payment Switch has but no webhook brought (USDC on Base goes to the Base USDC address)');
 
-    // ── Each new deposit opens the next payment on the address ──
+    // ── A new deposit doesn't ask Switch for a new payment (it would come with a different address) ──
     $solId = (int) ($d['id'] ?? 0);
-    $waitFor = static function (callable $ok): bool {
-        for ($i = 0; $i < 40 && !$ok(); $i++) {
-            usleep(100000);
-        }
-        return $ok();
-    };
-    usleep(500000); // earlier notices open their next payments after replying
+    $solRef = (string) $pdo->query("SELECT provider_ref FROM dedicated_addresses WHERE id = {$solId}")->fetchColumn();
+    usleep(300000);
     $before = count($initiates());
-    $refBefore = (string) $pdo->query("SELECT provider_ref FROM dedicated_addresses WHERE id = {$solId}")->fetchColumn();
     $switchKnows(['dep-5' => $payment('dep-5', 'PROCESSING', $solAddress, 'solana:usdt', 'h5', 3, null)]);
     $hook(['data' => ['reference' => 'dep-5']]);
-    check($waitFor(static fn () => count($initiates()) === $before + 1)
-        && ($initiates()[$before]['static'] ?? null) === true && ($initiates()[$before]['beneficiary']['account_number'] ?? '') === '0123456789'
-        && (string) $pdo->query("SELECT provider_ref FROM dedicated_addresses WHERE id = {$solId}")->fetchColumn() !== $refBefore,
-        'a new deposit opens the next payment on the same permanent address');
-    $hook(['data' => ['reference' => 'dep-5']]);
     usleep(500000);
-    check(count($initiates()) === $before + 1, 'a repeated notice for the same deposit opens nothing more');
+    check(count($initiates()) === $before && (string) $pdo->query("SELECT provider_ref FROM dedicated_addresses WHERE id = {$solId}")->fetchColumn() === $solRef,
+        "a new deposit leaves the address's own payment reference as it is, and opens nothing at Switch");
 
     // ── A deposit that didn't show: the owner pastes its hash ──
     $sig = static fn (string $start) => $start . str_repeat('A', 88 - strlen($start)); // Solana signatures are ~88 base58 characters
@@ -270,9 +260,9 @@ try {
     $c = $confirms();
     $row = $pdo->query("SELECT * FROM dedicated_address_payments WHERE tx_hash = " . $pdo->quote($sig('5x')))->fetch() ?: [];
     $openRef = (string) ($c[0]['reference'] ?? '');
-    check($code === 200 && count($c) === 1 && ($c[0]['hash'] ?? '') === $sig('5x') && $openRef !== '' && ($row['switch_reference'] ?? '') === $openRef
-        && ($row['status'] ?? '') === 'PROCESSING' && (int) ($row['address_id'] ?? 0) === $solId,
-        'an explorer link works: a fresh payment is opened and Switch is asked to credit that transaction to it');
+    check($code === 200 && count($c) === 1 && ($c[0]['hash'] ?? '') === $sig('5x') && $openRef === $solRef && ($row['switch_reference'] ?? '') === $openRef
+        && ($row['status'] ?? '') === 'PROCESSING' && (int) ($row['address_id'] ?? 0) === $solId && count($initiates()) === $before,
+        "an explorer link works: Switch is asked to credit that transaction to the address's own payment");
     [$code, $res] = $app_('POST', "/api/dedicated-addresses/{$solId}/confirm", ['email' => $ada, 'hash' => $sig('5x')], $adaAuth);
     check($code === 200 && str_contains((string) ($res['data']['message'] ?? ''), 'already') && count($confirms()) === 1, 'the same transaction twice is recognised, not sent again');
     [$code, $res] = $app_('POST', "/api/dedicated-addresses/{$solId}/confirm", ['email' => $ada, 'hash' => $sig('1111')], $adaAuth);
@@ -330,8 +320,8 @@ try {
     $sent = array_column(array_slice($confirms(), $confirmsBefore), 'reference', 'hash');
     check(($st[$sig('8b')] ?? '') === 'CONFIRMED' && ($st[$tronTx] ?? '') === 'CONFIRMED' && ($st[$baseTx] ?? '') === 'CONFIRMED' && count($sent) === 3,
         'watcher, a few minutes later: Solana, Tron and Base deposits Switch left behind are sent to be credited');
-    check(($sent[$tronTx] ?? '') === 'tron-ref-1' && ($sent[$baseTx] ?? '') === 'base-ref-1' && ($sent[$sig('8b')] ?? '') !== '',
-        "when Switch won't open a fresh payment, the payment already held on the address is used");
+    check(($sent[$tronTx] ?? '') === 'tron-ref-1' && ($sent[$baseTx] ?? '') === 'base-ref-1' && ($sent[$sig('8b')] ?? '') === $solRef,
+        "each deposit is confirmed against its own address's payment");
     $placeholder = $pdo->query('SELECT status FROM dedicated_address_payments WHERE tx_hash = ' . $pdo->quote($baseTx))->fetchColumn();
     check($placeholder === 'PROCESSING' && $audits('DEPOSIT_WATCH_CONFIRMED') === 3, 'the owner sees them on the way, and each is in the audit log');
 

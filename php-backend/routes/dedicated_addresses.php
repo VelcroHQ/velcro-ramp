@@ -188,9 +188,9 @@ function dedicatedRequestStatic(string $asset, string $bankCode, string $account
 }
 
 /**
- * Opens a fresh payment on the address so the next deposit has one to land on, and keeps provider_ref
- * pointing at it. Switch's static address stays the same; each payment under it is credited once, so a
- * new one is opened after every deposit. Returns the new reference, or null (the reason is in the audit log).
+ * Opens a payment on the address, for an address that has no reference yet. Once a static address has been
+ * paid into, Switch answers a new request for the same bank account with a different address, so this is
+ * not used to open "the next" payment. Returns the reference, or null (the reason is in the audit log).
  */
 function dedicatedOpenPayment(array $row): ?string
 {
@@ -223,8 +223,9 @@ function dedicatedConfirmDeposit(array $row, string $input, string $by): array
     if (Database::selectOne('SELECT `id` FROM `dedicated_address_payments` WHERE `tx_hash` = :h LIMIT 1', ['h' => $hash])) {
         return [200, 'We already have this payment. It shows under the address.'];
     }
-    // A fresh payment for this deposit; if Switch won't open one, try the payment we already hold on the address.
-    $ref = dedicatedOpenPayment($row) ?? ((string) ($row['provider_ref'] ?? '') ?: null);
+    // Confirmed against the address's own payment: Switch credits a later deposit that way (5 Dec: the second
+    // $1 to an address was paid about 12 minutes after a confirm on the first, already completed, payment).
+    $ref = ((string) ($row['provider_ref'] ?? '')) ?: dedicatedOpenPayment($row);
     if ($ref === null) {
         return [502, "We couldn't check this payment right now. Try again in a few minutes."];
     }
@@ -246,7 +247,6 @@ function dedicatedConfirmDeposit(array $row, string $input, string $by): array
         // Already recorded by a webhook that beat us here.
     }
     auditLog('DEDICATED_DEPOSIT_CONFIRMED', ['address_id' => $row['id'], 'email' => $row['email'], 'hash' => $hash, 'reference' => $ref, 'by' => $by]);
-    runAfterResponse(static fn () => dedicatedOpenPayment($row), 'Dedicated address: open the next payment');
     // The confirm reply only says Switch got the request; the payment's status comes from Switch's status lookup.
     try {
         $live = switchApi()->getPaymentStatus($ref, 10)['data'] ?? null;
@@ -346,8 +346,6 @@ function recordDedicatedPayment(array $d, bool $trusted): bool
         } catch (Throwable $e) {
             return true; // a retry of the same notification got here first
         }
-        // A new deposit used up the open payment: open the next one for whatever is sent after it.
-        runAfterResponse(static fn () => dedicatedOpenPayment($row), 'Dedicated address: open the next payment');
     }
 
     $final = $fields['status'];

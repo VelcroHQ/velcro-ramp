@@ -155,8 +155,8 @@ function paymentLinkRequestAddress(array $l): bool
 }
 
 /**
- * Opens a fresh payment on the link's address so the next deposit has one to land on (each Switch payment
- * is credited once; the static address stays the same). Uses the same request as dedicated addresses.
+ * Opens a payment on the link's address, for a link that has no reference yet (see dedicatedOpenPayment:
+ * after a deposit Switch answers with a different address, so this never opens "the next" payment).
  */
 function paymentLinkOpenPayment(array $l): ?string
 {
@@ -193,8 +193,8 @@ function paymentLinkConfirmDeposit(array $l, string $input, string $by): array
     if (Database::selectOne('SELECT `id` FROM `payment_link_payments` WHERE `tx_hash` = :h LIMIT 1', ['h' => $hash])) {
         return [200, 'We already have this payment. It shows under the link.'];
     }
-    // A fresh payment for this deposit; if Switch won't open one, try the payment we already hold on the address.
-    $ref = paymentLinkOpenPayment($l) ?? ((string) ($l['provider_ref'] ?? '') ?: null);
+    // Confirmed against the address's own payment: Switch credits a later deposit that way (see dedicatedConfirmDeposit).
+    $ref = ((string) ($l['provider_ref'] ?? '')) ?: paymentLinkOpenPayment($l);
     if ($ref === null) {
         return [502, "We couldn't check this payment right now. Try again in a few minutes."];
     }
@@ -216,7 +216,6 @@ function paymentLinkConfirmDeposit(array $l, string $input, string $by): array
         // Already recorded by a webhook that beat us here.
     }
     auditLog('PAYMENT_LINK_DEPOSIT_CONFIRMED', ['slug' => $l['slug'], 'email' => $l['email'], 'hash' => $hash, 'reference' => $ref, 'by' => $by]);
-    runAfterResponse(static fn () => paymentLinkOpenPayment($l), 'Payment link: open the next payment');
     // The confirm reply only says Switch got the request; the payment's status comes from Switch's status lookup.
     try {
         $live = switchApi()->getPaymentStatus($ref, 10)['data'] ?? null;
@@ -315,8 +314,6 @@ function recordPaymentLinkPayment(array $d, bool $trusted): bool
         } catch (Throwable $e) {
             return true; // a retry of the same notification got here first
         }
-        // A new deposit used up the open payment: open the next one for whatever is sent after it.
-        runAfterResponse(static fn () => paymentLinkOpenPayment($link), 'Payment link: open the next payment');
     }
 
     $final = $fields['status'];

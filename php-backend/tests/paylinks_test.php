@@ -273,8 +273,8 @@ try {
     [$code, $res] = $app_('POST', '/api/payment-links/ada/confirm', ['email' => $ada, 'hash' => $sigHash], $adaAuth);
     $c = $confirms();
     $row = $pdo->query('SELECT * FROM payment_link_payments WHERE tx_hash = ' . $pdo->quote($sigHash))->fetch() ?: [];
-    check($code === 200 && count($c) === 1 && ($c[0]['hash'] ?? '') === $sigHash && ($row['switch_reference'] ?? '') === ($c[0]['reference'] ?? '-') && ($row['status'] ?? '') === 'PROCESSING',
-        'payment link: Switch is asked to credit the pasted transaction to a freshly opened payment');
+    check($code === 200 && count($c) === 1 && ($c[0]['hash'] ?? '') === $sigHash && ($c[0]['reference'] ?? '') === (string) ($linkRow('ada')['provider_ref'] ?? '-') && ($row['switch_reference'] ?? '') === ($c[0]['reference'] ?? '-') && ($row['status'] ?? '') === 'PROCESSING',
+        "payment link: Switch is asked to credit the pasted transaction to the link's own payment");
     [$code] = $app_('POST', '/api/payment-links/ada/confirm', ['email' => 'someone.else@gmail.com', 'hash' => $sigHash], ['X-Ref-Token' => $tokenFor('someone.else@gmail.com')]);
     check($code === 404, "payment link: someone else can't confirm deposits on it");
 
