@@ -154,6 +154,16 @@ function dedicatedShortAddress(string $a): string
     return strlen($a) > 14 ? substr($a, 0, 6) . '…' . substr($a, -6) : $a;
 }
 
+/**
+ * Our fee on each deposit to a dedicated address, in % (settings: dedicated_fee; 0.9 unless changed). Switch fixes it
+ * when the address is created, so a change applies to new addresses only. Customers aren't shown it.
+ */
+function dedicatedFee(): float
+{
+    $fee = (float) (loadSettings()['dedicated_fee'] ?? 0.9);
+    return $fee >= 0 && $fee < 10 ? $fee : 0.9;
+}
+
 /** One request to Switch for the bank account's static address. Throws with Switch's reason. */
 function dedicatedRequestStatic(string $asset, string $bankCode, string $accountNumber, string $accountName): array
 {
@@ -176,6 +186,7 @@ function dedicatedRequestStatic(string $asset, string $bankCode, string $account
         ],
         'reference' => $reference,
         'static' => true,
+        'developer_fee' => dedicatedFee(),
         // Nobody to refund when a payout fails, so the coins come back to our own wallet and the admin is alerted.
         'refund_address' => refundAddressForAsset($asset) ?: null,
     ]);
