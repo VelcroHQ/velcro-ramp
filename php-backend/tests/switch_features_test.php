@@ -441,6 +441,7 @@ try {
     $sellAt('ow-old', 'EXPIRED', 'solana:usdc', $solAddr, 2 * 86400);
     $sellAt('ow-hostfi', 'EXPIRED', 'tron:usdt', $tronAddr, 3600, 'HOSTFI');
     $sellAt('ow-fresh', 'AWAITING_DEPOSIT', 'solana:usdc', $solAddr, 60);
+    $sellAt('ow-perm', 'AWAITING_DEPOSIT', 'solana:usdc', $addr, 900); // a sell handed the account's dedicated address
     $tronHash = str_repeat('ab', 32);
     $switch(['type' => 'OFFRAMP', 'payment' => [], 'statuses' => ['ow-sol' => 'AWAITING_DEPOSIT', 'ow-tron' => 'EXPIRED', 'ow-base' => 'AWAITING_DEPOSIT'], 'confirm_credits' => [],
         'chain' => [$solAddr => ['balance' => 25, 'hash' => 'SoLDepositHash1111111111111111111111111111111111111111111111111111111111111111111'], $tronAddr => ['balance' => 30, 'hash' => $tronHash], $baseAddr => ['balance' => 0]]]);
@@ -452,6 +453,7 @@ try {
     t_check(($watchState('ow-sol')['state'] ?? '') === 'SEEN' && $pdo->query("SELECT hash FROM transactions WHERE reference = 'ow-sol'")->fetchColumn() === 'SoLDepositHash1111111111111111111111111111111111111111111111111111111111111111111',
         'coins sitting on a sell address are noticed and their hash is saved on the order');
     t_check(!$watchState('ow-old') && !$watchState('ow-hostfi') && !$watchState('ow-fresh'), 'older, HostFi and brand-new orders are left alone');
+    t_check(!$watchState('ow-perm'), "a sell on a dedicated address is left to the permanent-address watcher");
     t_check(($watchState('ow-base')['state'] ?? '') === 'WATCHING', 'an empty address is just watched');
     t_check($confirms() === [], 'Switch first gets five minutes to credit the deposit by itself');
     t_check(watchOrderDeposits(30)['checked'] === 0, 'each address is looked at at most every 10 minutes');

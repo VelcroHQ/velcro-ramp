@@ -155,6 +155,15 @@ function orderWatchCandidates(): array
         ],
         []
     );
+    // A sell can be handed a bank account's permanent address (Switch mixes static and one-time requests for the
+    // same account); those addresses belong to the permanent-address watcher in deposit_watch.php.
+    $permanent = [];
+    foreach (['dedicated_addresses', 'payment_links'] as $table) {
+        foreach (Database::safeSelect("SELECT `address` FROM `{$table}` WHERE `address` IS NOT NULL AND `address` <> ''", [], []) as $r) {
+            $permanent[strtolower((string) $r['address'])] = true;
+        }
+    }
+    $rows = array_filter($rows, static fn ($t) => !isset($permanent[strtolower((string) $t['deposit_address'])]));
     return array_slice(array_values(array_filter($rows, static fn ($t) => function_exists('adminOrderProvider')
         ? adminOrderProvider($t) === 'Switch' && isset(WATCH_TOKENS[strtolower((string) $t['asset'])])
         : (!in_array(strtoupper((string) $t['channel']), ['HOSTFI', 'PAJ'], true) && isset(WATCH_TOKENS[strtolower((string) $t['asset'])])))), 0, ORDER_WATCH_PER_RUN);
