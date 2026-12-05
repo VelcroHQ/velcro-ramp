@@ -980,6 +980,10 @@ function getTxVolumes(tx) {
 }
 
 function formatTxTableAmount(tx) {
+    // A permanent-address payment confirmed by hand has no amount until the provider reports it.
+    if (isPermanentPayment(tx) && tx.amount === null && tx.destination_amount === null) {
+        return '<span style="color: var(--text-secondary); font-size: 13px;">Amount pending</span>';
+    }
     const vols = getTxVolumes(tx);
     const isPaj = isPajTx(tx);
     const coin = getTxCoinSymbol(tx);
@@ -1636,6 +1640,8 @@ function viewTransaction(ref) {
     if (refreshBtn) refreshBtn.style.display = permanent ? 'none' : '';
     const receiptBtn = document.getElementById('modal-send-receipt-btn');
     if (receiptBtn) receiptBtn.style.display = permanent ? 'none' : '';
+    const receiptBadge = document.getElementById('modal-receipt-badge');
+    if (receiptBadge) receiptBadge.style.display = permanent ? 'none' : '';
     document.getElementById('modal-provider-check').style.display =
         ['AWAITING_DEPOSIT', 'PENDING', 'INITIATED', 'DETECTED', 'EXPIRED'].includes(st) ? 'block' : 'none';
     hashInputWrap.style.display = 'block';

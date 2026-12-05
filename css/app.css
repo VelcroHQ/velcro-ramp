@@ -1616,6 +1616,10 @@
 .dark .swap-steps li.is-active { color: #fbbf24; }
 .dark .swap-steps li.is-done { color: #c4e860; }
 
+/* Order history: payments to a permanent address or payment link */
+.history-source { display: inline-block; max-width: 100%; margin: 4px 0 0; padding: 1px 8px; border-radius: 9999px; background: rgba(13, 13, 89, 0.06); color: #4b5563; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dark .history-source { background: rgba(255, 255, 255, 0.08); color: #cbd5e1; }
+
 /* Swap coming soon */
 .swap-tab-soon { margin-left: 2px; padding: 2px 6px; border-radius: 9999px; background: rgba(13, 13, 89, 0.08); color: inherit; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; line-height: 1.3; }
 .dark .swap-tab-soon { background: rgba(255, 255, 255, 0.1); }

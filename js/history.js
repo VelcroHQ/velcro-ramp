@@ -236,10 +236,16 @@ function renderHistoryList(txs) {
     const isBuy = typeLabel === 'ONRAMP';
     const title = isBuy ? `${assetName} to wallet` : typeLabel === 'OFFRAMP' ? `${assetName} to bank` : `${assetName} swap`;
 
+    // Payments to their permanent address or payment link (kept apart from ordinary orders).
+    const permanent = tx.source === 'dedicated' || tx.source === 'payment_link';
+    const sourceTag = permanent
+      ? `<p class="history-source">${tx.source === 'dedicated' ? 'Permanent address' : 'Payment link'}${tx.source_label ? ` · ${escapeHtml(tx.source_label)}` : ''}</p>`
+      : '';
+
     const sentCrypto = tx.source_amount || (tx.channel !== 'PAJ' ? tx.amount : null);
     const receivedFiat = tx.destination_amount || (tx.channel === 'PAJ' ? tx.amount : null);
     const txCurr = pickFiatCurrency(tx.currency, isBuy ? tx.source_currency : tx.destination_currency, meta.currency);
-    const sent = isBuy ? formatFiat(tx.amount, txCurr) : (sentCrypto ? crypto(sentCrypto, assetName) : assetName);
+    const sent = isBuy ? formatFiat(tx.amount, txCurr) : (sentCrypto ? crypto(sentCrypto, assetName) : (permanent ? '—' : assetName));
     const received = isBuy ? (tx.destination_amount ? crypto(tx.destination_amount, assetName) : '—') : (receivedFiat ? formatFiat(receivedFiat, txCurr) : '—');
 
     let explorer = (tx.hash || tx.explorer_url) ? (tx.explorer_url || getExplorerUrl(tx.hash, network)) : '';
@@ -259,6 +265,7 @@ function renderHistoryList(txs) {
               <p class="text-sm font-semibold text-velcro-navy dark:text-white truncate">${title}</p>
               <p class="text-sm font-bold text-velcro-navy dark:text-white tabular-nums whitespace-nowrap">${received}</p>
             </div>
+            ${sourceTag}
             <div class="mt-1.5 flex items-center justify-between gap-3">
               <div class="flex items-center gap-2 min-w-0 text-xs text-gray-500 dark:text-gray-400">
                 <span class="shrink-0 tabular-nums">${time}</span>
@@ -282,7 +289,7 @@ function renderHistoryList(txs) {
               ? (destWallet ? monoRow('Wallet', destWallet) : '')
               : bankRow('Payout to', ben.bank_name || ben.bankName || ben.institution || bankNames[ben.bank_code] || ben.bank_code || ben.bank || 'Bank', ben.account_number, ben.holder_name)}
             ${tx.deposit_bank_name ? bankRow('Pay to', tx.deposit_bank_name, tx.deposit_account_number, tx.deposit_account_name) : ''}
-            ${tx.deposit_address ? monoRow('Deposit address', tx.deposit_address) : ''}
+            ${tx.deposit_address ? monoRow(tx.source === 'dedicated' ? 'Your permanent address' : tx.source === 'payment_link' ? 'Payment link address' : 'Deposit address', tx.deposit_address) : ''}
             ${tx.hash ? monoRow('Transaction', tx.hash) : ''}
             ${monoRow('Reference', tx.reference)}
           </dl>

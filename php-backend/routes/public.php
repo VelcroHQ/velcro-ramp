@@ -82,8 +82,9 @@ function permanentAddressOrders(?string $email, int $limit = 100, bool $full = f
             $out[] = $row;
         }
     }
-    usort($out, static fn ($a, $b) => strcmp((string) $b['created_at'], (string) $a['created_at']));
-    // The lists find an order by its reference: a reused Switch reference gets the payment's id on the end.
+    // The lists find an order by its reference. When Switch reuses one, the first payment keeps it and each later
+    // one gets its id on the end, so a payment's reference never changes as new ones arrive.
+    usort($out, static fn ($a, $b) => [(string) $a['created_at'], $a['payment_id']] <=> [(string) $b['created_at'], $b['payment_id']]);
     $seen = [];
     foreach ($out as &$row) {
         if (isset($seen[$row['reference']])) {
@@ -92,7 +93,7 @@ function permanentAddressOrders(?string $email, int $limit = 100, bool $full = f
         $seen[$row['reference']] = true;
     }
     unset($row);
-    return array_slice($out, 0, $limit);
+    return array_slice(array_reverse($out), 0, $limit);
 }
 
 /** Puts permanent-address payments among the orders, newest first, keeping at most $limit. */
