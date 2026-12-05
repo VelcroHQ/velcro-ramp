@@ -4196,7 +4196,7 @@ function renderPayLinksAdmin(data) {
                 <tr>
                     <td data-label="Link"><b>${l.slug}</b><div style="font-size: 11px; color: var(--text-secondary);">${l.display_name}</div></td>
                     <td data-label="Owner">${l.email}</td>
-                    <td data-label="Coin">${l.symbol} on ${l.network}${l.address_any ? `<div style="font-size: 11px; color: var(--text-secondary); font-family: monospace; word-break: break-all;">${l.address_any}</div>` : ''}</td>
+                    <td data-label="Coin">${l.symbol} on ${l.network}${l.address_any ? `<div style="font-size: 11px; color: var(--text-secondary); font-family: monospace; word-break: break-all;">${l.address_any}</div><button type="button" class="set-mini-btn" style="margin-top: 6px;" onclick="adminConfirmDeposit('payment-links', '${l.slug}', this)">Confirm a deposit</button>` : ''}</td>
                     <td data-label="Pays to">${l.bank_name} ••••${l.account_last4}<div style="font-size: 11px; color: var(--text-secondary);">${l.account_name}</div></td>
                     <td data-label="Received">${l.paid_count ? `₦${Number(l.paid_total || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 })}<div style="font-size: 11px; color: var(--text-secondary);">${l.paid_count} payment${l.paid_count === 1 ? '' : 's'}</div>` : '—'}</td>
                     <td data-label="Status">${pill(l.status)}</td>
@@ -4261,7 +4261,7 @@ function renderDedicatedAdmin(data) {
             <thead><tr><th>Address</th><th>Owner</th><th>Pays to</th><th>Received</th><th>Created</th></tr></thead>
             <tbody>${rows.map(a => `
                 <tr>
-                    <td data-label="Address"><b>${a.symbol} on ${a.network}</b>${a.label ? ` · ${a.label}` : ''}<div style="font-size: 11px; color: var(--text-secondary); font-family: monospace; word-break: break-all;">${a.address}</div></td>
+                    <td data-label="Address"><b>${a.symbol} on ${a.network}</b>${a.label ? ` · ${a.label}` : ''}<div style="font-size: 11px; color: var(--text-secondary); font-family: monospace; word-break: break-all;">${a.address}</div><button type="button" class="set-mini-btn" style="margin-top: 6px;" onclick="adminConfirmDeposit('dedicated-addresses', '${a.id}', this)">Confirm a deposit</button></td>
                     <td data-label="Owner">${a.email}</td>
                     <td data-label="Pays to">${a.bank_name} ••••${a.account_last4}<div style="font-size: 11px; color: var(--text-secondary);">${a.account_name}</div></td>
                     <td data-label="Received">${a.paid_count ? `₦${Number(a.paid_total || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 })}<div style="font-size: 11px; color: var(--text-secondary);">${a.paid_count} payment${a.paid_count === 1 ? '' : 's'}</div>` : '—'}</td>
@@ -4287,6 +4287,22 @@ async function setDedicatedEnabled(input) {
         showToast(e.message, 'error');
     } finally {
         input.disabled = false;
+    }
+}
+
+// A deposit Switch didn't credit on its own (a permanent address with no open payment): paste its hash.
+async function adminConfirmDeposit(kind, key, btn) {
+    const hash = (prompt('Transaction hash or explorer link of the deposit:') || '').trim();
+    if (!hash) return;
+    btn.disabled = true;
+    try {
+        const res = await adminPost(`/api/admin/${kind}/${encodeURIComponent(key)}/confirm`, { hash });
+        showToast(res.message || 'Sent to Switch', 'success');
+        if (kind === 'dedicated-addresses') fetchDedicatedAdmin(); else fetchPayLinksAdmin();
+    } catch (e) {
+        showToast(e.message, 'error');
+    } finally {
+        btn.disabled = false;
     }
 }
 

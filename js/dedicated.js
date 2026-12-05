@@ -181,6 +181,7 @@ function renderDedicated() {
       <p class="mt-2 text-[11px] text-gray-500 dark:text-gray-400">Send only ${escapeHtml(a.symbol)} on ${escapeHtml(a.network)}. Other coins or networks sent here can't be recovered.</p>
       <div class="mt-3 pt-3 border-t border-gray-100 dark:border-slate-800">${dedPaysToHtml({ code: a.bank_code, name: a.bank_name }, a.account_last4, a.account_name)}</div>
       ${dedPaymentsHtml(a.payments)}
+      <div id="ded-confirm-${Number(a.id)}"><button type="button" onclick="askDedicatedConfirm(${Number(a.id)})" class="mt-3 text-xs font-semibold text-gray-400 hover:text-velcro-navy dark:hover:text-velcro-green">Sent something that isn't showing here?</button></div>
     </div>`;
   };
   const empty = `
@@ -195,6 +196,29 @@ function renderDedicated() {
     <button type="button" onclick="startDedicatedDraft()" class="mt-4 ${dedBtn}">Create an address</button>`;
   // QR codes that were open before a refresh stay open.
   [...dedQrOpen].forEach(id => { dedQrOpen.delete(id); toggleDedicatedQr(id); });
+}
+
+function askDedicatedConfirm(id) {
+  const box = document.getElementById(`ded-confirm-${id}`);
+  if (!box) return;
+  box.innerHTML = confirmBoxHtml(`ded-hash-${id}`, `confirmDedicatedDeposit(${id}, this)`, 'renderDedicated()');
+  document.getElementById(`ded-hash-${id}`)?.focus();
+}
+
+async function confirmDedicatedDeposit(id, btn) {
+  const hash = (document.getElementById(`ded-hash-${id}`)?.value || '').trim();
+  if (!hash) { showToast('Paste the transaction hash or link first.', 'warning'); return; }
+  btn.disabled = true;
+  btn.textContent = 'Checking…';
+  try {
+    const payload = await dedFetch(`/api/dedicated-addresses/${id}/confirm`, { method: 'POST', body: JSON.stringify({ email: profileEmail(), hash }) });
+    showToast((payload.data && payload.data.message) || 'Got it', 'success');
+    loadDedicated();
+  } catch (err) {
+    if (!err.handled) showToast(err.message, 'error');
+    btn.disabled = false;
+    btn.textContent = 'Find my payment';
+  }
 }
 
 function startDedicatedDraft() {

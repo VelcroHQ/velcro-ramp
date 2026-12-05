@@ -54,6 +54,21 @@ if ($path === '/offramp/initiate') {
     exit;
 }
 
+// Confirm deposit: every request is kept in switch_confirms.json; a hash starting with "1111" isn't found.
+if ($path === '/payment/confirm') {
+    $log = $base . '/switch_confirms.json';
+    $all = json_decode((string) @file_get_contents($log), true) ?: [];
+    $all[] = $body;
+    file_put_contents($log, json_encode($all));
+    if (str_starts_with((string) ($body['hash'] ?? ''), '1111')) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'Deposit transaction not found on chain']);
+        exit;
+    }
+    echo json_encode(['success' => true, 'message' => 'Payment confirmed successfully', 'data' => ['reference' => $body['reference'] ?? '']]);
+    exit;
+}
+
 if ($path === '/payment/status') {
     $payments = json_decode((string) @file_get_contents($base . '/switch_payments.json'), true) ?: [];
     $d = isset($_GET['reference']) ? ($payments['by_reference'][$_GET['reference']] ?? null) : ($payments['by_address'][$_GET['address'] ?? ''] ?? null);

@@ -80,6 +80,20 @@ function bankPickerHtml(id, selected) {
 
 function initBankPicker(id, onPick) { bankPickers[id] = { onPick }; }
 
+// A payment that was sent but isn't showing: the owner pastes its transaction hash or explorer link, and
+// we ask Switch to credit it. The box opens inside the card.
+function confirmBoxHtml(idAttr, onFind, onCancel) {
+  return `
+    <div class="mt-3 rounded-xl border border-gray-200 dark:border-slate-700 p-3">
+      <p class="text-xs text-gray-600 dark:text-gray-300">Paste the transaction hash, or the explorer link, from the wallet it was sent from. We'll find the payment and pay it out.</p>
+      <input id="${idAttr}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" class="login-input mt-2 font-mono" style="font-size: 13px;" placeholder="Transaction hash or link">
+      <div class="mt-2 flex gap-2">
+        <button type="button" onclick="${onFind}" class="h-9 px-4 rounded-lg bg-velcro-navy dark:bg-velcro-green text-white dark:text-velcro-navy text-xs font-bold disabled:opacity-50">Find my payment</button>
+        <button type="button" onclick="${onCancel}" class="h-9 px-4 rounded-lg border border-gray-200 dark:border-slate-700 text-xs font-semibold text-gray-600 dark:text-gray-300">Cancel</button>
+      </div>
+    </div>`;
+}
+
 async function toggleBankPicker(id) {
   const panel = document.getElementById(`${id}-bank-panel`);
   const btn = document.getElementById(`${id}-bank-btn`);

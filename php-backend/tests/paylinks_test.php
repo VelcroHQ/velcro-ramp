@@ -265,6 +265,19 @@ try {
     $dep4 = $pdo->query("SELECT * FROM payment_link_payments WHERE switch_reference = 'dep-4'")->fetch() ?: [];
     check(($dep4['status'] ?? '') === 'COMPLETED' && (int) ($dep4['link_id'] ?? 0) === (int) $linkRow('ada')['id'], 'cron finds a payment Switch has but no webhook brought');
 
+    // ── A deposit that didn't show: the owner pastes its hash ──
+    $confirms = static fn () => json_decode((string) @file_get_contents($tmp . '/switch_confirms.json'), true) ?: [];
+    $sigHash = '4v' . str_repeat('B', 86);
+    [$code] = $app_('POST', '/api/payment-links/ada/confirm', ['email' => $ada, 'hash' => '0xabc'], $adaAuth);
+    check($code === 400 && $confirms() === [], 'payment link: a hash of the wrong shape is refused');
+    [$code, $res] = $app_('POST', '/api/payment-links/ada/confirm', ['email' => $ada, 'hash' => $sigHash], $adaAuth);
+    $c = $confirms();
+    $row = $pdo->query('SELECT * FROM payment_link_payments WHERE tx_hash = ' . $pdo->quote($sigHash))->fetch() ?: [];
+    check($code === 200 && count($c) === 1 && ($c[0]['hash'] ?? '') === $sigHash && ($row['switch_reference'] ?? '') === ($c[0]['reference'] ?? '-') && ($row['status'] ?? '') === 'PROCESSING',
+        'payment link: Switch is asked to credit the pasted transaction to a freshly opened payment');
+    [$code] = $app_('POST', '/api/payment-links/ada/confirm', ['email' => 'someone.else@gmail.com', 'hash' => $sigHash], ['X-Ref-Token' => $tokenFor('someone.else@gmail.com')]);
+    check($code === 404, "payment link: someone else can't confirm deposits on it");
+
     // ── Retire ──
     [$code] = $app_('POST', '/api/payment-links/ada/retire', ['email' => 'someone.else@gmail.com'], ['X-Ref-Token' => $tokenFor('someone.else@gmail.com')]);
     check($code === 404, "someone else can't retire this link");

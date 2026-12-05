@@ -130,6 +130,7 @@ function renderPayLinks() {
         <p class="min-w-0 truncate text-xs text-gray-500 dark:text-gray-400">Pays <span class="font-semibold text-gray-700 dark:text-gray-200">${escapeHtml(l.bank_name)} ••••${escapeHtml(l.account_last4)}</span> · ${escapeHtml(l.account_name)}</p>
       </div>
       ${payLinkPaymentsHtml(l.payments)}
+      ${l.address ? `<div id="pl-confirm-${escapeHtml(l.slug)}"><button type="button" onclick="askPayLinkConfirm('${escapeHtml(l.slug)}')" class="mt-3 block text-xs font-semibold text-gray-400 hover:text-velcro-navy dark:hover:text-velcro-green">Sent something that isn't showing here?</button></div>` : ''}
       ${l.status === 'RETIRED' ? '' : `<div id="pl-retire-${escapeHtml(l.slug)}"><button type="button" onclick="askRetirePayLink('${escapeHtml(l.slug)}')" class="mt-2 text-xs font-semibold text-gray-400 hover:text-red-500">Retire this link</button></div>`}
     </div>`;
   body.innerHTML = `
@@ -346,6 +347,29 @@ async function createPayLink(btn) {
     btn.textContent = 'Create link';
     // A taken name or a bank account already linked: back to the form to change it.
     if (/name|bank account/i.test(err.message || '')) { d.review = false; renderPayLinkDraft(); }
+  }
+}
+
+function askPayLinkConfirm(slug) {
+  const box = document.getElementById(`pl-confirm-${slug}`);
+  if (!box) return;
+  box.innerHTML = confirmBoxHtml(`pl-hash-${slug}`, `confirmPayLinkDeposit('${slug}', this)`, 'renderPayLinks()');
+  document.getElementById(`pl-hash-${slug}`)?.focus();
+}
+
+async function confirmPayLinkDeposit(slug, btn) {
+  const hash = (document.getElementById(`pl-hash-${slug}`)?.value || '').trim();
+  if (!hash) { showToast('Paste the transaction hash or link first.', 'warning'); return; }
+  btn.disabled = true;
+  btn.textContent = 'Checking…';
+  try {
+    const payload = await payLinksFetch(`/api/payment-links/${encodeURIComponent(slug)}/confirm`, { method: 'POST', body: JSON.stringify({ email: profileEmail(), hash }) });
+    showToast((payload.data && payload.data.message) || 'Got it', 'success');
+    loadPayLinks();
+  } catch (err) {
+    if (!err.handled) showToast(err.message, 'error');
+    btn.disabled = false;
+    btn.textContent = 'Find my payment';
   }
 }
 

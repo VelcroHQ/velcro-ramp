@@ -877,6 +877,27 @@ function isAddressForFamily(string $address, string $family): bool
     };
 }
 
+/** A transaction hash from what a customer pasted: the hash itself, or an explorer link to it. */
+function txHashFromInput(string $input): string
+{
+    $input = trim($input);
+    if (preg_match('~(?:/tx/|/transaction/)([A-Za-z0-9]+)~', $input, $m)) {
+        return $m[1];
+    }
+    return $input;
+}
+
+/** Whether a transaction hash has the right shape for its chain family. */
+function isTxHashForFamily(string $hash, string $family): bool
+{
+    return match ($family) {
+        'evm' => (bool) preg_match('/^0x[0-9a-fA-F]{64}$/', $hash),
+        'tron' => (bool) preg_match('/^[0-9a-fA-F]{64}$/', $hash),
+        'svm' => (bool) preg_match('/^[1-9A-HJ-NP-Za-km-z]{80,90}$/', $hash),
+        default => false,
+    };
+}
+
 function getDeveloperRecipientForAsset(?string $asset): string
 {
     if ($asset === null || $asset === '') {

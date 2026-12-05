@@ -238,6 +238,49 @@ try {
     check(($dep3['status'] ?? '') === 'COMPLETED' && (int) ($dep3['address_id'] ?? 0) === (int) ($base['data']['id'] ?? -1),
         'cron finds a payment Switch has but no webhook brought (USDC on Base goes to the Base USDC address)');
 
+    // ── Each new deposit opens the next payment on the address ──
+    $solId = (int) ($d['id'] ?? 0);
+    $waitFor = static function (callable $ok): bool {
+        for ($i = 0; $i < 40 && !$ok(); $i++) {
+            usleep(100000);
+        }
+        return $ok();
+    };
+    usleep(500000); // earlier notices open their next payments after replying
+    $before = count($initiates());
+    $refBefore = (string) $pdo->query("SELECT provider_ref FROM dedicated_addresses WHERE id = {$solId}")->fetchColumn();
+    $switchKnows(['dep-5' => $payment('dep-5', 'PROCESSING', $solAddress, 'solana:usdt', 'h5', 3, null)]);
+    $hook(['data' => ['reference' => 'dep-5']]);
+    check($waitFor(static fn () => count($initiates()) === $before + 1)
+        && ($initiates()[$before]['static'] ?? null) === true && ($initiates()[$before]['beneficiary']['account_number'] ?? '') === '0123456789'
+        && (string) $pdo->query("SELECT provider_ref FROM dedicated_addresses WHERE id = {$solId}")->fetchColumn() !== $refBefore,
+        'a new deposit opens the next payment on the same permanent address');
+    $hook(['data' => ['reference' => 'dep-5']]);
+    usleep(500000);
+    check(count($initiates()) === $before + 1, 'a repeated notice for the same deposit opens nothing more');
+
+    // ── A deposit that didn't show: the owner pastes its hash ──
+    $sig = static fn (string $start) => $start . str_repeat('A', 88 - strlen($start)); // Solana signatures are ~88 base58 characters
+    $confirms = static fn () => json_decode((string) @file_get_contents($tmp . '/switch_confirms.json'), true) ?: [];
+    [$code, $res] = $app_('POST', "/api/dedicated-addresses/{$solId}/confirm", ['email' => $ada, 'hash' => 'not-a-hash'], $adaAuth);
+    check($code === 400 && str_contains((string) ($res['message'] ?? ''), 'Solana transaction') && $confirms() === [], 'a hash of the wrong shape is refused before asking Switch');
+    [$code] = $app_('POST', "/api/dedicated-addresses/{$solId}/confirm", ['email' => $bob, 'hash' => $sig('5x')], $bobAuth);
+    check($code === 404, "someone else can't confirm deposits on this address");
+    [$code, $res] = $app_('POST', "/api/dedicated-addresses/{$solId}/confirm", ['email' => $ada, 'hash' => 'https://solscan.io/tx/' . $sig('5x') . '?cluster=mainnet'], $adaAuth);
+    $c = $confirms();
+    $row = $pdo->query("SELECT * FROM dedicated_address_payments WHERE tx_hash = " . $pdo->quote($sig('5x')))->fetch() ?: [];
+    $openRef = (string) ($c[0]['reference'] ?? '');
+    check($code === 200 && count($c) === 1 && ($c[0]['hash'] ?? '') === $sig('5x') && $openRef !== '' && ($row['switch_reference'] ?? '') === $openRef
+        && ($row['status'] ?? '') === 'PROCESSING' && (int) ($row['address_id'] ?? 0) === $solId,
+        'an explorer link works: a fresh payment is opened and Switch is asked to credit that transaction to it');
+    [$code, $res] = $app_('POST', "/api/dedicated-addresses/{$solId}/confirm", ['email' => $ada, 'hash' => $sig('5x')], $adaAuth);
+    check($code === 200 && str_contains((string) ($res['data']['message'] ?? ''), 'already') && count($confirms()) === 1, 'the same transaction twice is recognised, not sent again');
+    [$code, $res] = $app_('POST', "/api/dedicated-addresses/{$solId}/confirm", ['email' => $ada, 'hash' => $sig('1111')], $adaAuth);
+    check($code === 400 && !str_contains(json_encode($res), 'on chain') && $audits('DEDICATED_CONFIRM_REFUSED') === 1,
+        "Switch can't find it: a plain message, and Switch's reason in the audit log");
+    [$code, $res] = $app_('POST', "/api/admin/dedicated-addresses/{$solId}/confirm", ['hash' => $sig('3z')], $admin);
+    check($code === 200 && count($confirms()) === 3 && $audits('DEDICATED_DEPOSIT_CONFIRMED') === 2, 'the admin can confirm a deposit too');
+
     // ── Admin ──
     [$code, $res] = $app_('GET', '/api/admin/dedicated-addresses', null, $admin);
     $all = array_column($res['addresses'] ?? [], null, 'id');

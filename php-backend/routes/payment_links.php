@@ -155,6 +155,81 @@ function paymentLinkRequestAddress(array $l): bool
 }
 
 /**
+ * Opens a fresh payment on the link's address so the next deposit has one to land on (each Switch payment
+ * is credited once; the static address stays the same). Uses the same request as dedicated addresses.
+ */
+function paymentLinkOpenPayment(array $l): ?string
+{
+    if (empty($l['address']) || !function_exists('dedicatedRequestStatic')) {
+        return null;
+    }
+    try {
+        $p = dedicatedRequestStatic((string) $l['asset'], (string) $l['bank_code'], (string) $l['account_number'], (string) $l['account_name']);
+    } catch (Throwable $e) {
+        auditLog('PAYMENT_LINK_OPEN_PAYMENT_FAILED', ['slug' => $l['slug'], 'error' => $e->getMessage()]);
+        return null;
+    }
+    if (strcasecmp($p['address'], (string) $l['address']) !== 0) {
+        auditLog('PAYMENT_LINK_ADDRESS_CHANGED', ['slug' => $l['slug'], 'expected' => $l['address'], 'got' => $p['address']]);
+        return null;
+    }
+    Database::execute('UPDATE `payment_links` SET `provider_ref` = :r WHERE `id` = :id', ['r' => $p['reference'], 'id' => $l['id']]);
+    return $p['reference'];
+}
+
+/**
+ * A deposit that didn't show up on its own: opens a fresh payment on the address and asks Switch to credit
+ * the given transaction to it.
+ * @return array{0: int, 1: string} HTTP status and the message for the customer
+ */
+function paymentLinkConfirmDeposit(array $l, string $input, string $by): array
+{
+    $network = PAYMENT_LINK_ASSETS[$l['asset']]['network'] ?? 'Solana';
+    $hash = txHashFromInput($input);
+    if (!isTxHashForFamily($hash, chainFamily((string) $l['asset']))) {
+        return [400, "That doesn't look like a {$network} transaction. Paste the transaction hash or the explorer link from the wallet it was sent from."];
+    }
+    ensurePaymentLinkPaymentsSchema();
+    if (Database::selectOne('SELECT `id` FROM `payment_link_payments` WHERE `tx_hash` = :h LIMIT 1', ['h' => $hash])) {
+        return [200, 'We already have this payment. It shows under the link.'];
+    }
+    $ref = paymentLinkOpenPayment($l);
+    if ($ref === null) {
+        return [502, "We couldn't check this payment right now. Try again in a few minutes."];
+    }
+    try {
+        switchApi()->confirmPayment($ref, $hash);
+    } catch (Throwable $e) {
+        if (!str_contains($e->getMessage(), 'DUPLICATE_REQUEST_EXISTS')) {
+            auditLog('PAYMENT_LINK_CONFIRM_REFUSED', ['slug' => $l['slug'], 'hash' => $hash, 'by' => $by, 'reference' => $ref, 'error' => $e->getMessage()]);
+            return [400, "We couldn't match that transaction to this link's address. Check it was sent there on {$network}, then try again or contact us."];
+        }
+    }
+    $now = date('Y-m-d H:i:s');
+    try {
+        Database::insert('payment_link_payments', [
+            'link_id' => $l['id'], 'switch_reference' => $ref, 'tx_hash' => $hash, 'status' => 'PROCESSING',
+            'asset' => $l['asset'], 'created_at' => $now, 'updated_at' => $now,
+        ]);
+    } catch (Throwable $e) {
+        // Already recorded by a webhook that beat us here.
+    }
+    auditLog('PAYMENT_LINK_DEPOSIT_CONFIRMED', ['slug' => $l['slug'], 'email' => $l['email'], 'hash' => $hash, 'reference' => $ref, 'by' => $by]);
+    runAfterResponse(static fn () => paymentLinkOpenPayment($l), 'Payment link: open the next payment');
+    // The confirm reply only says Switch got the request; the payment's status comes from Switch's status lookup.
+    try {
+        $live = switchApi()->getPaymentStatus($ref, 10)['data'] ?? null;
+        if (is_array($live) && !empty($live['status'])) {
+            $live['deposit'] = (is_array($live['deposit'] ?? null) ? $live['deposit'] : []) + ['address' => $l['address']];
+            recordPaymentLinkPayment($live, true);
+        }
+    } catch (Throwable $e) {
+        // The webhook and the cron bring the status in.
+    }
+    return [200, "Got it. We've asked for this payment to be credited. It's paid to your bank as soon as it's confirmed."];
+}
+
+/**
  * Records a payment to a link's address from Switch payment data (a webhook, or a status check).
  * Returns true when the address belongs to a payment link, so the caller doesn't treat it as an order.
  * $trusted: the data came from Switch's API or a signed webhook. Anything else is only logged.
@@ -239,6 +314,8 @@ function recordPaymentLinkPayment(array $d, bool $trusted): bool
         } catch (Throwable $e) {
             return true; // a retry of the same notification got here first
         }
+        // A new deposit used up the open payment: open the next one for whatever is sent after it.
+        runAfterResponse(static fn () => paymentLinkOpenPayment($link), 'Payment link: open the next payment');
     }
 
     $final = $fields['status'];
@@ -616,7 +693,35 @@ function registerPaymentLinkRoutes(Router $router): void
         ]));
     });
 
+    // A payment sent to the link that isn't showing: the owner pastes its transaction hash or explorer link.
+    $router->post('/api/payment-links/([a-z0-9-]{3,30})/confirm', function (string $slug) {
+        requirePaymentLinksOn();
+        $b = getJsonBody();
+        $email = referralEmailFrom(body($b, 'email'));
+        requireReferralAuth($email);
+        if (!rateLimitCheck('paylink_confirm_' . $email, 8, 3600)) {
+            jsonResponse(errorResponse('Too many attempts. Try again in an hour.', 429), 429);
+        }
+        $l = Database::selectOne('SELECT * FROM `payment_links` WHERE `slug` = :s AND `email` = :e', ['s' => $slug, 'e' => $email]);
+        if (!$l || empty($l['address'])) {
+            jsonResponse(errorResponse('Link not found', 404), 404);
+        }
+        [$code, $message] = paymentLinkConfirmDeposit($l, (string) body($b, 'hash', ''), $email);
+        jsonResponse($code === 200 ? successResponse(['message' => $message]) : errorResponse($message, $code), $code);
+    });
+
     // ─── Admin ───
+
+    $router->post('/api/admin/payment-links/([a-z0-9-]{3,30})/confirm', function (string $slug) {
+        requireAdminAuth();
+        ensurePaymentLinksSchema();
+        $l = Database::selectOne('SELECT * FROM `payment_links` WHERE `slug` = :s', ['s' => $slug]);
+        if (!$l || empty($l['address'])) {
+            jsonResponse(['success' => false, 'error' => 'Link not found'], 404);
+        }
+        [$code, $message] = paymentLinkConfirmDeposit($l, (string) body(getJsonBody(), 'hash', ''), 'admin');
+        jsonResponse(['success' => $code === 200, 'message' => $message, 'error' => $code === 200 ? null : $message], $code);
+    });
 
     $router->get('/api/admin/payment-links', function () {
         requireAdminAuth();
