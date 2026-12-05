@@ -281,10 +281,67 @@ try {
     [$code, $res] = $app_('POST', "/api/admin/dedicated-addresses/{$solId}/confirm", ['hash' => $sig('3z')], $admin);
     check($code === 200 && count($confirms()) === 3 && $audits('DEDICATED_DEPOSIT_CONFIRMED') === 2, 'the admin can confirm a deposit too');
 
+    // ── The deposit watcher: transfers on-chain that Switch never credited ──
+    require_once __DIR__ . '/../deposit_watch.php';
+    $pdo->exec("CREATE TABLE chain_deposits (id INTEGER PRIMARY KEY, chain TEXT NOT NULL, tx_hash TEXT NOT NULL, address TEXT NOT NULL, kind TEXT NOT NULL,
+        target_id INTEGER NOT NULL, asset TEXT NOT NULL, amount REAL, sent_at TEXT, state TEXT NOT NULL DEFAULT 'SEEN', attempts INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT, created_at TEXT, updated_at TEXT, UNIQUE (chain, tx_hash, address))");
+    file_put_contents($tmp . '/data/.chain_deposits_schema_v1', 'test');
+    putenv("SOLANA_RPC_URL=http://127.0.0.1:{$mockPort}/solana");
+    putenv("TRONGRID_URL=http://127.0.0.1:{$mockPort}/tron");
+    foreach (['ethereum', 'bsc', 'polygon', 'arbitrum', 'base'] as $c) {
+        putenv('EVM_RPC_' . strtoupper($c) . "=http://127.0.0.1:{$mockPort}/evm/{$c}");
+    }
+    // A Tron address (Switch gives Tron a new address each time in the mock, so this one is put in directly) and a
+    // real-shaped Base address: confirming on them can't open a fresh payment, so the one already held is used.
+    $tronAddr = 'TStaticAdaTron00000000000000000000';
+    $pdo->exec("INSERT INTO dedicated_addresses (email, asset, bank_code, bank_name, account_number, account_name, address, provider_ref, created_at, updated_at)
+        VALUES ('{$ada}', 'tron:usdt', '058', 'Guaranty Trust Bank', '0123456789', 'ADA LOVELACE', '{$tronAddr}', 'tron-ref-1', datetime('now'), datetime('now'))");
+    $baseAddr = '0x1111111111111111111111111111111111111111';
+    $pdo->exec("UPDATE dedicated_addresses SET address = '{$baseAddr}', provider_ref = 'base-ref-1' WHERE id = " . (int) ($base['data']['id'] ?? 0));
+    $tronTx = str_repeat('ab', 32);
+    $baseTx = '0x' . str_repeat('cd', 32);
+    $pad = static fn (string $a) => '0x' . str_pad(substr(strtolower($a), 2), 64, '0', STR_PAD_LEFT);
+    file_put_contents($tmp . '/chain_state.json', json_encode([
+        'solana' => [$solAddress => ['Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB' => [
+            ['sig' => 'h1', 'delta' => 20, 'time' => time() - 3600],          // credited already (dep-1)
+            ['sig' => $sig('8b'), 'delta' => 2.5, 'time' => time() - 3600],   // left behind
+            ['sig' => $sig('9c'), 'delta' => 0.0002, 'time' => time() - 3600], // dust
+        ]]],
+        'tron' => [$tronAddr => [['transaction_id' => $tronTx, 'to' => $tronAddr, 'value' => '5000000', 'block_timestamp' => (time() - 3600) * 1000, 'token_info' => ['decimals' => 6]]]],
+        'evm' => ['base' => ['latest' => 5000, 'logs' => [[
+            'blockNumber' => 4990, 'address' => '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+            'topics' => [WATCH_TRANSFER_TOPIC, $pad('0x2222222222222222222222222222222222222222'), $pad($baseAddr)],
+            'data' => '0x' . str_pad(dechex(3000000), 64, '0', STR_PAD_LEFT), 'transactionHash' => $baseTx,
+        ]]]],
+    ]));
+    $states = static fn () => array_column($GLOBALS['pdo']->query('SELECT tx_hash, state FROM chain_deposits')->fetchAll(), 'state', 'tx_hash');
+    $confirmsBefore = count($confirms());
+
+    $first = watchPermanentDeposits(60);
+    $st = $states();
+    check(($st['h1'] ?? '') === 'RECORDED' && ($st[$sig('8b')] ?? '') === 'SEEN' && ($st[$tronTx] ?? '') === 'SEEN' && ($st[$baseTx] ?? '') === 'SEEN'
+        && !isset($st[$sig('9c')]) && count($confirms()) === $confirmsBefore,
+        'watcher, first look: credited deposits are recognised, new ones wait for Switch, dust is ignored, nothing is sent yet');
+
+    $pdo->exec("UPDATE chain_deposits SET created_at = '2000-01-01 00:00:00' WHERE state = 'SEEN'");
+    $second = watchPermanentDeposits(60);
+    $st = $states();
+    $sent = array_column(array_slice($confirms(), $confirmsBefore), 'reference', 'hash');
+    check(($st[$sig('8b')] ?? '') === 'CONFIRMED' && ($st[$tronTx] ?? '') === 'CONFIRMED' && ($st[$baseTx] ?? '') === 'CONFIRMED' && count($sent) === 3,
+        'watcher, a few minutes later: Solana, Tron and Base deposits Switch left behind are sent to be credited');
+    check(($sent[$tronTx] ?? '') === 'tron-ref-1' && ($sent[$baseTx] ?? '') === 'base-ref-1' && ($sent[$sig('8b')] ?? '') !== '',
+        "when Switch won't open a fresh payment, the payment already held on the address is used");
+    $placeholder = $pdo->query('SELECT status FROM dedicated_address_payments WHERE tx_hash = ' . $pdo->quote($baseTx))->fetchColumn();
+    check($placeholder === 'PROCESSING' && $audits('DEPOSIT_WATCH_CONFIRMED') === 3, 'the owner sees them on the way, and each is in the audit log');
+
+    $third = watchPermanentDeposits(60);
+    check(count($confirms()) === $confirmsBefore + 3 && !isset($third['confirmed']), 'nothing is sent twice on the next run');
+
     // ── Admin ──
     [$code, $res] = $app_('GET', '/api/admin/dedicated-addresses', null, $admin);
     $all = array_column($res['addresses'] ?? [], null, 'id');
-    check($code === 200 && count($all) === 5 && ($all[$d['id']]['email'] ?? '') === $ada && ($all[$d['id']]['paid_count'] ?? 0) === 1 && ($res['hidden_networks'] ?? null) === [],
+    check($code === 200 && count($all) === 6 && ($all[$d['id']]['email'] ?? '') === $ada && ($all[$d['id']]['paid_count'] ?? 0) === 1 && ($res['hidden_networks'] ?? null) === [],
         'admin sees every address with its owner and what it has paid out');
 
     // ── Off again ──

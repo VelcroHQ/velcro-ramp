@@ -81,5 +81,84 @@ if ($path === '/payment/status') {
     exit;
 }
 
+// ── Chains, for the deposit watcher: answered from chain_state.json, written by the test ──
+$chain = json_decode((string) @file_get_contents($base . '/chain_state.json'), true) ?: [];
+$rpcReply = static function ($result): void {
+    echo json_encode(['jsonrpc' => '2.0', 'id' => 1, 'result' => $result]);
+    exit;
+};
+
+// Solana JSON-RPC. chain_state.solana[owner][mint] = [{sig, delta, time}]; the token account is "ATA-{owner}-{mint}".
+if ($path === '/solana') {
+    $method = (string) ($body['method'] ?? '');
+    $params = $body['params'] ?? [];
+    $sol = $chain['solana'] ?? [];
+    if ($method === 'getTokenAccountsByOwner') {
+        $owner = (string) ($params[0] ?? '');
+        $mint = (string) ($params[1]['mint'] ?? '');
+        $rpcReply(['value' => isset($sol[$owner][$mint]) ? [['pubkey' => "ATA-{$owner}-{$mint}", 'account' => []]] : []]);
+    }
+    $find = static function (callable $match) use ($sol) {
+        foreach ($sol as $owner => $mints) {
+            foreach ($mints as $mint => $txs) {
+                $r = $match("ATA-{$owner}-{$mint}", $txs);
+                if ($r !== null) {
+                    return $r;
+                }
+            }
+        }
+        return null;
+    };
+    if ($method === 'getSignaturesForAddress') {
+        $pubkey = (string) ($params[0] ?? '');
+        $rpcReply($find(static fn ($ata, $txs) => $ata === $pubkey ? array_map(static fn ($t) => ['signature' => $t['sig'], 'blockTime' => $t['time'], 'err' => null], $txs) : null) ?? []);
+    }
+    if ($method === 'getTransaction') {
+        $sig = (string) ($params[0] ?? '');
+        $rpcReply($find(static function ($ata, $txs) use ($sig) {
+            foreach ($txs as $t) {
+                if ($t['sig'] === $sig) {
+                    return [
+                        'meta' => ['err' => null,
+                            'preTokenBalances' => [['accountIndex' => 1, 'uiTokenAmount' => ['uiAmountString' => '0']]],
+                            'postTokenBalances' => [['accountIndex' => 1, 'uiTokenAmount' => ['uiAmountString' => (string) $t['delta']]]]],
+                        'transaction' => ['message' => ['accountKeys' => [['pubkey' => 'Sender111'], ['pubkey' => $ata]]]],
+                    ];
+                }
+            }
+            return null;
+        }));
+    }
+    $rpcReply(null);
+}
+
+// TronGrid: chain_state.tron[address] = [TRC-20 transfer records].
+if (preg_match('#^/tron/v1/accounts/([^/]+)/transactions/trc20$#', $path, $m)) {
+    echo json_encode(['success' => true, 'data' => $chain['tron'][$m[1]] ?? []]);
+    exit;
+}
+
+// EVM JSON-RPC per chain: chain_state.evm[chain] = {latest, logs: [{blockNumber, address, topics, data, transactionHash}]}.
+if (preg_match('#^/evm/([a-z]+)$#', $path, $m)) {
+    $evm = $chain['evm'][$m[1]] ?? ['latest' => 0, 'logs' => []];
+    $method = (string) ($body['method'] ?? '');
+    if ($method === 'eth_blockNumber') {
+        $rpcReply('0x' . dechex((int) $evm['latest']));
+    }
+    if ($method === 'eth_getLogs') {
+        $f = $body['params'][0] ?? [];
+        $from = hexdec((string) ($f['fromBlock'] ?? '0x0'));
+        $to = hexdec((string) ($f['toBlock'] ?? '0x0'));
+        $contracts = array_map('strtolower', (array) ($f['address'] ?? []));
+        $recipients = array_map('strtolower', (array) ($f['topics'][2] ?? []));
+        $rpcReply(array_values(array_map(
+            static fn ($l) => array_merge($l, ['blockNumber' => '0x' . dechex((int) $l['blockNumber'])]),
+            array_filter($evm['logs'], static fn ($l) => $l['blockNumber'] >= $from && $l['blockNumber'] <= $to
+                && in_array(strtolower($l['address']), $contracts, true) && in_array(strtolower($l['topics'][2]), $recipients, true))
+        )));
+    }
+    $rpcReply(null);
+}
+
 http_response_code(404);
 echo json_encode(['success' => false, 'message' => "No mock for {$path}"]);

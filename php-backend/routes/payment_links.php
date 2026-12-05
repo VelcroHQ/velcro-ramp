@@ -193,7 +193,8 @@ function paymentLinkConfirmDeposit(array $l, string $input, string $by): array
     if (Database::selectOne('SELECT `id` FROM `payment_link_payments` WHERE `tx_hash` = :h LIMIT 1', ['h' => $hash])) {
         return [200, 'We already have this payment. It shows under the link.'];
     }
-    $ref = paymentLinkOpenPayment($l);
+    // A fresh payment for this deposit; if Switch won't open one, try the payment we already hold on the address.
+    $ref = paymentLinkOpenPayment($l) ?? ((string) ($l['provider_ref'] ?? '') ?: null);
     if ($ref === null) {
         return [502, "We couldn't check this payment right now. Try again in a few minutes."];
     }
