@@ -168,13 +168,16 @@ function payoutTimeText(t) {
   return `${n} ${unit}${n === 1 ? '' : 's'}`;
 }
 
+// Times Velcro states itself instead of the payout partner's figure (the admin's call): Nigeria, every provider.
+const PAYOUT_TIME_OVERRIDE = { NG: '30 seconds' };
+
 // The reassurance line under "Get deposit address": the payout partner's real time for this country.
 function updatePayoutSpeed() {
   const line = document.getElementById('sell-btn')?.nextElementSibling?.querySelector(':scope > span:last-child');
   if (!line) return;
   if (!line.dataset.original) line.dataset.original = line.innerHTML;
   const lim = (typeof sellProvider === 'undefined' || sellProvider === 'switch') ? countryLimits() : null;
-  const time = lim ? payoutTimeText(lim.time) : null;
+  const time = PAYOUT_TIME_OVERRIDE[currentCountry] || (lim ? payoutTimeText(lim.time) : null);
   if (!time) {
     line.innerHTML = line.dataset.original;
     return;
