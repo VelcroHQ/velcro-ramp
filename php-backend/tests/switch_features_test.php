@@ -330,6 +330,32 @@ try {
     [$code, $res] = $api('POST', '/api/initiate', ['amount' => 150] + $zaSell);
     t_check(!str_contains((string) ($res['message'] ?? ''), 'for payouts in ZAR'), 'a sell inside the limits gets past the check');
 
+    // ─── Admin: look up a deposit address ───
+    $addr = 'JDHWqf1C5RxVUzExaLmL3DtugkNyQTYCikjpiJwPYK5j';
+    $pdo->exec('CREATE TABLE dedicated_addresses (id INTEGER PRIMARY KEY, email TEXT, label TEXT, asset TEXT, bank_code TEXT, bank_name TEXT, account_number TEXT, account_name TEXT, address TEXT, provider_ref TEXT, created_at TEXT, updated_at TEXT)');
+    $pdo->exec('CREATE TABLE dedicated_address_payments (id INTEGER PRIMARY KEY, address_id INTEGER, switch_reference TEXT, tx_hash TEXT, status TEXT, asset TEXT, amount REAL, amount_usd REAL, fiat_amount REAL, fiat_currency TEXT, rate REAL, created_at TEXT, updated_at TEXT)');
+    $pdo->prepare("INSERT INTO dedicated_addresses (id, email, asset, bank_code, bank_name, account_number, account_name, address, provider_ref, created_at) VALUES (1, 'owner@example.com', 'solana:usdc', '100004', 'OPay', '8012345678', 'ADA OWNER', ?, 'ref-a', '2026-12-04 18:40:00')")->execute([$addr]);
+    $pdo->exec("INSERT INTO dedicated_address_payments (address_id, switch_reference, tx_hash, status, asset, amount, fiat_amount, fiat_currency, created_at) VALUES (1, 'ref-a', '21FDwhMx', 'COMPLETED', 'solana:usdc', 1.000161, 1450, 'NGN', '2026-12-04 18:43:00')");
+    $pay = static fn (string $ref, string $st, string $address, ?float $recv, string $hash, string $at) => ['reference' => $ref, 'status' => $st, 'type' => 'OFFRAMP',
+        'deposit' => ['address' => $address, 'asset' => 'solana:usdc', 'amount' => 1], 'source' => ['amount' => $recv, 'currency' => 'USDC'], 'destination' => ['amount' => 1450, 'currency' => 'NGN'],
+        'beneficiary' => 'ADA OWNER', 'meta' => ['hash' => $hash], 'created_at' => $at];
+    $switch(['history' => [
+        $pay('ref-a', 'COMPLETED', $addr, 1.000161, '21FDwhMx', '2026-12-04T18:40:00Z'),
+        $pay('ref-other', 'COMPLETED', '9xOtherAddress11111111111111111111111111111', 2.0, 'zzz', '2026-12-04T19:00:00Z'),
+        $pay('ref-b', 'AWAITING_DEPOSIT', '3kBUwEEG9drC7HyFRXEdWM28X7Cnj56FiKQY2yUrHvc3', null, '', '2026-12-05T04:15:00Z'),
+    ], 'by_address' => [$addr => $pay('ref-a', 'COMPLETED', $addr, 1.000161, '21FDwhMx', '2026-12-04T18:40:00Z')]]);
+    [$code, $lk] = $api('GET', '/api/admin/switch/address?address=' . $addr, null, $auth);
+    t_check($code === 200 && count($lk['payments'] ?? []) === 1 && ($lk['payments'][0]['reference'] ?? '') === 'ref-a' && ($lk['history_scanned'] ?? 0) === 3,
+        "the lookup finds Switch's payments on the address, even when Switch's search doesn't match addresses");
+    t_check(($lk['latest']['status'] ?? '') === 'COMPLETED' && ($lk['latest']['received'] ?? null) === 1.000161, "it shows Switch's latest payment on the address");
+    t_check(($lk['velcro']['dedicated'][0]['account_number'] ?? '') === '••5678' && count($lk['velcro']['dedicated_payments'] ?? []) === 1,
+        "it shows Velcro's own records for the address, with the account number shortened");
+    t_check(($lk['velcro']['chain_deposits'] ?? null) === [], "a missing on-chain watcher table doesn't break it");
+    [$code] = $api('GET', '/api/admin/switch/address?address=bad!', null, $auth);
+    t_check($code === 400, 'a malformed address is refused');
+    [$code] = $api('GET', '/api/admin/switch/address?address=' . $addr);
+    t_check($code === 401, 'the lookup needs the admin login');
+
     $switch(['coverage' => 'down']);
     t_check(refreshSwitchCoverage(true) === 0 && ((json_decode((string) file_get_contents($tmp . '/data/switch_coverage.json'), true)['countries']['ZA'] ?? null) !== null),
         'when Switch is down the last saved limits stay in use');

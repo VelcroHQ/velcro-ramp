@@ -35,6 +35,9 @@ $ok = static function (mixed $data): never {
 
 switch ($path) {
     case '/payment/status':
+        if (isset($_GET['address'])) {
+            $ok($state['by_address'][(string) $_GET['address']] ?? null);
+        }
         $ref = (string) ($_GET['reference'] ?? '');
         $status = (string) ($state['statuses'][$ref] ?? ($state['status'] ?? 'down'));
         if ($status === 'down') {
@@ -78,6 +81,11 @@ switch ($path) {
         $ok($state['summary'] ?? null);
     case '/payment/history':
         $items = $state['history'] ?? [];
+        if (!empty($_GET['search']) && !empty($state['history_search_works'])) {
+            $items = array_values(array_filter($items, static fn ($p) => ($p['deposit']['address'] ?? '') === $_GET['search'] || ($p['reference'] ?? '') === $_GET['search']));
+        } elseif (!empty($_GET['search'])) {
+            $items = []; // like a search that only matches references
+        }
         $page = max(1, (int) ($_GET['page'] ?? 1));
         $limit = max(1, (int) ($_GET['limit'] ?? 10));
         $ok(['data' => array_slice($items, ($page - 1) * $limit, $limit), 'page' => $page, 'limit' => $limit, 'total' => count($items), 'pages' => (int) ceil(count($items) / $limit)]);

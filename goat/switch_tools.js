@@ -90,6 +90,16 @@ function drawSwitchTools() {
                 <button class="btn-primary" id="sw-rec-btn" onclick="runSwitchReconcile()">Compare</button>
             </div>
             <div id="sw-rec-out"><p style="color: var(--text-secondary); font-size: 13px;">Choose dates and press Compare.</p></div>
+        </div>
+
+        <div class="table-card" style="margin-top: 20px;">
+            <h3 style="margin-bottom: 4px; font-size: 16px;">Look up a deposit address</h3>
+            <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 14px;">Paste any deposit address (a dedicated address, payment link or order) to see every payment Switch has on it next to what Velcro recorded and what the on-chain watcher saw. Use it when a customer says a deposit didn't arrive.</p>
+            <div class="sw-filters">
+                <input type="search" id="sw-addr-input" placeholder="Deposit address" autocomplete="off" spellcheck="false" onkeydown="if (event.key === 'Enter') lookupSwitchAddress()">
+                <button class="btn-primary" id="sw-addr-btn" onclick="lookupSwitchAddress()">Look up</button>
+            </div>
+            <div id="sw-addr-out"></div>
         </div>`;
     if (window.lucide) lucide.createIcons();
 }
@@ -269,6 +279,70 @@ async function resendSwitchWebhook(ref, btn) {
         showToast(e.message, 'error');
         btn.disabled = false;
         btn.innerText = 'Resend';
+    }
+}
+
+// ─── Address lookup ───
+
+async function lookupSwitchAddress() {
+    const input = document.getElementById('sw-addr-input');
+    const out = document.getElementById('sw-addr-out');
+    const btn = document.getElementById('sw-addr-btn');
+    const address = (input.value || '').trim();
+    if (!address) { input.focus(); return; }
+    btn.disabled = true;
+    out.innerHTML = '<p style="color: var(--text-secondary); font-size: 13px;">Asking Switch… this can take a few seconds.</p>';
+    try {
+        const d = await swGet(`/api/admin/switch/address?address=${encodeURIComponent(address)}`);
+        const v = d.velcro || {};
+        const money = (n, c) => n == null ? '—' : `${Number(n).toLocaleString('en-US', { maximumFractionDigits: 6 })}${c ? ' ' + escapeHtml(c) : ''}`;
+        const payRows = list => list.map(p => `
+            <tr>
+                <td data-label="When">${fmtDateTime(p.created_at)}</td>
+                <td data-label="Reference"><span style="font-family: monospace;" title="${escapeHtml(p.reference)}">${escapeHtml(swShort(p.reference))}</span></td>
+                <td data-label="Status">${swPill(p.status)}</td>
+                <td data-label="Expected">${money(p.expected, (p.asset || '').split(':')[1]?.toUpperCase())}</td>
+                <td data-label="Received">${money(p.received)}</td>
+                <td data-label="Paid out">${money(p.paid_out, p.paid_out_currency)}</td>
+                <td data-label="Deposit hash"><span style="font-family: monospace;" title="${escapeHtml(p.hash)}">${escapeHtml(swShort(p.hash) || '—')}</span></td>
+            </tr>`).join('');
+        const table = (head, body, empty) => body ? `<table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>` : `<p style="color: var(--text-secondary); font-size: 13px;">${empty}</p>`;
+        const owner = (v.dedicated || []).map(r => `Dedicated address #${r.id} · ${escapeHtml(r.email)} · ${escapeHtml(r.bank_name || '')} ${escapeHtml(r.account_number || '')} · ${escapeHtml(r.asset)}`)
+            .concat((v.payment_links || []).map(r => `Payment link ${escapeHtml(r.slug)} · ${escapeHtml(r.email)} · ${escapeHtml(r.bank_name || '')} ${escapeHtml(r.account_number || '')} · ${escapeHtml(r.status)}`))
+            .concat((v.orders || []).map(r => `Order ${escapeHtml(swShort(r.reference))} · ${escapeHtml(r.type)} · ${escapeHtml(r.status)}`));
+        const ours = (v.dedicated_payments || []).concat(v.payment_link_payments || []);
+        out.innerHTML = `
+            <p style="font-size: 13px; margin-bottom: 12px;"><b>On Velcro:</b> ${owner.length ? owner.join('<br>') : 'no dedicated address, payment link or order uses this address.'}</p>
+            ${d.latest_error ? `<p class="modal-warning"><i data-lucide="alert-triangle"></i><span>Switch's latest-payment check failed: ${escapeHtml(d.latest_error)}</span></p>` : ''}
+            ${d.history_error ? `<p class="modal-warning"><i data-lucide="alert-triangle"></i><span>Couldn't read Switch's payment list: ${escapeHtml(d.history_error)}</span></p>` : ''}
+            <h4 style="font-size: 14px; margin: 14px 0 8px;">Switch's payments on this address (${(d.payments || []).length}, from ${Number(d.history_scanned || 0).toLocaleString()} checked)</h4>
+            ${table(['When', 'Reference', 'Status', 'Expected', 'Received', 'Paid out', 'Deposit hash'], payRows(d.payments || []), "Switch's payment list has none on this address in the last 14 days.")}
+            <h4 style="font-size: 14px; margin: 14px 0 8px;">Switch's latest payment (status by address)</h4>
+            ${table(['When', 'Reference', 'Status', 'Expected', 'Received', 'Paid out', 'Deposit hash'], d.latest ? payRows([d.latest]) : '', 'Switch returned no payment for this address.')}
+            <h4 style="font-size: 14px; margin: 14px 0 8px;">Payments Velcro recorded</h4>
+            ${table(['When', 'Reference', 'Status', 'Amount', 'Paid out', 'Deposit hash'], ours.map(p => `
+                <tr>
+                    <td data-label="When">${fmtDateTime(p.created_at)}</td>
+                    <td data-label="Reference"><span style="font-family: monospace;" title="${escapeHtml(p.switch_reference)}">${escapeHtml(swShort(p.switch_reference))}</span></td>
+                    <td data-label="Status">${swPill(p.status)}</td>
+                    <td data-label="Amount">${money(p.amount, (p.asset || '').split(':')[1]?.toUpperCase())}</td>
+                    <td data-label="Paid out">${money(p.fiat_amount, p.fiat_currency)}</td>
+                    <td data-label="Deposit hash"><span style="font-family: monospace;" title="${escapeHtml(p.tx_hash)}">${escapeHtml(swShort(p.tx_hash) || '—')}</span></td>
+                </tr>`).join(''), 'None.')}
+            <h4 style="font-size: 14px; margin: 14px 0 8px;">Transfers the on-chain watcher saw</h4>
+            ${table(['Sent', 'Hash', 'Amount', 'State', 'Note'], (v.chain_deposits || []).map(c => `
+                <tr>
+                    <td data-label="Sent">${fmtDateTime(c.sent_at)}</td>
+                    <td data-label="Hash"><span style="font-family: monospace;" title="${escapeHtml(c.tx_hash)}">${escapeHtml(swShort(c.tx_hash))}</span></td>
+                    <td data-label="Amount">${money(c.amount, (c.asset || '').split(':')[1]?.toUpperCase())}</td>
+                    <td data-label="State">${escapeHtml(c.state)}${c.attempts ? ` · ${c.attempts} tries` : ''}</td>
+                    <td data-label="Note">${escapeHtml(c.last_error || '')}</td>
+                </tr>`).join(''), 'None recorded.')}`;
+        if (window.lucide) lucide.createIcons();
+    } catch (e) {
+        out.innerHTML = `<p style="color: var(--failed); font-size: 13px;">${escapeHtml(e.message)}</p>`;
+    } finally {
+        btn.disabled = false;
     }
 }
 

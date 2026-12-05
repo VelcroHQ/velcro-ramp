@@ -48,8 +48,112 @@ function switchAdminDate(string $key, string $default): string
     return preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && strtotime($v) ? $v : $default;
 }
 
+/** One Switch payment, trimmed to what the address lookup shows. */
+function switchAdminPaymentSummary(array $p): array
+{
+    $status = strtoupper((string) ($p['status'] ?? ''));
+    return [
+        'reference' => (string) ($p['reference'] ?? ''),
+        'status' => $status === 'SUCCESS' || $status === 'SUCCESSFUL' ? 'COMPLETED' : $status,
+        'type' => (string) ($p['type'] ?? ''),
+        'deposit_address' => (string) ($p['deposit']['address'] ?? ''),
+        'asset' => (string) ($p['deposit']['asset'] ?? ''),
+        'expected' => is_numeric($p['deposit']['amount'] ?? null) ? (float) $p['deposit']['amount'] : null,
+        'received' => is_numeric($p['source']['amount'] ?? null) ? (float) $p['source']['amount'] : null,
+        'paid_out' => is_numeric($p['destination']['amount'] ?? null) ? (float) $p['destination']['amount'] : null,
+        'paid_out_currency' => (string) ($p['destination']['currency'] ?? ''),
+        'beneficiary' => is_scalar($p['beneficiary'] ?? null) ? (string) $p['beneficiary'] : '',
+        'hash' => (string) ($p['meta']['hash'] ?? ''),
+        'created_at' => $p['created_at'] ?? null,
+        'updated_at' => $p['updated_at'] ?? null,
+    ];
+}
+
+/** Velcro's own rows for a deposit address: dedicated addresses, payment links, orders, and what the on-chain watcher saw. */
+function switchAdminAddressRecords(string $address): array
+{
+    $q = static function (string $sql, array $params): array {
+        try {
+            return Database::safeSelect($sql, $params, []);
+        } catch (Throwable $e) {
+            return []; // that feature's table doesn't exist yet
+        }
+    };
+    $dedicated = $q('SELECT `id`, `email`, `asset`, `bank_name`, `account_number`, `account_name`, `provider_ref`, `created_at` FROM `dedicated_addresses` WHERE `address` = :a', ['a' => $address]);
+    $ids = array_map(static fn ($r) => (int) $r['id'], $dedicated);
+    $dedicatedPayments = $ids ? $q('SELECT `address_id`, `switch_reference`, `tx_hash`, `status`, `asset`, `amount`, `fiat_amount`, `fiat_currency`, `created_at` FROM `dedicated_address_payments` WHERE `address_id` IN (' . implode(',', $ids) . ') ORDER BY `id`', []) : [];
+    $links = $q('SELECT `id`, `slug`, `email`, `asset`, `bank_name`, `account_number`, `status`, `created_at` FROM `payment_links` WHERE `address` = :a', ['a' => $address]);
+    $linkIds = array_map(static fn ($r) => (int) $r['id'], $links);
+    $linkPayments = $linkIds ? $q('SELECT `link_id`, `switch_reference`, `tx_hash`, `status`, `asset`, `amount`, `fiat_amount`, `fiat_currency`, `created_at` FROM `payment_link_payments` WHERE `link_id` IN (' . implode(',', $linkIds) . ') ORDER BY `id`', []) : [];
+    $orders = $q('SELECT `reference`, `type`, `status`, `asset`, `amount`, `email`, `created_at` FROM `transactions` WHERE `deposit_address` = :a ORDER BY `id` DESC LIMIT 20', ['a' => $address]);
+    $chain = $q('SELECT `chain`, `tx_hash`, `kind`, `target_id`, `asset`, `amount`, `sent_at`, `state`, `attempts`, `last_error` FROM `chain_deposits` WHERE `address` = :a ORDER BY `id`', ['a' => $address]);
+    $last4 = static fn (array $rows) => array_map(static function ($r) {
+        if (isset($r['account_number'])) {
+            $r['account_number'] = '••' . substr((string) $r['account_number'], -4);
+        }
+        return $r;
+    }, $rows);
+    return [
+        'dedicated' => $last4($dedicated),
+        'dedicated_payments' => $dedicatedPayments,
+        'payment_links' => $last4($links),
+        'payment_link_payments' => $linkPayments,
+        'orders' => $orders,
+        'chain_deposits' => $chain,
+    ];
+}
+
 function registerSwitchAdminRoutes(Router $router): void
 {
+    // Everything Switch and Velcro know about one deposit address: Switch's latest payment on it, every payment in
+    // Switch's history that used it, and Velcro's own rows. For checking what happened to deposits on permanent addresses.
+    $router->get('/api/admin/switch/address', function () {
+        requireAdminAuth();
+        $address = trim((string) query('address', ''));
+        if (!preg_match('/^[A-Za-z0-9]{20,100}$/', $address)) {
+            jsonResponse(['success' => false, 'error' => 'Paste a deposit address.'], 400);
+        }
+        $out = ['success' => true, 'address' => $address, 'latest' => null, 'latest_error' => null, 'payments' => [], 'history_error' => null, 'history_scanned' => 0];
+        try {
+            $d = switchApi()->getPaymentStatusByAddress($address, 15)['data'] ?? null;
+            $out['latest'] = is_array($d) && $d ? switchAdminPaymentSummary($d) : null;
+        } catch (Throwable $e) {
+            $out['latest_error'] = $e->getMessage();
+        }
+        // Switch's history: first its search, then (if that finds nothing) the last 14 days page by page.
+        $seen = [];
+        $collect = static function (array $page) use ($address, &$out, &$seen): void {
+            foreach ((array) ($page['data'] ?? []) as $p) {
+                if (!is_array($p)) {
+                    continue;
+                }
+                $out['history_scanned']++;
+                $ref = (string) ($p['reference'] ?? '');
+                if (strcasecmp((string) ($p['deposit']['address'] ?? ''), $address) === 0 && !isset($seen[$ref])) {
+                    $seen[$ref] = true;
+                    $out['payments'][] = switchAdminPaymentSummary($p);
+                }
+            }
+        };
+        try {
+            $collect(switchApi()->getHistory(['search' => $address, 'limit' => 100])['data'] ?? []);
+            if (!$out['payments']) {
+                $start = gmdate('Y-m-d', time() - 14 * 86400);
+                for ($page = 1; $page <= SWITCH_RECONCILE_MAX_PAGES; $page++) {
+                    $p = switchApi()->getHistory(['start_date' => $start, 'page' => $page, 'limit' => 100])['data'] ?? [];
+                    $collect($p);
+                    if ($page >= (int) ($p['pages'] ?? 1)) {
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable $e) {
+            $out['history_error'] = $e->getMessage();
+        }
+        usort($out['payments'], static fn ($a, $b) => strcmp((string) $a['created_at'], (string) $b['created_at']));
+        $out['velcro'] = switchAdminAddressRecords($address);
+        jsonResponse($out);
+    });
     $router->get('/api/admin/switch/webhooks', function () {
         requireAdminAuth();
         $status = strtoupper(trim((string) query('status', 'FAILED')));
