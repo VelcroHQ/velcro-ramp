@@ -67,6 +67,7 @@ require_once __DIR__ . '/routes/store.php';
 require_once __DIR__ . '/routes/merchant_payouts.php';
 require_once __DIR__ . '/routes/payment_links.php';
 require_once __DIR__ . '/routes/dedicated_addresses.php';
+require_once __DIR__ . '/deposit_watch.php'; // the on-chain balance check before a manual confirm
 require_once __DIR__ . '/routes/swap.php';
 require_once __DIR__ . '/routes/switch_admin.php';
 require_once __DIR__ . '/routes/saved_accounts.php';

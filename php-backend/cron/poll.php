@@ -13,6 +13,7 @@ require_once __DIR__ . '/../poll_helpers.php';
 require_once __DIR__ . '/../routes/payment_links.php';
 require_once __DIR__ . '/../routes/dedicated_addresses.php';
 require_once __DIR__ . '/../deposit_watch.php';
+require_once __DIR__ . '/../order_watch.php';
 
 // Allow CLI access OR web access with valid admin key
 $isCli = (php_sapi_name() === 'cli');
@@ -44,6 +45,8 @@ try {
     $dedicatedChecked = dedicatedCheckPayments(); // the same for dedicated addresses
     $watched = watchPermanentDeposits(60); // deposits on-chain that Switch hasn't credited (several close together)
     $watchedText = $watched ? implode(', ', array_map(static fn ($k, $v) => "{$k} {$v}", array_keys($watched), $watched)) : 'nothing new';
+    $orders = watchOrderDeposits(30); // sells whose coins Switch missed (paid late, or not picked up)
+    $watchedText .= "; sell deposits: checked {$orders['checked']}, seen {$orders['seen']}, sent to be credited {$orders['confirmed']}, credited {$orders['credited']}, given up {$orders['gave_up']}";
     echo "[" . gmdate('c') . "] Poll complete. Receipts sent: {$receipts}, reminders sent: {$reminders}, campaign emails sent: {$campaigns}, disposable-email list: {$disposable}, HostFi addresses requested: {$stocked}, payment links set up: {$linksReady}, payment link addresses checked: {$linksChecked}, dedicated addresses checked: {$dedicatedChecked}, deposit watch: {$watchedText}\n";
 } finally {
     flock($fp, LOCK_UN);

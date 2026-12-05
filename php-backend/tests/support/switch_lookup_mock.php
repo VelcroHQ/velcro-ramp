@@ -69,6 +69,13 @@ if ($path === '/payment/confirm') {
     exit;
 }
 
+if ($path === '/payment/history') {
+    $payments = json_decode((string) @file_get_contents($base . '/switch_payments.json'), true) ?: [];
+    $list = $payments['history'] ?? [];
+    echo json_encode(['success' => true, 'data' => ['data' => $list, 'page' => 1, 'limit' => 100, 'total' => count($list), 'pages' => 1]]);
+    exit;
+}
+
 if ($path === '/payment/status') {
     $payments = json_decode((string) @file_get_contents($base . '/switch_payments.json'), true) ?: [];
     $d = isset($_GET['reference']) ? ($payments['by_reference'][$_GET['reference']] ?? null) : ($payments['by_address'][$_GET['address'] ?? ''] ?? null);
@@ -88,7 +95,8 @@ $rpcReply = static function ($result): void {
     exit;
 };
 
-// Solana JSON-RPC. chain_state.solana[owner][mint] = [{sig, delta, time}]; the token account is "ATA-{owner}-{mint}".
+// Solana JSON-RPC. chain_state.solana[owner][mint] = [{sig, delta, time}]; the token account is "ATA-{owner}-{mint}";
+// its balance is chain_state.balances[owner][mint] (0 if not set).
 if ($path === '/solana') {
     $method = (string) ($body['method'] ?? '');
     $params = $body['params'] ?? [];
@@ -96,7 +104,9 @@ if ($path === '/solana') {
     if ($method === 'getTokenAccountsByOwner') {
         $owner = (string) ($params[0] ?? '');
         $mint = (string) ($params[1]['mint'] ?? '');
-        $rpcReply(['value' => isset($sol[$owner][$mint]) ? [['pubkey' => "ATA-{$owner}-{$mint}", 'account' => []]] : []]);
+        $bal = $chain['balances'][$owner][$mint] ?? null;
+        $rpcReply(['value' => isset($sol[$owner][$mint]) || $bal !== null ? [['pubkey' => "ATA-{$owner}-{$mint}",
+            'account' => ['data' => ['parsed' => ['info' => ['tokenAmount' => ['uiAmountString' => (string) ($bal ?? 0)]]]]]]] : []]);
     }
     $find = static function (callable $match) use ($sol) {
         foreach ($sol as $owner => $mints) {
@@ -132,18 +142,27 @@ if ($path === '/solana') {
     $rpcReply(null);
 }
 
-// TronGrid: chain_state.tron[address] = [TRC-20 transfer records].
+// TronGrid: chain_state.tron[address] = [TRC-20 transfer records]; chain_state.tron_balances[address] = {contract: raw}.
+if (preg_match('#^/tron/v1/accounts/([^/]+)$#', $path, $m)) {
+    echo json_encode(['success' => true, 'data' => [['trc20' => [$chain['tron_balances'][$m[1]] ?? (object) []]]]]);
+    exit;
+}
 if (preg_match('#^/tron/v1/accounts/([^/]+)/transactions/trc20$#', $path, $m)) {
     echo json_encode(['success' => true, 'data' => $chain['tron'][$m[1]] ?? []]);
     exit;
 }
 
-// EVM JSON-RPC per chain: chain_state.evm[chain] = {latest, logs: [{blockNumber, address, topics, data, transactionHash}]}.
+// EVM JSON-RPC per chain: chain_state.evm[chain] = {latest, logs: [{blockNumber, address, topics, data, transactionHash}],
+// balances: {lowercase address: raw units}}.
 if (preg_match('#^/evm/([a-z]+)$#', $path, $m)) {
     $evm = $chain['evm'][$m[1]] ?? ['latest' => 0, 'logs' => []];
     $method = (string) ($body['method'] ?? '');
     if ($method === 'eth_blockNumber') {
         $rpcReply('0x' . dechex((int) $evm['latest']));
+    }
+    if ($method === 'eth_call') {
+        $who = '0x' . substr((string) ($body['params'][0]['data'] ?? ''), -40);
+        $rpcReply('0x' . dechex((int) ($evm['balances'][strtolower($who)] ?? 0)));
     }
     if ($method === 'eth_getLogs') {
         $f = $body['params'][0] ?? [];

@@ -234,6 +234,14 @@ function dedicatedConfirmDeposit(array $row, string $input, string $by): array
     if (Database::selectOne('SELECT `id` FROM `dedicated_address_payments` WHERE `tx_hash` = :h LIMIT 1', ['h' => $hash])) {
         return [200, 'We already have this payment. It shows under the address.'];
     }
+    // Nothing waiting on the address means Switch already swept (and paid) it: confirming again could pay twice.
+    if (function_exists('watchAddressBalance')) {
+        $waiting = watchAddressBalance((string) $row['asset'], (string) $row['address']);
+        if ($waiting !== null && $waiting < WATCH_MIN_AMOUNT) {
+            auditLog('DEDICATED_CONFIRM_NOTHING_WAITING', ['address_id' => $row['id'], 'hash' => $hash, 'by' => $by, 'balance' => $waiting]);
+            return [400, "There's nothing waiting on this address, so this payment looks like it has already been paid out. If it hasn't reached your bank, contact us with the transaction."];
+        }
+    }
     // Confirmed against the address's own payment: Switch credits a later deposit that way (5 Dec: the second
     // $1 to an address was paid about 12 minutes after a confirm on the first, already completed, payment).
     $ref = ((string) ($row['provider_ref'] ?? '')) ?: dedicatedOpenPayment($row);

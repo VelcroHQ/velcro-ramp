@@ -24,6 +24,7 @@ require_once __DIR__ . '/../../routes/store.php';
 require_once __DIR__ . '/../../routes/merchant_payouts.php';
 require_once __DIR__ . '/../../routes/payment_links.php';
 require_once __DIR__ . '/../../routes/dedicated_addresses.php';
+require_once __DIR__ . '/../../deposit_watch.php';
 require_once __DIR__ . '/../../routes/webhooks.php';
 
 $pdo = new PDO('sqlite:' . BASE_PATH . '/test.db', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);

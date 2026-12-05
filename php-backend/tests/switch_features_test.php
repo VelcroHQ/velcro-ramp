@@ -16,13 +16,14 @@ if (PHP_SAPI !== 'cli') {
  *  - admin Switch tools: missed status updates and reconciliation
  *  - Switch's live payout limits and times per country (coverage)
  *  - Refunds: customers who sent money but weren't paid
+ *  - the sell-deposit watcher: coins Switch missed on one-time addresses are sent to be credited
  * Run with: php tests/switch_features_test.php
  */
 
 $tmp = sys_get_temp_dir() . '/velcro_switch_features_test_' . getmypid();
 @mkdir($tmp . '/data', 0777, true);
 foreach (['.referral_schema_v1', '.receipt_schema_v1', '.reminder_schema_v1', '.currency_repair_v1', '.hostfi_schema_v1', '.hostfi_buy_schema_v1',
-          '.merchant_schema_v1', '.merchant_domain_schema_v1', '.store_schema_v1', '.store_schema_v2', '.merchant_payouts_v1', '.swap_schema_v1', '.refund_schema_v1'] as $flag) {
+          '.merchant_schema_v1', '.merchant_domain_schema_v1', '.store_schema_v1', '.store_schema_v2', '.merchant_payouts_v1', '.swap_schema_v1', '.refund_schema_v1', '.order_watch_schema_v1'] as $flag) {
     file_put_contents($tmp . '/data/' . $flag, 'test');
 }
 $mockState = $tmp . '/switch.json';
@@ -45,6 +46,9 @@ foreach ($wallets + [
     'PAJ_API_KEY' => '',
     'HOSTFI_CLIENT_ID' => '',
     'MAILHIVE_API_KEY' => '',
+    'SOLANA_RPC_URL' => "http://127.0.0.1:{$mockPort}/solana",
+    'TRONGRID_URL' => "http://127.0.0.1:{$mockPort}/tron",
+    'EVM_RPC_BASE' => "http://127.0.0.1:{$mockPort}/evm",
 ] as $k => $v) {
     putenv("{$k}={$v}");
 }
@@ -57,6 +61,7 @@ require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../router.php';
 require_once __DIR__ . '/../routes/referrals.php'; // issueReferralToken(), as if the customer verified their email
 require_once __DIR__ . '/../routes/swap.php'; // the cron's swap check runs in this process
+require_once __DIR__ . '/../order_watch.php'; // and so does the sell-deposit watcher
 
 $pdo = new PDO('sqlite:' . $tmp . '/test.db', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $pdo->exec('CREATE TABLE transactions (id INTEGER PRIMARY KEY, reference TEXT UNIQUE, switch_reference TEXT, type TEXT, status TEXT, country TEXT, currency TEXT, asset TEXT, channel TEXT,
@@ -67,6 +72,8 @@ $pdo->exec('CREATE TABLE transactions (id INTEGER PRIMARY KEY, reference TEXT UN
     created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)');
 $pdo->exec('CREATE TABLE audit_logs (id INTEGER PRIMARY KEY, action TEXT, ip TEXT, user_agent TEXT, details TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
 $pdo->exec('CREATE TABLE otps (otp_key TEXT PRIMARY KEY, code TEXT, expires_at INTEGER, attempts INTEGER DEFAULT 0)');
+$pdo->exec('CREATE TABLE order_deposit_watch (id INTEGER PRIMARY KEY, reference TEXT UNIQUE, state TEXT DEFAULT \'WATCHING\', balance REAL, tx_hash TEXT, attempts INTEGER DEFAULT 0,
+    last_error TEXT, first_seen_at TEXT, last_try_at TEXT, checked_at TEXT, created_at TEXT, updated_at TEXT)');
 $pdo->exec('CREATE TABLE refund_cases (id INTEGER PRIMARY KEY, case_key TEXT UNIQUE, decision TEXT, return_hash TEXT, note TEXT, decided_at TEXT)');
 $pdo->exec('CREATE TABLE swaps (id INTEGER PRIMARY KEY, reference TEXT UNIQUE, status TEXT, email TEXT, from_asset TEXT, to_asset TEXT, amount REAL,
     destination_amount REAL, fee_percent REAL, fee_developer REAL, rate REAL, deposit_address TEXT, wallet_address TEXT, refund_address TEXT, hash TEXT,
@@ -418,6 +425,55 @@ try {
     t_check($audits('REFUND_RETURNED') === 1 && $audits('REFUND_OPEN') === 1, 'refund decisions are written to the audit log');
     [$code] = $api('GET', '/api/admin/refunds');
     t_check($code === 401, 'the Refunds page needs the admin login');
+
+    // ─── Sells: coins Switch missed on one-time addresses are sent to be credited ───
+    $solAddr = 'So1anaDepositAddr1111111111111111111111111';
+    $tronAddr = 'TJRabPrwbZy45sbavfcjinPJC18kjpRTv8';
+    $baseAddr = '0x4444444444444444444444444444444444444444';
+    $sellAt = static function (string $ref, string $status, string $asset, string $addr, int $ageSeconds, string $channel = 'BANK') use ($pdo): void {
+        $pdo->prepare("INSERT INTO transactions (reference, type, status, country, currency, asset, channel, amount, deposit_address, beneficiary, email, created_at)
+            VALUES (?, 'OFFRAMP', ?, 'NG', 'NGN', ?, ?, 25, ?, '{\"holder_name\":\"LATE PAYER\",\"account_number\":\"0123456789\",\"bank_code\":\"100004\"}', 'late@example.com', ?)")
+            ->execute([$ref, $status, $asset, $channel, $addr, date('Y-m-d H:i:s', time() - $ageSeconds)]);
+    };
+    $sellAt('ow-sol', 'AWAITING_DEPOSIT', 'solana:usdc', $solAddr, 600);
+    $sellAt('ow-tron', 'EXPIRED', 'tron:usdt', $tronAddr, 3 * 3600);
+    $sellAt('ow-base', 'AWAITING_DEPOSIT', 'base:usdc', $baseAddr, 1200);
+    $sellAt('ow-old', 'EXPIRED', 'solana:usdc', $solAddr, 2 * 86400);
+    $sellAt('ow-hostfi', 'EXPIRED', 'tron:usdt', $tronAddr, 3600, 'HOSTFI');
+    $sellAt('ow-fresh', 'AWAITING_DEPOSIT', 'solana:usdc', $solAddr, 60);
+    $tronHash = str_repeat('ab', 32);
+    $switch(['type' => 'OFFRAMP', 'payment' => [], 'statuses' => ['ow-sol' => 'AWAITING_DEPOSIT', 'ow-tron' => 'EXPIRED', 'ow-base' => 'AWAITING_DEPOSIT'], 'confirm_credits' => [],
+        'chain' => [$solAddr => ['balance' => 25, 'hash' => 'SoLDepositHash1111111111111111111111111111111111111111111111111111111111111111111'], $tronAddr => ['balance' => 30, 'hash' => $tronHash], $baseAddr => ['balance' => 0]]]);
+    $watchState = static fn (string $ref) => $pdo->query('SELECT * FROM order_deposit_watch WHERE reference = ' . $pdo->quote($ref))->fetch() ?: [];
+    $confirms = static fn () => array_values(array_filter($mockLog(), static fn ($r) => $r['path'] === '/payment/confirm' && str_starts_with((string) ($r['body']['reference'] ?? ''), 'ow-')));
+
+    $run = watchOrderDeposits(30);
+    t_check($run['checked'] === 3 && $run['seen'] === 2, 'the watcher looks at unfinished Switch sells from the last day, five minutes after they start');
+    t_check(($watchState('ow-sol')['state'] ?? '') === 'SEEN' && $pdo->query("SELECT hash FROM transactions WHERE reference = 'ow-sol'")->fetchColumn() === 'SoLDepositHash1111111111111111111111111111111111111111111111111111111111111111111',
+        'coins sitting on a sell address are noticed and their hash is saved on the order');
+    t_check(!$watchState('ow-old') && !$watchState('ow-hostfi') && !$watchState('ow-fresh'), 'older, HostFi and brand-new orders are left alone');
+    t_check(($watchState('ow-base')['state'] ?? '') === 'WATCHING', 'an empty address is just watched');
+    t_check($confirms() === [], 'Switch first gets five minutes to credit the deposit by itself');
+    t_check(watchOrderDeposits(30)['checked'] === 0, 'each address is looked at at most every 10 minutes');
+
+    $pdo->exec("UPDATE order_deposit_watch SET first_seen_at = '" . date('Y-m-d H:i:s', time() - 400) . "', checked_at = '" . date('Y-m-d H:i:s', time() - 700) . "'");
+    $switch(['confirm_credits' => ['ow-sol']]);
+    $run = watchOrderDeposits(30);
+    $sent = $confirms();
+    $solSent = array_values(array_filter($sent, static fn ($r) => $r['body']['reference'] === 'ow-sol'))[0] ?? [];
+    t_check($run['confirmed'] === 2 && ($solSent['body']['hash'] ?? '') === 'SoLDepositHash1111111111111111111111111111111111111111111111111111111111111111111',
+        'after five minutes the deposit is sent to Switch to be credited, with its hash');
+    t_check($statusOf('ow-sol') === 'PROCESSING' && ($watchState('ow-sol')['state'] ?? '') === 'CREDITED' && $audits('ORDER_DEPOSIT_CREDITED') === 1, 'when Switch credits it, the order moves on by itself');
+    t_check($statusOf('ow-tron') === 'EXPIRED' && (int) ($watchState('ow-tron')['attempts'] ?? 0) === 1, 'a deposit Switch still ignores waits for another try');
+
+    $pdo->exec("UPDATE order_deposit_watch SET checked_at = '" . date('Y-m-d H:i:s', time() - 700) . "' WHERE reference = 'ow-tron'");
+    watchOrderDeposits(30);
+    t_check((int) ($watchState('ow-tron')['attempts'] ?? 0) === 1, 'tries are half an hour apart');
+    $pdo->exec("UPDATE order_deposit_watch SET attempts = 3, last_try_at = '" . date('Y-m-d H:i:s', time() - 2000) . "', checked_at = '" . date('Y-m-d H:i:s', time() - 700) . "' WHERE reference = 'ow-tron'");
+    $run = watchOrderDeposits(30);
+    t_check($run['gave_up'] === 1 && ($watchState('ow-tron')['state'] ?? '') === 'GAVE_UP' && $audits('ORDER_DEPOSIT_NOT_CREDITED') === 1, 'after three tries the admin is alerted');
+    $rf = array_column($openRefunds()['cases'] ?? [], null, 'key');
+    t_check(isset($rf['order:ow-tron']) && ($rf['order:ow-tron']['hash'] ?? '') === $tronHash, 'and the customer shows on the Refunds page with their deposit');
 } finally {
     $pdo = null;
     (new ReflectionProperty(Database::class, 'pdo'))->setValue(null, null);

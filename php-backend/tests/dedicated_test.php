@@ -35,6 +35,14 @@ putenv('ADMIN_PASSWORD=correct-horse');
 putenv('PAJ_API_KEY=');
 putenv('HOSTFI_CLIENT_ID=');
 putenv('MAILHIVE_API_KEY=');
+// The chain readers (deposit watcher, and the balance check before a confirm) talk to the mock, never a real chain.
+putenv("SOLANA_RPC_URL=http://127.0.0.1:{$mockPort}/solana");
+putenv("TRONGRID_URL=http://127.0.0.1:{$mockPort}/tron");
+foreach (['ethereum', 'bsc', 'polygon', 'arbitrum', 'base'] as $evmChain) {
+    putenv('EVM_RPC_' . strtoupper($evmChain) . "=http://127.0.0.1:{$mockPort}/evm/{$evmChain}");
+}
+// Coins waiting on the Solana USDT address, so confirming a deposit there reaches Switch.
+file_put_contents($tmp . '/chain_state.json', json_encode(['balances' => ['SoLStatic0123456789' => ['Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB' => 100]]]));
 putenv("DEVELOPER_RECIPIENT_SVM={$feeWallet}");
 
 $pdo = new PDO('sqlite:' . $tmp . '/test.db', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
@@ -268,6 +276,9 @@ try {
     [$code, $res] = $app_('POST', "/api/dedicated-addresses/{$solId}/confirm", ['email' => $ada, 'hash' => $sig('1111')], $adaAuth);
     check($code === 400 && !str_contains(json_encode($res), 'on chain') && $audits('DEDICATED_CONFIRM_REFUSED') === 1,
         "Switch can't find it: a plain message, and Switch's reason in the audit log");
+    [$code, $res] = $app_('POST', '/api/dedicated-addresses/' . (int) ($usdc['data']['id'] ?? 0) . '/confirm', ['email' => $ada, 'hash' => $sig('6y')], $adaAuth);
+    check($code === 400 && str_contains((string) ($res['message'] ?? ''), 'already been paid out') && count($confirms()) === 2,
+        "nothing waiting on the address: the pasted deposit isn't sent (Switch already paid it), so it can't be paid twice");
     [$code, $res] = $app_('POST', "/api/admin/dedicated-addresses/{$solId}/confirm", ['hash' => $sig('3z')], $admin);
     check($code === 200 && count($confirms()) === 3 && $audits('DEDICATED_DEPOSIT_CONFIRMED') === 2, 'the admin can confirm a deposit too');
 
@@ -291,6 +302,7 @@ try {
     $pdo->exec("UPDATE dedicated_addresses SET address = '{$baseAddr}', provider_ref = 'base-ref-1' WHERE id = " . (int) ($base['data']['id'] ?? 0));
     $tronTx = str_repeat('ab', 32);
     $baseTx = '0x' . str_repeat('cd', 32);
+    $sweptTx = '0x' . str_repeat('ef', 32);
     $pad = static fn (string $a) => '0x' . str_pad(substr(strtolower($a), 2), 64, '0', STR_PAD_LEFT);
     file_put_contents($tmp . '/chain_state.json', json_encode([
         'solana' => [$solAddress => ['Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB' => [
@@ -298,14 +310,24 @@ try {
             ['sig' => $sig('8b'), 'delta' => 2.5, 'time' => time() - 3600],   // left behind
             ['sig' => $sig('9c'), 'delta' => 0.0002, 'time' => time() - 3600], // dust
         ]]],
+        'balances' => [$solAddress => ['Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB' => 2.5]],
         'tron' => [$tronAddr => [['transaction_id' => $tronTx, 'to' => $tronAddr, 'value' => '5000000', 'block_timestamp' => (time() - 3600) * 1000, 'token_info' => ['decimals' => 6]]]],
-        'evm' => ['base' => ['latest' => 5000, 'logs' => [[
+        'tron_balances' => [$tronAddr => ['TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t' => '5000000']],
+        // Base: 3 USDC waiting, and a 7 USDC deposit Switch already swept (credited without telling us).
+        'evm' => ['base' => ['latest' => 5000, 'balances' => [strtolower($baseAddr) => 3000000], 'logs' => [[
             'blockNumber' => 4990, 'address' => '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
             'topics' => [WATCH_TRANSFER_TOPIC, $pad('0x2222222222222222222222222222222222222222'), $pad($baseAddr)],
             'data' => '0x' . str_pad(dechex(3000000), 64, '0', STR_PAD_LEFT), 'transactionHash' => $baseTx,
+        ], [
+            'blockNumber' => 4991, 'address' => '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+            'topics' => [WATCH_TRANSFER_TOPIC, $pad('0x2222222222222222222222222222222222222222'), $pad($baseAddr)],
+            'data' => '0x' . str_pad(dechex(7000000), 64, '0', STR_PAD_LEFT), 'transactionHash' => $sweptTx,
         ]]]],
     ]));
     $states = static fn () => array_column($GLOBALS['pdo']->query('SELECT tx_hash, state FROM chain_deposits')->fetchAll(), 'state', 'tx_hash');
+    // Switch's history has the 7 USDC payment it credited on its own.
+    $swiped = $payment('dep-auto', 'COMPLETED', $baseAddr, 'base:usdc', $sweptTx, 7, 10500);
+    file_put_contents($tmp . '/switch_payments.json', json_encode(['by_reference' => [], 'by_address' => [], 'history' => [$swiped]]));
     $confirmsBefore = count($confirms());
 
     $first = watchPermanentDeposits(60);
@@ -320,6 +342,11 @@ try {
     $sent = array_column(array_slice($confirms(), $confirmsBefore), 'reference', 'hash');
     check(($st[$sig('8b')] ?? '') === 'CONFIRMED' && ($st[$tronTx] ?? '') === 'CONFIRMED' && ($st[$baseTx] ?? '') === 'CONFIRMED' && count($sent) === 3,
         'watcher, a few minutes later: Solana, Tron and Base deposits Switch left behind are sent to be credited');
+    check(($st[$sweptTx] ?? '') === 'RECORDED' && !isset($sent[$sweptTx]) && $audits('DEPOSIT_WATCH_ALREADY_SWEPT') === 1,
+        "a deposit whose coins already left the address (Switch paid it without telling us) is never sent again");
+    $auto = $pdo->query('SELECT * FROM dedicated_address_payments WHERE tx_hash = ' . $pdo->quote($sweptTx))->fetch() ?: [];
+    check(($auto['status'] ?? '') === 'COMPLETED' && (float) ($auto['fiat_amount'] ?? 0) === 10500.0 && (int) ($auto['address_id'] ?? 0) === (int) ($base['data']['id'] ?? -1),
+        "and Switch's own record of that payment is added to the owner's history");
     check(($sent[$tronTx] ?? '') === 'tron-ref-1' && ($sent[$baseTx] ?? '') === 'base-ref-1' && ($sent[$sig('8b')] ?? '') === $solRef,
         "each deposit is confirmed against its own address's payment");
     $placeholder = $pdo->query('SELECT status FROM dedicated_address_payments WHERE tx_hash = ' . $pdo->quote($baseTx))->fetchColumn();

@@ -193,6 +193,14 @@ function paymentLinkConfirmDeposit(array $l, string $input, string $by): array
     if (Database::selectOne('SELECT `id` FROM `payment_link_payments` WHERE `tx_hash` = :h LIMIT 1', ['h' => $hash])) {
         return [200, 'We already have this payment. It shows under the link.'];
     }
+    // Nothing waiting on the address means Switch already swept (and paid) it: confirming again could pay twice.
+    if (function_exists('watchAddressBalance')) {
+        $waiting = watchAddressBalance((string) $l['asset'], (string) $l['address']);
+        if ($waiting !== null && $waiting < WATCH_MIN_AMOUNT) {
+            auditLog('PAYMENT_LINK_CONFIRM_NOTHING_WAITING', ['slug' => $l['slug'], 'hash' => $hash, 'by' => $by, 'balance' => $waiting]);
+            return [400, "There's nothing waiting on this link's address, so this payment looks like it has already been paid out. If it hasn't reached your bank, contact us with the transaction."];
+        }
+    }
     // Confirmed against the address's own payment: Switch credits a later deposit that way (see dedicatedConfirmDeposit).
     $ref = ((string) ($l['provider_ref'] ?? '')) ?: paymentLinkOpenPayment($l);
     if ($ref === null) {

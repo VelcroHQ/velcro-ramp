@@ -21,6 +21,91 @@ if (!function_exists('getPajRateMargin')) {
     }
 }
 
+/**
+ * Payments to dedicated (permanent) addresses and payment links, shaped like rows of `transactions` so the
+ * order lists can show them. They live in their own tables, keyed by id: Switch can reuse one reference for
+ * several deposits. $email = one owner (their order history), null = everyone (the admin's Orders).
+ * $full keeps the owner's email and whole account number (admin only). Newest first.
+ */
+function permanentAddressOrders(?string $email, int $limit = 100, bool $full = false): array
+{
+    $sources = [
+        // [kind, payments table, owner table, join column, owner columns]
+        ['dedicated', 'dedicated_address_payments', 'dedicated_addresses', 'address_id', 'o.`label` AS `owner_label`'],
+        ['payment_link', 'payment_link_payments', 'payment_links', 'link_id', 'o.`display_name` AS `owner_label`, o.`slug` AS `owner_slug`'],
+    ];
+    $out = [];
+    foreach ($sources as [$kind, $payments, $owners, $key, $extra]) {
+        $where = $email !== null ? 'WHERE LOWER(o.`email`) = :e' : '';
+        $rows = Database::safeSelect(
+            "SELECT p.*, o.`email` AS `owner_email`, o.`address` AS `owner_address`, o.`bank_code`, o.`bank_name`, o.`account_number`, o.`account_name`, {$extra}
+             FROM `{$payments}` p JOIN `{$owners}` o ON o.`id` = p.`{$key}` {$where} ORDER BY p.`id` DESC LIMIT " . max(1, $limit),
+            $email !== null ? ['e' => strtolower($email)] : [],
+            []
+        );
+        foreach ($rows as $p) {
+            $acct = (string) ($p['account_number'] ?? '');
+            $fiat = $p['fiat_amount'] !== null ? (float) $p['fiat_amount'] : null;
+            $crypto = $p['amount'] !== null ? (float) $p['amount'] : null;
+            $currency = strtoupper((string) ($p['fiat_currency'] ?: 'NGN'));
+            $row = [
+                'reference' => (string) $p['switch_reference'],
+                'payment_id' => (int) $p['id'],
+                'source' => $kind,
+                'source_label' => (string) ($p['owner_label'] ?? ''),
+                'source_slug' => (string) ($p['owner_slug'] ?? ''),
+                'type' => 'OFFRAMP',
+                'status' => strtoupper((string) $p['status']),
+                'channel' => $kind === 'dedicated' ? 'DEDICATED' : 'PAYMENT_LINK',
+                'country' => $currency === 'NGN' ? 'NG' : null,
+                'currency' => $currency,
+                'destination_currency' => $currency,
+                'asset' => (string) ($p['asset'] ?? ''),
+                'amount' => $crypto,
+                'source_amount' => $crypto,
+                'destination_amount' => $fiat,
+                'rate' => $p['rate'] !== null ? (float) $p['rate'] : null,
+                'deposit_address' => (string) ($p['owner_address'] ?? ''),
+                'hash' => (string) ($p['tx_hash'] ?? '') !== '' ? (string) $p['tx_hash'] : null,
+                'beneficiary' => [
+                    'bank_code' => (string) ($p['bank_code'] ?? ''),
+                    'bank_name' => (string) ($p['bank_name'] ?? ''),
+                    'account_number' => $full ? $acct : ($acct !== '' ? '******' . substr($acct, -4) : ''),
+                    'holder_name' => (string) ($p['account_name'] ?? ''),
+                ],
+                'created_at' => $p['created_at'],
+                'updated_at' => $p['updated_at'],
+            ];
+            if ($full) {
+                $row['email'] = (string) ($p['owner_email'] ?? '');
+            }
+            $out[] = $row;
+        }
+    }
+    usort($out, static fn ($a, $b) => strcmp((string) $b['created_at'], (string) $a['created_at']));
+    // The lists find an order by its reference: a reused Switch reference gets the payment's id on the end.
+    $seen = [];
+    foreach ($out as &$row) {
+        if (isset($seen[$row['reference']])) {
+            $row['reference'] .= '-' . $row['payment_id'];
+        }
+        $seen[$row['reference']] = true;
+    }
+    unset($row);
+    return array_slice($out, 0, $limit);
+}
+
+/** Puts permanent-address payments among the orders, newest first, keeping at most $limit. */
+function mergeOrdersByDate(array $orders, array $more, int $limit): array
+{
+    if (!$more) {
+        return $orders;
+    }
+    $all = array_merge($orders, $more);
+    usort($all, static fn ($a, $b) => strcmp((string) ($b['created_at'] ?? ''), (string) ($a['created_at'] ?? '')));
+    return array_slice($all, 0, $limit);
+}
+
 // ─── Public API Routes ───
 
 function registerPublicRoutes(Router $router): void
@@ -974,6 +1059,14 @@ function registerPublicRoutes(Router $router): void
                 }
             }
             unset($row);
+            // Payments to their permanent addresses and payment links are sales too (first page only).
+            if ($offset === 0 && (!$type || strtoupper((string) $type) === 'OFFRAMP') && (!$country || strtoupper((string) $country) === 'NG')) {
+                $more = permanentAddressOrders($email, $limit);
+                if ($status) {
+                    $more = array_values(array_filter($more, static fn ($r) => $r['status'] === strtoupper((string) $status)));
+                }
+                $rows = mergeOrdersByDate($rows, $more, $limit);
+            }
             jsonResponse(successResponse($rows));
         } catch (Throwable $e) {
             jsonResponse(errorResponse(publicError($e)), 500);

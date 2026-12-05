@@ -338,7 +338,12 @@ function registerAdminRoutes(Router $router): void
                 } catch (Throwable $e) {}
             }
 
-            jsonResponse(adminTagOrigins($rows));
+            $rows = adminTagOrigins($rows);
+            // Payments to permanent addresses and payment links, which are kept in their own tables.
+            if (function_exists('permanentAddressOrders')) {
+                $rows = mergeOrdersByDate($rows, permanentAddressOrders(null, ADMIN_ORDER_LIST_LIMIT, true), ADMIN_ORDER_LIST_LIMIT);
+            }
+            jsonResponse($rows);
         } catch (Throwable $e) {
             jsonResponse(['error' => $e->getMessage()], 500);
         }

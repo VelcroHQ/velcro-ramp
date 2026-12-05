@@ -33,7 +33,68 @@ $ok = static function (mixed $data): never {
     exit;
 };
 
+// Chains, for the sell-deposit watcher. state['chain'][address] = ['balance' => float, 'hash' => string].
+$chain = (array) ($state['chain'] ?? []);
+$rpcReply = static function (mixed $result): never {
+    echo json_encode(['jsonrpc' => '2.0', 'id' => 1, 'result' => $result]);
+    exit;
+};
+if ($path === '/solana') {
+    $p = $body['params'] ?? [];
+    switch ($body['method'] ?? '') {
+        case 'getTokenAccountsByOwner':
+            $owner = (string) ($p[0] ?? '');
+            $rpcReply(['value' => isset($chain[$owner]) ? [['pubkey' => 'TA-' . $owner, 'account' => ['data' => ['parsed' => ['info' => ['tokenAmount' => ['uiAmountString' => (string) $chain[$owner]['balance']]]]]]]] : []]);
+        case 'getSignaturesForAddress':
+            $owner = substr((string) ($p[0] ?? ''), 3);
+            $rpcReply(!empty($chain[$owner]['hash']) ? [['signature' => $chain[$owner]['hash'], 'blockTime' => time() - 60, 'err' => null]] : []);
+        case 'getTransaction':
+            foreach ($chain as $owner => $c) {
+                if (($c['hash'] ?? '') === ($p[0] ?? '')) {
+                    $rpcReply(['meta' => ['err' => null, 'preTokenBalances' => [['accountIndex' => 0, 'uiTokenAmount' => ['uiAmountString' => '0']]],
+                        'postTokenBalances' => [['accountIndex' => 0, 'uiTokenAmount' => ['uiAmountString' => (string) ($c['amount'] ?? $c['balance'])]]]],
+                        'transaction' => ['message' => ['accountKeys' => ['TA-' . $owner]]]]);
+                }
+            }
+            $rpcReply(null);
+    }
+    $rpcReply(null);
+}
+if (str_starts_with($path, '/tron/v1/accounts/')) {
+    $parts = explode('/', substr($path, strlen('/tron/v1/accounts/')));
+    $addr = rawurldecode($parts[0]);
+    if (($parts[1] ?? '') === 'transactions') {
+        echo json_encode(['data' => !empty($chain[$addr]['hash']) ? [['to' => $addr, 'value' => (string) (int) round(($chain[$addr]['amount'] ?? $chain[$addr]['balance']) * 1e6),
+            'token_info' => ['decimals' => 6], 'transaction_id' => $chain[$addr]['hash'], 'block_timestamp' => (time() - 60) * 1000]] : []]);
+        exit;
+    }
+    echo json_encode(['data' => isset($chain[$addr]) ? [['trc20' => [['TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t' => (string) (int) round($chain[$addr]['balance'] * 1e6)]]]] : []]);
+    exit;
+}
+if ($path === '/evm') {
+    $p = $body['params'] ?? [];
+    switch ($body['method'] ?? '') {
+        case 'eth_blockNumber':
+            $rpcReply('0x100000');
+        case 'eth_call':
+            $addr = '0x' . substr((string) ($p[0]['data'] ?? ''), -40);
+            $rpcReply('0x' . dechex((int) round(($chain[$addr]['balance'] ?? 0) * 1e6)));
+        case 'eth_getLogs':
+            $addr = '0x' . substr((string) ($p[0]['topics'][2] ?? ''), -40);
+            $rpcReply(!empty($chain[$addr]['hash']) ? [['transactionHash' => $chain[$addr]['hash']]] : []);
+    }
+    $rpcReply(null);
+}
+
 switch ($path) {
+    case '/payment/confirm':
+        // Switch credits the order when the test says so (state['confirm_credits'] lists references).
+        $ref = (string) ($body['reference'] ?? '');
+        if (in_array($ref, (array) ($state['confirm_credits'] ?? []), true)) {
+            $state['statuses'][$ref] = 'PROCESSING';
+            file_put_contents($stateFile, json_encode($state));
+        }
+        $ok(['reference' => $ref, 'status' => 'SUCCESSFUL']);
     case '/payment/status':
         if (isset($_GET['address'])) {
             $ok($state['by_address'][(string) $_GET['address']] ?? null);

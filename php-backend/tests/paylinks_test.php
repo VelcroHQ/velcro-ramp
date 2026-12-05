@@ -35,6 +35,14 @@ putenv('ADMIN_PASSWORD=correct-horse');
 putenv('PAJ_API_KEY=');
 putenv('HOSTFI_CLIENT_ID=');
 putenv('MAILHIVE_API_KEY=');
+// The chain readers (deposit watcher, and the balance check before a confirm) talk to the mock, never a real chain.
+putenv("SOLANA_RPC_URL=http://127.0.0.1:{$mockPort}/solana");
+putenv("TRONGRID_URL=http://127.0.0.1:{$mockPort}/tron");
+foreach (['ethereum', 'bsc', 'polygon', 'arbitrum', 'base'] as $evmChain) {
+    putenv('EVM_RPC_' . strtoupper($evmChain) . "=http://127.0.0.1:{$mockPort}/evm/{$evmChain}");
+}
+// Coins waiting on the Solana USDT address, so confirming a deposit there reaches Switch.
+file_put_contents($tmp . '/chain_state.json', json_encode(['balances' => ['SoLStatic0123456789' => ['Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB' => 100]]]));
 putenv("DEVELOPER_RECIPIENT_SVM={$feeWallet}");
 
 $pdo = new PDO('sqlite:' . $tmp . '/test.db', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);

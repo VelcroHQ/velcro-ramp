@@ -1094,6 +1094,23 @@ function storeBadge(tx) {
     return `<div title="Placed on ${escapeAttr(tx.store.name)}'s store (/m/${escapeAttr(tx.store.slug)}), ${tx.store.markup_percent}% markup" style="margin-top: 4px;"><span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(168, 207, 69, 0.18); color: #4d6a12; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; white-space: nowrap;">🏪 ${escapeHtml(tx.store.name)}</span></div>`;
 }
 
+// Payments to a permanent (dedicated) address or a payment link: kept apart from ordinary orders, listed here too.
+function isPermanentPayment(tx) {
+    return tx.source === 'dedicated' || tx.source === 'payment_link';
+}
+
+function permanentLabel(tx) {
+    if (tx.source === 'dedicated') return 'Permanent address' + (tx.source_label ? ` · ${tx.source_label}` : '');
+    if (tx.source === 'payment_link') return 'Payment link' + (tx.source_label ? ` · ${tx.source_label}` : '');
+    return '';
+}
+
+function sourceBadge(tx) {
+    if (!isPermanentPayment(tx)) return '';
+    const icon = tx.source === 'dedicated' ? '📌' : '🔗';
+    return `<div title="${escapeAttr(permanentLabel(tx))}" style="margin-top: 4px;"><span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(13, 13, 89, 0.07); color: var(--text-main); padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis;">${icon} ${escapeHtml(permanentLabel(tx))}</span></div>`;
+}
+
 // Fills the "Placed on" filter with every store that has orders in the list.
 function fillOriginFilter(txs) {
     const sel = document.getElementById('filter-origin');
@@ -1139,7 +1156,7 @@ function renderTransactions(txs, keepPage = false) {
         summaryBody.innerHTML = latest.length ? latest.map(tx => `
         <tr onclick="viewTransaction('${tx.reference}')" title="Open order">
             ${customerCell(tx)}
-            <td data-label="Side">${sideBadge(tx)}${storeBadge(tx)}</td>
+            <td data-label="Side">${sideBadge(tx)}${storeBadge(tx)}${sourceBadge(tx)}</td>
             <td data-label="Provider">${providerBadge(tx)}</td>
             <td data-label="Amount">${formatTxTableAmount(tx)}</td>
             <td data-label="Status"><span class="status-pill ${tx.status.toLowerCase()}">${statusLabel(tx.status)}</span></td>
@@ -1155,7 +1172,7 @@ function renderTransactions(txs, keepPage = false) {
         <tr onclick="viewTransaction('${tx.reference}')" title="Open order">
             ${customerCell(tx)}
             <td data-label="Reference" class="hide-mobile"><code class="ref-code" title="${tx.reference}">${tx.reference.length > 14 ? tx.reference.slice(0, 12) + '…' : tx.reference}</code></td>
-            <td data-label="Side" class="hide-mobile">${sideBadge(tx)}${storeBadge(tx)}</td>
+            <td data-label="Side" class="hide-mobile">${sideBadge(tx)}${storeBadge(tx)}${sourceBadge(tx)}</td>
             <td data-label="Provider">${providerBadge(tx)}</td>
             <td data-label="Amount">${formatTxTableAmount(tx)}</td>
             <td data-label="Status"><span class="status-pill ${tx.status.toLowerCase()}">${statusLabel(tx.status)}</span></td>
@@ -1292,6 +1309,7 @@ let analyticsDays = 30;
 function txFeePercent(tx) {
     if (tx.store && tx.velcro_fee_percent !== null && tx.velcro_fee_percent !== undefined) return safeNum(tx.velcro_fee_percent);
     const s = currentSettings || {};
+    if (tx.source === 'dedicated') return safeNum(s.dedicated_fee, 0.9);
     const provider = txProviderLabel(tx);
     if (provider === 'PAJ') return safeNum(s.paj_fee, 0.5);
     if (provider === 'HostFi') return safeNum(s.hostfi_fee, 0.5);
@@ -1452,7 +1470,7 @@ function viewTransaction(ref) {
     document.getElementById('modal-channel').innerText = txProviderLabel(tx);
     document.getElementById('modal-origin').innerHTML = tx.store
         ? `🏪 ${escapeHtml(tx.store.name)} <span style="font-weight: 500; color: var(--text-secondary); font-size: 12px;">/m/${escapeHtml(tx.store.slug)} · ${tx.store.markup_percent}% markup</span>`
-        : 'Velcro (main site)';
+        : isPermanentPayment(tx) ? `${tx.source === 'dedicated' ? '📌' : '🔗'} ${escapeHtml(permanentLabel(tx))}` : 'Velcro (main site)';
     const hashLink = document.getElementById('modal-hash-link');
     const walletExplorerLink = document.getElementById('modal-wallet-explorer-link');
     hashLink.classList.toggle('no-link', !tx.hash);
@@ -1612,7 +1630,12 @@ function viewTransaction(ref) {
 
     // Anything not completed can be fixed; asking the provider only makes sense before it has paid out.
     const st = (tx.status || '').toUpperCase();
-    confirmSection.style.display = st === 'COMPLETED' ? 'none' : 'block';
+    const permanent = isPermanentPayment(tx);
+    confirmSection.style.display = st === 'COMPLETED' || permanent ? 'none' : 'block';
+    const refreshBtn = document.getElementById('modal-refresh-btn');
+    if (refreshBtn) refreshBtn.style.display = permanent ? 'none' : '';
+    const receiptBtn = document.getElementById('modal-send-receipt-btn');
+    if (receiptBtn) receiptBtn.style.display = permanent ? 'none' : '';
     document.getElementById('modal-provider-check').style.display =
         ['AWAITING_DEPOSIT', 'PENDING', 'INITIATED', 'DETECTED', 'EXPIRED'].includes(st) ? 'block' : 'none';
     hashInputWrap.style.display = 'block';
@@ -1631,6 +1654,11 @@ function viewTransaction(ref) {
 
     // Say plainly when something about this order needs a person.
     const warnings = [];
+    if (permanent) {
+        warnings.push(tx.source === 'dedicated'
+            ? "A payment to the customer's permanent address. It's kept with their address, so confirming a missed deposit is done from the dedicated addresses list in Settings, and the customer gets Velcro's paid email instead of an order receipt."
+            : "A payment to the customer's payment link. It's kept with the link, so the customer gets the link's paid email instead of an order receipt.");
+    }
     if (tx.receipt_sent_at && st !== 'COMPLETED') {
         warnings.push(`The customer was emailed a receipt saying this ${sideLabel(tx.type).toLowerCase()} went through, but it's ${statusLabel(st).toLowerCase()}. Check with ${txProviderLabel(tx)}, then tell the customer what happened.`);
     }
@@ -1654,7 +1682,7 @@ function viewTransaction(ref) {
     lucide.createIcons();
 
     // If the transaction is pending, automatically check live provider
-    if (!FINISHED_STATUSES.includes((tx.status || '').toUpperCase())) {
+    if (!permanent && !FINISHED_STATUSES.includes((tx.status || '').toUpperCase())) {
         refreshTransactionStatus();
     }
 }

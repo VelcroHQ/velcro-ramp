@@ -252,6 +252,99 @@ function watchEvmIncoming(string $chain, array $tokens, array $addresses, int $d
     return $out;
 }
 
+/**
+ * How much of the token the address holds right now, or null if the chain couldn't be read. Switch sweeps a
+ * deposit it credits within seconds, so coins still sitting on the address are the sign of a missed deposit;
+ * an empty address means there is nothing left to credit (and confirming again could pay it twice).
+ */
+function watchAddressBalance(string $asset, string $address): ?float
+{
+    $token = WATCH_TOKENS[$asset] ?? null;
+    if (!$token) {
+        return null;
+    }
+    $chain = explode(':', $asset)[0];
+    try {
+        if ($chain === 'solana') {
+            $rpc = watchUrl('SOLANA_RPC_URL', 'https://api.mainnet-beta.solana.com');
+            $total = 0.0;
+            foreach (watchRpc($rpc, 'getTokenAccountsByOwner', [$address, ['mint' => $token['mint']], ['encoding' => 'jsonParsed']])['value'] ?? [] as $a) {
+                $total += (float) ($a['account']['data']['parsed']['info']['tokenAmount']['uiAmountString'] ?? 0);
+            }
+            return $total;
+        }
+        if ($chain === 'tron') {
+            $base = watchUrl('TRONGRID_URL', 'https://api.trongrid.io');
+            $res = httpRequest('GET', "{$base}/v1/accounts/" . rawurlencode($address), ['headers' => ['Accept: application/json'], 'timeout' => 20, 'retries' => 1]);
+            foreach ($res['data'][0]['trc20'] ?? [] as $entry) {
+                foreach ((array) $entry as $contract => $raw) {
+                    if ($contract === $token['contract']) {
+                        return ((float) $raw) / 1e6;
+                    }
+                }
+            }
+            return isset($res['data']) ? 0.0 : null;
+        }
+        $rpc = watchUrl('EVM_RPC_' . strtoupper($chain), WATCH_EVM_RPC[$chain] ?? '');
+        $hex = (string) watchRpc($rpc, 'eth_call', [[
+            'to' => $token['contract'],
+            'data' => '0x70a08231' . str_pad(substr(strtolower($address), 2), 64, '0', STR_PAD_LEFT), // balanceOf(address)
+        ], 'latest']);
+        return hexdec(ltrim(substr($hex, 2), '0') ?: '0') / (10 ** (int) $token['decimals']);
+    } catch (Throwable $e) {
+        error_log("[Deposit watch] balance of {$address} ({$asset}): " . $e->getMessage());
+        return null;
+    }
+}
+
+/**
+ * Switch's own records of the payments on an address, each recorded as if its notice had arrived. Used when
+ * coins left an address but we never heard about the payment (5 Dec: 1.4 USDC paid in seconds, no notice,
+ * so it was missing from the owner's history). Switch's history search first, then the last three days.
+ */
+function watchSyncSwitchPayments(string $address): int
+{
+    static $done = [];
+    if (isset($done[$address])) {
+        return 0;
+    }
+    $done[$address] = true;
+    $n = 0;
+    $seen = [];
+    $take = static function (array $list) use ($address, &$seen, &$n): void {
+        foreach ($list as $p) {
+            if (!is_array($p) || strcasecmp((string) ($p['deposit']['address'] ?? ''), $address) !== 0) {
+                continue;
+            }
+            $ref = (string) ($p['reference'] ?? '');
+            if ($ref === '' || isset($seen[$ref])) {
+                continue;
+            }
+            $seen[$ref] = true;
+            if ((function_exists('recordDedicatedPayment') && recordDedicatedPayment($p, true))
+                || (function_exists('recordPaymentLinkPayment') && recordPaymentLinkPayment($p, true))) {
+                $n++;
+            }
+        }
+    };
+    try {
+        $take((array) (switchApi()->getHistory(['search' => $address, 'limit' => 100])['data']['data'] ?? []));
+        if (!$seen) {
+            $start = gmdate('Y-m-d', time() - 3 * 86400);
+            for ($page = 1; $page <= 5; $page++) {
+                $res = switchApi()->getHistory(['start_date' => $start, 'page' => $page, 'limit' => 100])['data'] ?? [];
+                $take((array) ($res['data'] ?? []));
+                if ($page >= (int) ($res['pages'] ?? 1)) {
+                    break;
+                }
+            }
+        }
+    } catch (Throwable $e) {
+        error_log("[Deposit watch] Switch history for {$address}: " . $e->getMessage());
+    }
+    return $n;
+}
+
 // ── Deciding ──
 
 /** Whether Switch already credited this transfer: its hash, or a payment of the same amount around the same time. */
@@ -299,6 +392,7 @@ function watchProcessPending(int $deadline): array
 {
     $counts = [];
     $now = time();
+    $balances = [];
     foreach (Database::safeSelect("SELECT * FROM `chain_deposits` WHERE `state` = 'SEEN' ORDER BY `id` LIMIT 50", [], []) as $row) {
         if (time() >= $deadline) {
             break;
@@ -313,7 +407,32 @@ function watchProcessPending(int $deadline): array
             $counts['recorded'] = ($counts['recorded'] ?? 0) + 1;
             continue;
         }
-        // Give Switch its own few minutes first, and space out retries.
+        // Switch credits a deposit without telling us at times (5 Dec: 1.4 USDC swept and paid in seconds, no
+        // notice). If the coins have already left the address, it was paid: record Switch's own account of the
+        // payment for the owner's history, and never ask for it to be credited again.
+        $key = $row['asset'] . '|' . $row['address'];
+        $balances[$key] ??= watchAddressBalance((string) $row['asset'], (string) $row['address']);
+        $balance = $balances[$key];
+        if ($balance === null) {
+            continue; // can't tell right now; next run
+        }
+        if ($balance + 0.000001 < (float) $row['amount']) {
+            watchSyncSwitchPayments((string) $row['address']);
+            $time = $row['sent_at'] ? strtotime((string) $row['sent_at']) : null;
+            $inHistory = watchAlreadyCredited((string) $row['kind'], (int) $row['target_id'], (string) $row['tx_hash'], (float) $row['amount'], $time ?: null);
+            $tries = (int) $row['attempts'] + 1;
+            if ($inHistory || $tries >= WATCH_MAX_ATTEMPTS) {
+                // Never sent to be credited again. If Switch's history still has no record after a few runs, the
+                // owner's list just won't show it (the money did leave the address).
+                $setState('RECORDED', $inHistory ? "Swept; recorded from Switch's history" : "Swept; not in Switch's history", $tries);
+                auditLog('DEPOSIT_WATCH_ALREADY_SWEPT', ['chain' => $row['chain'], 'hash' => $row['tx_hash'], 'address' => $row['address'], 'amount' => (float) $row['amount'], 'balance' => $balance, 'in_history' => $inHistory]);
+                $counts['already_paid'] = ($counts['already_paid'] ?? 0) + 1;
+            } else {
+                $setState('SEEN', "Swept; waiting for it in Switch's history", $tries);
+            }
+            continue;
+        }
+        // Coins still waiting: give Switch its own few minutes first, and space out retries.
         if ($now - strtotime((string) $row['created_at']) < WATCH_GRACE_SECONDS
             || ((int) $row['attempts'] > 0 && $now - strtotime((string) $row['updated_at']) < WATCH_RETRY_AFTER)) {
             continue;
