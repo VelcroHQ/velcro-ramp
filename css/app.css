@@ -1622,28 +1622,34 @@
 #tab-swap[aria-selected="true"] .swap-tab-soon { background: rgba(13, 13, 89, 0.12); }
 .swap-soon { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 12px 4px 4px; }
 .swap-soon-art { display: flex; align-items: center; gap: 10px; }
-.swap-soon-coin { display: inline-flex; width: 52px; height: 52px; padding: 6px; border-radius: 9999px; background: #f7f7f5; }
-.swap-soon-coin img { width: 100%; height: 100%; border-radius: 9999px; object-fit: cover; }
+.swap-soon-coin { display: inline-flex; align-items: center; justify-content: center; width: 60px; height: 60px; border-radius: 9999px; background: #fff; border: 1px solid #eef0f2; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05); }
+.swap-soon-coin img { width: 36px; height: 36px; object-fit: contain; }
 .swap-soon-arrows { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9999px; border: 1px solid #e5e7eb; background: #fff; color: #0d0d59; }
 .swap-soon-pill { margin-top: 18px; padding: 4px 10px; border-radius: 9999px; background: rgba(168, 207, 69, 0.18); color: #4d6612; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-.swap-soon-title { margin: 12px 0 0; font-size: 20px; font-weight: 700; line-height: 1.25; color: #111827; letter-spacing: -0.01em; }
-.swap-soon-text { margin: 8px 0 0; max-width: 34em; font-size: 14px; line-height: 1.55; color: #6b7280; }
-.swap-soon-nets { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 20px 0 0; padding: 0; list-style: none; }
-.swap-soon-nets li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border: 1px solid #eef0f2; border-radius: 9999px; background: #fff; font-size: 12.5px; font-weight: 600; color: #374151; }
-.swap-soon-nets img { width: 18px; height: 18px; border-radius: 9999px; object-fit: cover; }
+.swap-soon-title { margin: 12px 0 0; font-size: 20px; font-weight: 700; line-height: 1.25; color: #111827; letter-spacing: -0.01em; text-wrap: balance; }
+.swap-soon-text { margin: 8px 0 0; max-width: 30em; font-size: 14px; line-height: 1.55; color: #6b7280; text-wrap: balance; }
+.swap-soon-nets { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 22px; }
+.swap-soon-stack { display: flex; justify-content: center; }
+.swap-soon-net { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin-left: -6px; border-radius: 9999px; background: #fff; border: 1px solid #e9ecef; box-shadow: 0 0 0 2px #fff; }
+.swap-soon-net:first-child { margin-left: 0; }
+.swap-soon-net img { width: 20px; height: 20px; border-radius: 9999px; object-fit: contain; }
+.swap-soon-nets-text { margin: 0; max-width: 26em; font-size: 12.5px; font-weight: 500; line-height: 1.5; color: #6b7280; text-wrap: balance; }
 .swap-soon-cta { margin-top: 24px; width: 100%; padding: 13px 16px; border: 1px solid #e5e7eb; border-radius: 0.75rem; background: #fff; color: #0d0d59; font-size: 14px; font-weight: 700; cursor: pointer; transition: border-color .15s; }
 .swap-soon-cta:hover { border-color: #a8cf45; }
-.dark .swap-soon-coin { background: #1e293b; }
+.dark .swap-soon-coin { background: #0f172a; border-color: #334155; box-shadow: none; }
 .dark .swap-soon-arrows { border-color: #334155; background: #0f172a; color: #e2e8f0; }
 .dark .swap-soon-pill { color: #c4e860; }
 .dark .swap-soon-title { color: #f1f5f9; }
 .dark .swap-soon-text { color: #94a3b8; }
-.dark .swap-soon-nets li { border-color: #334155; background: #0f172a; color: #e2e8f0; }
+.dark .swap-soon-net { background: #f8fafc; border-color: #f8fafc; box-shadow: 0 0 0 2px #0f172a; }
+.dark .swap-soon-nets-text { color: #94a3b8; }
 .dark .swap-soon-cta { border-color: #334155; background: #0f172a; color: #e2e8f0; }
 @media (max-width: 400px) {
   .swap-tab-soon { display: none; }
 }
 
+/* Three tabs (Swap on): each sized to its label plus an equal share of the spare room, so Swap isn't squeezed */
+[role="tablist"].has-swap [role="tab"] { flex: 1 1 auto; }
 /* Three tabs (Swap on): on phones the icons go so "Crypto to bank" / "Bank to crypto" / "Swap" fit in one row */
 @media (max-width: 480px) {
   [role="tablist"].has-swap [role="tab"] > svg, [role="tablist"].has-swap [role="tab"] > i { display: none; }

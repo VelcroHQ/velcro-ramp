@@ -193,6 +193,14 @@ function pickSwapAsset(code) {
   closeSwapPicker();
 }
 
+// "9 networks, including TRON, Ethereum, BNB Chain, Solana and Base": the best known, in the order we list them.
+function swapNetworksLine(names) {
+  if (names.length <= 1) return swapEsc(names[0] ? `On ${names[0]}` : '');
+  const shown = names.slice(0, 5);
+  const list = shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown[0];
+  return swapEsc(names.length > shown.length ? `${names.length} networks, including ${list}` : `On ${list}`);
+}
+
 // Swaps aren't open to us yet: the tab stays, with what's coming instead of the form.
 function showSwapComingSoon() {
   const box = document.getElementById('form-swap');
@@ -220,9 +228,10 @@ function showSwapComingSoon() {
       <h3 class="swap-soon-title">Swap stablecoins across networks</h3>
       <p class="swap-soon-text">Change USDT for USDC, or move them to another network, sent straight to your own wallet.</p>
       ${nets.length ? `
-      <ul class="swap-soon-nets" aria-label="Networks">
-        ${nets.map(a => `<li><img src="${swapEsc(typeof getChainLogo === 'function' ? getChainLogo(swapChain(a.code)) : '')}" alt="">${swapEsc(a.network)}</li>`).join('')}
-      </ul>` : ''}
+      <div class="swap-soon-nets">
+        <span class="swap-soon-stack">${nets.map(a => `<span class="swap-soon-net" title="${swapEsc(a.network)}"><img src="${swapEsc(typeof getChainLogo === 'function' ? getChainLogo(swapChain(a.code)) : '')}" alt=""></span>`).join('')}</span>
+        <p class="swap-soon-nets-text">${swapNetworksLine(nets.map(a => a.network))}</p>
+      </div>` : ''}
       <button type="button" class="swap-soon-cta" onclick="switchTab('sell')">Send crypto to your bank instead</button>
     </div>`;
 }
