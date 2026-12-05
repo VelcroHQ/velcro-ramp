@@ -15,13 +15,14 @@ if (PHP_SAPI !== 'cli') {
  *  - saved payout accounts for a verified email
  *  - admin Switch tools: missed status updates and reconciliation
  *  - Switch's live payout limits and times per country (coverage)
+ *  - Refunds: customers who sent money but weren't paid
  * Run with: php tests/switch_features_test.php
  */
 
 $tmp = sys_get_temp_dir() . '/velcro_switch_features_test_' . getmypid();
 @mkdir($tmp . '/data', 0777, true);
 foreach (['.referral_schema_v1', '.receipt_schema_v1', '.reminder_schema_v1', '.currency_repair_v1', '.hostfi_schema_v1', '.hostfi_buy_schema_v1',
-          '.merchant_schema_v1', '.merchant_domain_schema_v1', '.store_schema_v1', '.store_schema_v2', '.merchant_payouts_v1', '.swap_schema_v1'] as $flag) {
+          '.merchant_schema_v1', '.merchant_domain_schema_v1', '.store_schema_v1', '.store_schema_v2', '.merchant_payouts_v1', '.swap_schema_v1', '.refund_schema_v1'] as $flag) {
     file_put_contents($tmp . '/data/' . $flag, 'test');
 }
 $mockState = $tmp . '/switch.json';
@@ -66,6 +67,7 @@ $pdo->exec('CREATE TABLE transactions (id INTEGER PRIMARY KEY, reference TEXT UN
     created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)');
 $pdo->exec('CREATE TABLE audit_logs (id INTEGER PRIMARY KEY, action TEXT, ip TEXT, user_agent TEXT, details TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
 $pdo->exec('CREATE TABLE otps (otp_key TEXT PRIMARY KEY, code TEXT, expires_at INTEGER, attempts INTEGER DEFAULT 0)');
+$pdo->exec('CREATE TABLE refund_cases (id INTEGER PRIMARY KEY, case_key TEXT UNIQUE, decision TEXT, return_hash TEXT, note TEXT, decided_at TEXT)');
 $pdo->exec('CREATE TABLE swaps (id INTEGER PRIMARY KEY, reference TEXT UNIQUE, status TEXT, email TEXT, from_asset TEXT, to_asset TEXT, amount REAL,
     destination_amount REAL, fee_percent REAL, fee_developer REAL, rate REAL, deposit_address TEXT, wallet_address TEXT, refund_address TEXT, hash TEXT,
     explorer_url TEXT, meta TEXT, ip TEXT, receipt_sent_at TEXT, checked_at TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)');
@@ -359,6 +361,63 @@ try {
     $switch(['coverage' => 'down']);
     t_check(refreshSwitchCoverage(true) === 0 && ((json_decode((string) file_get_contents($tmp . '/data/switch_coverage.json'), true)['countries']['ZA'] ?? null) !== null),
         'when Switch is down the last saved limits stay in use');
+
+    // ─── Refunds: customers who sent money but weren't paid ───
+    $openRefunds = static fn () => $api('GET', '/api/admin/refunds', null, $auth)[1];
+    $before = (int) ($openRefunds()['open'] ?? -1);
+    t_check($before === 0, 'no refund cases before any money is stuck');
+    $now = gmdate('Y-m-d H:i:s');
+    $ins = $pdo->prepare("INSERT INTO transactions (reference, type, status, country, currency, asset, channel, amount, hash, beneficiary, email, created_at) VALUES (?, 'OFFRAMP', ?, 'NG', 'NGN', 'tron:usdt', ?, 25, ?, ?, 'stuck@example.com', ?)");
+    $ben = json_encode(['holder_name' => 'STUCK CUSTOMER', 'account_number' => '0123456789', 'bank_code' => '100004']);
+    $ins->execute(['rf-sell', 'EXPIRED', 'BANK', 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6abcd', $ben, $now]);
+    $ins->execute(['rf-nohash', 'EXPIRED', 'BANK', '', $ben, $now]);
+    $ins->execute(['rf-hostfi', 'FAILED', 'HOSTFI', 'ffff1111ffff1111ffff1111ffff1111ffff1111ffff1111ffff1111ffff1111', $ben, $now]);
+    $pdo->prepare("INSERT INTO swaps (reference, status, email, from_asset, to_asset, amount, wallet_address, hash, created_at) VALUES (?, ?, 'swapper@example.com', 'tron:usdt', 'base:usdc', 40, '0x3333333333333333333333333333333333333333', ?, ?)")
+        ->execute(['7a7a7a7a-0000-4000-8000-000000000001', 'FAILED', 'b1b2b3b4b5b6b1b2b3b4b5b6b1b2b3b4b5b6b1b2b3b4b5b6b1b2b3b4b5b6b1b2', $now]);
+    $pdo->prepare("INSERT INTO swaps (reference, status, email, from_asset, to_asset, amount, wallet_address, hash, meta, created_at) VALUES (?, 'FAILED', 'swapper@example.com', 'tron:usdt', 'base:usdc', 40, '0x3333333333333333333333333333333333333333', NULL, ?, ?)")
+        ->execute(['7a7a7a7a-0000-4000-8000-000000000002', json_encode(['start_error' => 'Access key not enabled for SWAP']), $now]);
+    $pdo->exec('CREATE TABLE chain_deposits (id INTEGER PRIMARY KEY, chain TEXT, tx_hash TEXT, address TEXT, kind TEXT, target_id INTEGER, asset TEXT, amount REAL, sent_at TEXT, state TEXT, attempts INTEGER DEFAULT 0, last_error TEXT, created_at TEXT, updated_at TEXT)');
+    $old = gmdate('Y-m-d H:i:s', time() - 3 * 3600);
+    $chainIns = $pdo->prepare("INSERT INTO chain_deposits (chain, tx_hash, address, kind, target_id, asset, amount, sent_at, state, last_error, created_at, updated_at) VALUES ('solana', ?, ?, 'dedicated', 1, 'solana:usdc', ?, ?, ?, ?, ?, ?)");
+    $chainIns->execute(['321T9g89aopu2hBaER8QMTnmg4c28XzdCdFibH24UPKBSmjVBPz7E1reDPDf6qh3BCe1vVMxriVWeFwP8Pg5EXrH', $addr, 1.000191, '2026-12-04 18:42:53', 'GAVE_UP', 'Payment already completed', $old, $old]);
+    $chainIns->execute(['ConfirmedButNeverSwept1111111111111111111111111111111111111111111111111111111111111', $addr, 2.5, $old, 'CONFIRMED', null, $old, $old]);
+    $chainIns->execute(['ConfirmedAndPaid22222222222222222222222222222222222222222222222222222222222222222', $addr, 3.0, $old, 'CONFIRMED', null, $old, $old]);
+    $chainIns->execute(['JustSeen333333333333333333333333333333333333333333333333333333333333333333333333333', $addr, 4.0, $now, 'SEEN', null, $now, $now]);
+    $pdo->exec("INSERT INTO dedicated_address_payments (address_id, switch_reference, tx_hash, status, asset, amount, created_at) VALUES (1, 'ref-c', 'ConfirmedAndPaid22222222222222222222222222222222222222222222222222222222222222222', 'COMPLETED', 'solana:usdc', 3.0, '$old')");
+
+    $r = $openRefunds();
+    $byKey = array_column($r['cases'] ?? [], null, 'key');
+    t_check(($r['open'] ?? 0) === 4, 'four customers are owed money back (sell, swap, a deposit never credited, one never collected)');
+    $sellCase = $byKey['order:rf-sell'] ?? [];
+    t_check(($sellCase['email'] ?? '') === 'stuck@example.com' && ($sellCase['payout'] ?? '') === 'STUCK CUSTOMER · 0123456789' && str_contains((string) ($sellCase['where'] ?? ''), $wallets['DEVELOPER_RECIPIENT_TRON']),
+        "a failed sell with a deposit shows the customer, their bank account and that the refund comes to our TRON wallet");
+    t_check(!isset($byKey['order:rf-nohash']) && !isset($byKey['order:rf-hostfi']), 'orders with no deposit, and HostFi orders, are not listed');
+    t_check(isset($byKey['swap:7a7a7a7a-0000-4000-8000-000000000001']) && !isset($byKey['swap:7a7a7a7a-0000-4000-8000-000000000002']), 'a failed swap with a deposit is listed; one Switch refused before any coins moved is not');
+    $chainCases = array_values(array_filter($r['cases'] ?? [], static fn ($c) => $c['kind'] === 'chain'));
+    $chainStatuses = array_column($chainCases, 'status');
+    sort($chainStatuses);
+    t_check($chainStatuses === ['NOT_COLLECTED', 'NOT_CREDITED'] && ($chainCases[0]['email'] ?? '') === 'owner@example.com',
+        'permanent-address deposits Switch never credited or collected are listed with the owner; paid and fresh ones are not');
+    [, $stats] = $api('GET', '/api/admin/stats', null, $auth);
+    t_check(($stats['attention']['refunds'] ?? null) === 4, 'the dashboard counts the customers owed money');
+
+    [$code] = $api('POST', '/api/admin/refunds/decide', ['key' => 'order:rf-sell', 'decision' => 'RETURNED'], $auth);
+    t_check($code === 400, 'marking returned needs the refund hash');
+    [$code] = $api('POST', '/api/admin/refunds/decide', ['key' => 'order:rf-sell', 'decision' => 'NOT_OWED'], $auth);
+    t_check($code === 400, 'marking not owed needs a reason');
+    [$code] = $api('POST', '/api/admin/refunds/decide', ['key' => 'order:not-a-case', 'decision' => 'NOT_OWED', 'note' => 'test'], $auth);
+    t_check($code === 404, 'an unknown case is refused');
+    [$code] = $api('POST', '/api/admin/refunds/decide', ['key' => 'order:rf-sell', 'decision' => 'RETURNED', 'return_hash' => 'TrefundHash1234567890abcdef', 'note' => 'sent to their Binance'], $auth);
+    $r = $openRefunds();
+    t_check($code === 200 && ($r['open'] ?? 0) === 3 && !isset(array_column($r['cases'], null, 'key')['order:rf-sell']), 'a returned refund leaves the open list');
+    $all = $api('GET', '/api/admin/refunds?show=all', null, $auth)[1];
+    $done = array_column($all['cases'] ?? [], null, 'key')['order:rf-sell'] ?? [];
+    t_check(($done['decision'] ?? '') === 'RETURNED' && ($done['return_hash'] ?? '') === 'TrefundHash1234567890abcdef', 'handled cases keep the refund hash and note');
+    $api('POST', '/api/admin/refunds/decide', ['key' => 'order:rf-sell', 'decision' => 'OPEN'], $auth);
+    t_check((int) ($openRefunds()['open'] ?? 0) === 4, 'a case can be reopened');
+    t_check($audits('REFUND_RETURNED') === 1 && $audits('REFUND_OPEN') === 1, 'refund decisions are written to the audit log');
+    [$code] = $api('GET', '/api/admin/refunds');
+    t_check($code === 401, 'the Refunds page needs the admin login');
 } finally {
     $pdo = null;
     (new ReflectionProperty(Database::class, 'pdo'))->setValue(null, null);

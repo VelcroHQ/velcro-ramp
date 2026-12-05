@@ -23,6 +23,7 @@ require_once __DIR__ . '/../../routes/store.php'; // storeOrderContext() for /ap
 require_once __DIR__ . '/../../routes/swap.php';
 require_once __DIR__ . '/../../routes/switch_admin.php';
 require_once __DIR__ . '/../../routes/saved_accounts.php';
+require_once __DIR__ . '/../../routes/refunds.php';
 
 $pdo = new PDO('sqlite:' . BASE_PATH . '/test.db', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $pdo->sqliteCreateFunction('NOW', fn () => gmdate('Y-m-d H:i:s'), 0); // MySQL built-in the routes use
@@ -34,6 +35,7 @@ registerAdminRoutes($router);
 registerSwapRoutes($router);
 registerSwitchAdminRoutes($router);
 registerSavedAccountRoutes($router);
+registerRefundRoutes($router);
 if (!$router->dispatch($_SERVER['REQUEST_METHOD'], $_SERVER['REQUEST_URI'])) {
     jsonResponse(['error' => 'Not found'], 404);
 }

@@ -137,6 +137,8 @@ function adminAttentionCounts(): array
         'receipt_mismatch' => $count("SELECT COUNT(*) AS n FROM `transactions` WHERE `receipt_sent_at` IS NOT NULL AND `status` <> 'COMPLETED'"),
         // Held for a compliance check, or the payout bounced: the admin has to step in.
         'held_orders' => $count("SELECT COUNT(*) AS n FROM `transactions` WHERE `status` IN ('" . implode("','", ATTENTION_STATUSES) . "')"),
+        // Customers who sent money but weren't paid (Refunds page), until the admin marks each one.
+        'refunds' => function_exists('refundOpenCount') ? refundOpenCount() : 0,
         'held_swaps' => $count("SELECT COUNT(*) AS n FROM `swaps` WHERE `status` IN ('" . implode("','", ATTENTION_STATUSES) . "')"), // 0 until the first swap creates the table
     ];
 }

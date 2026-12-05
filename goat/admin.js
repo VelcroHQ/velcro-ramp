@@ -82,6 +82,7 @@ function renderAttention(a) {
     const orders = a.receipt_mismatch || 0;
     const held = a.held_orders || 0;
     const swaps = a.held_swaps || 0;
+    const refunds = a.refunds || 0;
     const setBadge = (id, n) => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -93,7 +94,8 @@ function renderAttention(a) {
     setBadge('nav-badge-hostfi', hostfi);
     setBadge('nav-badge-referrals', referrals);
     setBadge('nav-badge-switch', swaps);
-    setBadge('tab-badge-more', hostfi + referrals + swaps);
+    setBadge('nav-badge-refunds', refunds);
+    setBadge('tab-badge-more', hostfi + referrals + swaps + refunds);
     setBadge('nav-badge-transactions', orders + held);
 
     const box = document.getElementById('attention-list');
@@ -101,6 +103,7 @@ function renderAttention(a) {
     const items = [
         [orders, 'customer was emailed a receipt for an order', 'customers were emailed receipts for orders', "that isn't completed|that aren't completed", "showReceiptMismatches()", 'mail-warning'],
         [held, 'order is', 'orders are', 'on hold or had the payout sent back', "showHeldOrders()", 'shield-alert'],
+        [refunds, 'customer is', 'customers are', 'owed money back', "switchSection('refunds')", 'undo-2'],
         [swaps, 'swap is', 'swaps are', 'on hold or sent back', "switchSection('switch')", 'repeat'],
         [a.merchants, 'merchant application', 'merchant applications', 'to review', "switchSection('merchants'); setMerchantFilter('PENDING')", 'store'],
         [a.domains, 'domain payment', 'domain payments', 'to confirm', "switchSection('merchants'); setMerchantFilter('DOMAINS')", 'globe'],
@@ -4126,6 +4129,9 @@ function switchSection(id) {
         showSettingsTab(savedSettingsTab());
         fetchPayLinksAdmin();
         fetchDedicatedAdmin();
+    }
+    if (id === 'refunds' && typeof fetchRefunds === 'function') {
+        fetchRefunds();
     }
     if (id === 'switch' && typeof fetchSwitchTools === 'function') {
         fetchSwitchTools();

@@ -19,7 +19,7 @@
     <link rel="icon" type="image/png" href="velcro_favicon.png">
     <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="admin.css?v=19">
+    <link rel="stylesheet" href="admin.css?v=20">
 </head>
 
 <body>
@@ -75,6 +75,7 @@
                 <li onclick="switchSection('merchants')" id="nav-merchants" role="button" tabindex="0"><i data-lucide="store"></i><span>Merchants</span><b class="nav-badge" id="nav-badge-merchants" hidden></b></li>
                 <li onclick="switchSection('hostfi')" id="nav-hostfi" role="button" tabindex="0"><i data-lucide="bitcoin"></i><span>HostFi</span><b class="nav-badge" id="nav-badge-hostfi" hidden></b></li>
                 <li onclick="switchSection('switch')" id="nav-switch" role="button" tabindex="0"><i data-lucide="repeat"></i><span>Switch</span><b class="nav-badge" id="nav-badge-switch" hidden></b></li>
+                <li onclick="switchSection('refunds')" id="nav-refunds" role="button" tabindex="0"><i data-lucide="undo-2"></i><span>Refunds</span><b class="nav-badge" id="nav-badge-refunds" hidden></b></li>
                 <li onclick="switchSection('referrals')" id="nav-referrals" role="button" tabindex="0"><i data-lucide="gift"></i><span>Referrals</span><b class="nav-badge" id="nav-badge-referrals" hidden></b></li>
             </ul>
             <p class="nav-group">Setup</p>
@@ -709,6 +710,9 @@
 
         <!-- Switch: swaps, missed status updates, reconciliation (drawn by switch_tools.js) -->
         <div id="section-switch" class="view-content"></div>
+
+        <!-- Refunds: customers who sent money but weren't paid (drawn by refunds.js) -->
+        <div id="section-refunds" class="view-content"></div>
 
         <div id="section-referrals" class="view-content">
             <header>
@@ -2236,7 +2240,8 @@
         </div>
     </div>
 
-    <script src="admin.js?v=40"></script>
+    <script src="admin.js?v=41"></script>
     <script src="switch_tools.js?v=3"></script>
+    <script src="refunds.js?v=1"></script>
 </body>
 </html>
