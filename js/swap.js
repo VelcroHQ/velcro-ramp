@@ -40,18 +40,191 @@ async function initSwap() {
     swapConfig = null;
   }
   const tab = document.getElementById('tab-swap');
-  if (!swapConfig || !swapConfig.enabled || !tab) return;
+  if (!swapConfig || !(swapConfig.enabled || swapConfig.coming_soon) || !tab) return;
   tab.classList.remove('hidden');
   tab.parentElement?.classList.add('has-swap'); // three tabs: phones drop the tab icons so the labels fit
-  renderSwapForm();
+  if (swapConfig.enabled) renderSwapForm();
+  else showSwapComingSoon();
   if (typeof positionTabIndicator === 'function') positionTabIndicator();
   try { if (localStorage.getItem('velcro-tab') === 'swap') switchTab('swap'); } catch (e) {}
 }
 
-function swapOptions(selected, exclude) {
-  return (swapConfig?.assets || []).map(a =>
-    `<option value="${swapEsc(a.code)}" ${a.code === selected ? 'selected' : ''} ${a.code === exclude ? 'disabled' : ''}>${swapEsc(a.symbol)} · ${swapEsc(a.network)}</option>`
-  ).join('');
+const swapChain = code => String(code || '').split(':')[0];
+const SWAP_CHEVRON = '<svg class="swap-pick-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+
+// The wrapping .custom-select keeps the page's click-anywhere handler from shutting the sheet as it opens.
+// The coin's logo with its network as a small badge, like the main form's pickers.
+function swapLogoHtml(a, size = 'md') {
+  if (!a) return '';
+  const coin = typeof getAssetLogo === 'function' ? getAssetLogo(a.symbol) : '';
+  const chain = typeof getChainLogo === 'function' ? getChainLogo(swapChain(a.code)) : '';
+  return `<span class="swap-logo swap-logo-${size}" aria-hidden="true"><img src="${swapEsc(coin)}" alt="" class="swap-logo-coin"><img src="${swapEsc(chain)}" alt="" class="swap-logo-chain"></span>`;
+}
+
+function swapPickHtml(code) {
+  const a = swapAsset(code);
+  if (!a) return '<span class="swap-pick-text"><b>Choose</b></span>';
+  return `${swapLogoHtml(a)}<span class="swap-pick-text"><b>${swapEsc(a.symbol)}</b><small>${swapEsc(a.network)}</small></span>`;
+}
+
+// Draws both coin buttons from the hidden inputs that hold the choice.
+function paintSwapPicks() {
+  ['from', 'to'].forEach(side => {
+    const code = document.getElementById(`swap-${side}`)?.value;
+    const body = document.getElementById(`swap-${side}-pick`);
+    const btn = document.getElementById(`swap-${side}-btn`);
+    if (body) body.innerHTML = swapPickHtml(code);
+    if (btn) btn.setAttribute('aria-label', `${side === 'from' ? 'Coin you send' : 'Coin you get'}: ${swapLabel(code)}. Change`);
+  });
+}
+
+// ── Coin picker: one sheet for both sides, grouped by coin, each network with its logo ──
+
+let swapPickerSide = 'from';
+
+function ensureSwapPicker() {
+  let modal = document.getElementById('swap-asset-options');
+  if (modal) return modal;
+  modal = document.createElement('div');
+  modal.className = 'asset-picker-modal';
+  modal.id = 'swap-asset-options';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-labelledby', 'swap-picker-title');
+  modal.innerHTML = `
+    <div class="asset-picker-backdrop" onclick="closeSwapPicker()"></div>
+    <div class="asset-picker-sheet">
+      <div class="asset-picker-header">
+        <button type="button" class="asset-picker-back" onclick="closeSwapPicker()" aria-label="Back">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <h3 id="swap-picker-title">Choose a coin</h3>
+      </div>
+      <div class="asset-picker-search">
+        <div class="asset-picker-search-wrap">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input type="text" id="swap-asset-search" placeholder="Search coin or network" autocomplete="off" oninput="renderSwapPickerList()" aria-label="Search coin or network">
+        </div>
+      </div>
+      <div class="asset-picker-list" id="swap-asset-list"></div>
+    </div>`;
+  document.body.appendChild(modal);
+  return modal;
+}
+
+function renderSwapPickerList() {
+  const list = document.getElementById('swap-asset-list');
+  if (!list) return;
+  const term = (document.getElementById('swap-asset-search')?.value || '').trim().toLowerCase();
+  const mine = document.getElementById(`swap-${swapPickerSide}`)?.value;
+  const other = document.getElementById(`swap-${swapPickerSide === 'from' ? 'to' : 'from'}`)?.value;
+  const otherWord = swapPickerSide === 'from' ? 'You get' : 'You send';
+  const assets = (swapConfig?.assets || []).filter(a => !term
+    || a.symbol.toLowerCase().includes(term) || a.network.toLowerCase().includes(term) || a.code.includes(term));
+  if (!assets.length) {
+    list.innerHTML = '<p class="swap-picker-empty">No coin or network matches that.</p>';
+    return;
+  }
+  const groups = [];
+  assets.forEach(a => {
+    let g = groups.find(x => x.symbol === a.symbol);
+    if (!g) groups.push(g = { symbol: a.symbol, items: [] });
+    g.items.push(a);
+  });
+  list.innerHTML = groups.map(g => `
+    <div class="asset-picker-divider">${swapEsc(g.symbol)}</div>
+    ${g.items.map(a => {
+      const selected = a.code === mine;
+      const tag = selected
+        ? '<svg class="swap-picker-check" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>'
+        : (a.code === other ? `<span class="swap-picker-tag">${otherWord}</span>` : '');
+      return `
+        <button type="button" class="asset-picker-item swap-picker-item${selected ? ' selected' : ''}" onclick="pickSwapAsset('${swapEsc(a.code)}')"${selected ? ' aria-current="true"' : ''}>
+          ${swapLogoHtml(a, 'lg')}
+          <span class="asset-picker-info">
+            <span class="asset-picker-symbol">${swapEsc(a.symbol)}</span>
+            <span class="asset-picker-name">${swapEsc(a.network)} network</span>
+          </span>
+          ${tag}
+        </button>`;
+    }).join('')}`).join('');
+}
+
+function openSwapPicker(side) {
+  if (!swapConfig) return;
+  swapPickerSide = side === 'to' ? 'to' : 'from';
+  if (typeof closeAllDropdowns === 'function') closeAllDropdowns();
+  if (typeof pushModalHistory === 'function') pushModalHistory('picker');
+  const modal = ensureSwapPicker();
+  const title = document.getElementById('swap-picker-title');
+  if (title) title.textContent = swapPickerSide === 'from' ? 'Coin you send' : 'Coin you get';
+  const search = document.getElementById('swap-asset-search');
+  if (search) search.value = '';
+  renderSwapPickerList();
+  modal.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  modal.querySelector('.swap-picker-item.selected')?.scrollIntoView({ block: 'center' });
+  if (window.innerWidth > 640 && search) setTimeout(() => search.focus(), 50);
+}
+
+function closeSwapPicker() {
+  if (typeof popModalHistory === 'function') popModalHistory('picker');
+  document.getElementById('swap-asset-options')?.classList.remove('open');
+  document.body.style.overflow = '';
+  document.getElementById(`swap-${swapPickerSide}-btn`)?.focus({ preventScroll: true });
+}
+
+// Picking the coin already on the other side swaps them round (onSwapAssetChange).
+function pickSwapAsset(code) {
+  const input = document.getElementById(`swap-${swapPickerSide}`);
+  if (!input || !swapAsset(code)) return;
+  const changed = input.value !== code;
+  if (changed) {
+    const other = document.getElementById(`swap-${swapPickerSide === 'from' ? 'to' : 'from'}`);
+    if (other && other.value === code) {
+      other.value = input.value;
+      input.value = code;
+      onSwapAssetChange(null);
+    } else {
+      input.value = code;
+      onSwapAssetChange(swapPickerSide);
+    }
+  }
+  closeSwapPicker();
+}
+
+// Swaps aren't open to us yet: the tab stays, with what's coming instead of the form.
+function showSwapComingSoon() {
+  const box = document.getElementById('form-swap');
+  if (!box || !swapConfig) return;
+  swapConfig.enabled = false;
+  swapConfig.coming_soon = true;
+  clearTimeout(swapQuoteTimer);
+  const tab = document.getElementById('tab-swap');
+  if (tab && !tab.querySelector('.swap-tab-soon')) {
+    tab.insertAdjacentHTML('beforeend', '<span class="swap-tab-soon">Soon</span>');
+    if (typeof positionTabIndicator === 'function') positionTabIndicator();
+  }
+  const assets = swapConfig.assets || [];
+  const nets = [];
+  assets.forEach(a => { if (!nets.some(n => n.network === a.network)) nets.push(a); });
+  const coinImg = sym => `<img src="${swapEsc(typeof getAssetLogo === 'function' ? getAssetLogo(sym) : '')}" alt="">`;
+  box.innerHTML = `
+    <div class="swap-soon">
+      <div class="swap-soon-art" aria-hidden="true">
+        <span class="swap-soon-coin">${coinImg('USDT')}</span>
+        <span class="swap-soon-arrows"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg></span>
+        <span class="swap-soon-coin">${coinImg('USDC')}</span>
+      </div>
+      <span class="swap-soon-pill">Coming soon</span>
+      <h3 class="swap-soon-title">Swap stablecoins across networks</h3>
+      <p class="swap-soon-text">Change USDT for USDC, or move them to another network, sent straight to your own wallet.</p>
+      ${nets.length ? `
+      <ul class="swap-soon-nets" aria-label="Networks">
+        ${nets.map(a => `<li><img src="${swapEsc(typeof getChainLogo === 'function' ? getChainLogo(swapChain(a.code)) : '')}" alt="">${swapEsc(a.network)}</li>`).join('')}
+      </ul>` : ''}
+      <button type="button" class="swap-soon-cta" onclick="switchTab('sell')">Send crypto to your bank instead</button>
+    </div>`;
 }
 
 function renderSwapForm() {
@@ -71,7 +244,8 @@ function renderSwapForm() {
           <input type="text" inputmode="decimal" id="swap-amount" placeholder="0.00" autocomplete="off"
             class="display-input text-2xl sm:text-3xl font-bold text-gray-900 bg-transparent outline-none w-full p-0 border-none focus:ring-0 amount-input placeholder-gray-300"
             oninput="handleAmountInput(this, 6); scheduleSwapQuote();">
-          <select id="swap-from" class="swap-select" aria-label="Coin you send" onchange="onSwapAssetChange('from')">${swapOptions(from, to)}</select>
+          <input type="hidden" id="swap-from" value="${swapEsc(from)}">
+          <div class="custom-select swap-pick-wrap"><button type="button" id="swap-from-btn" class="swap-pick" onclick="openSwapPicker('from')" aria-haspopup="dialog"><span id="swap-from-pick" class="swap-pick-body"></span>${SWAP_CHEVRON}</button></div>
         </div>
       </div>
 
@@ -83,12 +257,13 @@ function renderSwapForm() {
 
       <div class="input-panel">
         <div class="flex items-center justify-between mb-3">
-          <span class="text-sm text-gray-500 font-medium">You get about</span>
-          <span id="swap-rate" class="text-xs text-gray-400 font-medium">${swapConfig.fee_percent}% fee</span>
+          <span class="text-sm text-gray-500 font-medium whitespace-nowrap shrink-0">You get about</span>
+          <span id="swap-rate" class="swap-rate text-xs text-gray-400 font-medium text-right">${swapConfig.fee_percent}% fee</span>
         </div>
         <div class="swap-row">
           <output id="swap-receive" class="display-input text-2xl sm:text-3xl font-bold text-gray-900 w-full">0.00</output>
-          <select id="swap-to" class="swap-select" aria-label="Coin you get" onchange="onSwapAssetChange('to')">${swapOptions(to, from)}</select>
+          <input type="hidden" id="swap-to" value="${swapEsc(to)}">
+          <div class="custom-select swap-pick-wrap"><button type="button" id="swap-to-btn" class="swap-pick" onclick="openSwapPicker('to')" aria-haspopup="dialog"><span id="swap-to-pick" class="swap-pick-body"></span>${SWAP_CHEVRON}</button></div>
         </div>
       </div>
       <p id="swap-error" class="hidden text-xs text-red-500 -mt-2 font-medium"></p>
@@ -113,6 +288,7 @@ function renderSwapForm() {
     </div>
 
     <div id="swap-deposit" class="hidden space-y-5"></div>`;
+  paintSwapPicks();
   updateSwapLabels();
 }
 
@@ -120,11 +296,11 @@ function onSwapAssetChange(side) {
   const fromEl = document.getElementById('swap-from');
   const toEl = document.getElementById('swap-to');
   // Picking the same coin on both sides swaps them round.
-  if (fromEl.value === toEl.value) {
+  if (side && fromEl.value === toEl.value) {
     const other = (swapConfig.assets || []).find(a => a.code !== fromEl.value)?.code || '';
     if (side === 'from') toEl.value = other; else fromEl.value = other;
   }
-  refreshSwapOptions();
+  paintSwapPicks();
   updateSwapLabels();
   checkSwapWallet();
   scheduleSwapQuote(0);
@@ -136,19 +312,10 @@ function flipSwapAssets() {
   const f = fromEl.value;
   fromEl.value = toEl.value;
   toEl.value = f;
-  refreshSwapOptions();
+  paintSwapPicks();
   updateSwapLabels();
   checkSwapWallet();
   scheduleSwapQuote(0);
-}
-
-function refreshSwapOptions() {
-  const fromEl = document.getElementById('swap-from');
-  const toEl = document.getElementById('swap-to');
-  const f = fromEl.value;
-  const t = toEl.value;
-  fromEl.innerHTML = swapOptions(f, t);
-  toEl.innerHTML = swapOptions(t, f);
 }
 
 function updateSwapLabels() {
@@ -224,6 +391,7 @@ async function fetchSwapQuote() {
     });
     const p = await res.json().catch(() => ({}));
     if (seq !== swapQuoteSeq) return; // a newer quote is on its way
+    if (p.coming_soon) { showSwapComingSoon(); return; }
     if (!res.ok || !p.data) throw new Error(p.message || "We couldn't price this swap right now.");
     swapLastQuote = p.data;
     if (out) out.textContent = swapFmt(p.data.receive);
@@ -261,6 +429,7 @@ async function startSwap() {
       body: JSON.stringify({ from_asset: from, to_asset: to, amount, wallet_address: wallet, email }),
     });
     const p = await res.json().catch(() => ({}));
+    if (p.coming_soon) { showSwapComingSoon(); return; }
     if (!res.ok || !p.data) throw new Error(p.message || "We couldn't start this swap. Try again shortly.");
     try { localStorage.setItem('velcro_active_swap', p.data.reference); } catch (e) {}
     showSwapDeposit(p.data);
@@ -280,7 +449,8 @@ function showSwapDeposit(s) {
   box.classList.remove('hidden');
   box.innerHTML = `
     <div class="input-panel text-center">
-      <p class="text-sm text-gray-500 font-medium">Send exactly</p>
+      ${swapLogoHtml(swapAsset(s.from.code) || s.from, 'xl')}
+      <p class="text-sm text-gray-500 font-medium mt-3">Send exactly</p>
       <p class="text-2xl sm:text-3xl font-bold text-gray-900 mt-1"><span id="swap-dep-amount">${swapFmt(s.amount)}</span> ${swapEsc(s.from.symbol)}</p>
       <p class="text-xs text-gray-500 mt-1">on the <b>${swapEsc(s.from.network)}</b> network only</p>
       <div id="swap-qr" class="swap-qr"></div>
@@ -292,7 +462,7 @@ function showSwapDeposit(s) {
     </div>
     <div class="input-panel">
       <div class="swap-summary">
-        <span>You get about</span><b>${s.receive_amount != null ? swapFmt(s.receive_amount) : '…'} ${swapEsc(s.to.symbol)} on ${swapEsc(s.to.network)}</b>
+        <span>You get about</span><b class="swap-summary-coin">${swapLogoHtml(swapAsset(s.to.code) || s.to, 'sm')}${s.receive_amount != null ? swapFmt(s.receive_amount) : '…'} ${swapEsc(s.to.symbol)} on ${swapEsc(s.to.network)}</b>
         <span>To wallet</span><b class="font-mono break-all">${swapEsc(s.wallet_address)}</b>
         <span>Reference</span><b class="font-mono break-all">${swapEsc(s.reference)}</b>
       </div>

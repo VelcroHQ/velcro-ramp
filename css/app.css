@@ -1008,7 +1008,8 @@
 .dark .bg-velcro-green.text-velcro-navy { color: #0D0D59 !important; }
 /* Keep tab text dark on green indicator background */
 .dark #tab-sell.text-velcro-navy,
-.dark #tab-buy.text-velcro-navy { color: #0D0D59 !important; }
+.dark #tab-buy.text-velcro-navy,
+.dark #tab-swap.text-velcro-navy { color: #0D0D59 !important; }
 .dark .bg-velcro-navy\/5 { background-color: rgba(168, 207, 69, 0.08) !important; }
 .dark .border-velcro-navy\/10 { border-color: rgba(168, 207, 69, 0.15) !important; }
 
@@ -1548,9 +1549,45 @@
 /* ─── Swap tab ─── */
 .swap-row { display: flex; align-items: center; gap: 12px; }
 .swap-row .display-input { flex: 1; min-width: 0; }
-.swap-select { flex-shrink: 0; max-width: 58%; padding: 8px 30px 8px 12px; border: 1px solid #e5e7eb; border-radius: 9999px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 10px center; font-size: 14px; font-weight: 600; color: #111827; -webkit-appearance: none; appearance: none; cursor: pointer; }
-.swap-select:focus { outline: none; border-color: #a8cf45; }
-.dark .swap-select { border-color: #334155; background-color: #0f172a; color: #f1f5f9; }
+.swap-pick-wrap { flex-shrink: 0; max-width: 62%; }
+.swap-pick { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 48px; padding: 6px 10px 6px 7px; border: 1.5px solid #e5e7eb; border-radius: 9999px; background: #fff; color: #111827; cursor: pointer; transition: border-color .15s, background .15s; }
+.swap-pick:hover { border-color: #a8cf45; background: rgba(250, 255, 240, 0.85); }
+.swap-pick:focus-visible { outline: 2px solid #a8cf45; outline-offset: 2px; }
+.swap-pick-body { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+.swap-pick-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.15; text-align: left; }
+.swap-pick-text b { font-size: 15px; font-weight: 700; }
+.swap-pick-text small { font-size: 12px; font-weight: 500; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.swap-pick-chevron { flex-shrink: 0; color: #9ca3af; }
+.dark .swap-pick { border-color: #334155; background: #0f172a; color: #f1f5f9; }
+.dark .swap-pick:hover { border-color: #a8cf45; background: #1e293b; }
+.dark .swap-pick-text small { color: #94a3b8; }
+/* Coin logo with its network as a badge */
+.swap-logo { position: relative; display: inline-flex; flex-shrink: 0; width: 32px; height: 32px; }
+.swap-logo-coin { width: 100%; height: 100%; border-radius: 9999px; object-fit: cover; }
+.swap-logo-chain { position: absolute; right: -3px; bottom: -2px; width: 15px; height: 15px; border-radius: 9999px; background: #fff; box-shadow: 0 0 0 2px #fff; object-fit: cover; }
+.swap-logo-sm { width: 20px; height: 20px; }
+.swap-logo-sm .swap-logo-chain { width: 10px; height: 10px; right: -2px; bottom: -1px; box-shadow: 0 0 0 1.5px #fff; }
+.swap-logo-lg { width: 40px; height: 40px; }
+.swap-logo-lg .swap-logo-chain { width: 18px; height: 18px; }
+.swap-logo-xl { width: 48px; height: 48px; }
+.swap-logo-xl .swap-logo-chain { width: 22px; height: 22px; right: -4px; bottom: -2px; }
+.dark .swap-logo-chain { background: #0f172a; box-shadow: 0 0 0 2px #0f172a; }
+.dark .input-panel .swap-logo-chain { box-shadow: 0 0 0 2px #1e293b; }
+.swap-picker-item { width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid #f9fafb; }
+.swap-picker-item:focus-visible { outline: 2px solid #a8cf45; outline-offset: -2px; }
+.swap-picker-item .asset-picker-info { display: flex; flex-direction: column; }
+.swap-picker-check { flex-shrink: 0; color: #5f7d17; }
+.swap-picker-tag { flex-shrink: 0; padding: 3px 9px; border-radius: 9999px; background: #f3f4f6; color: #6b7280; font-size: 11px; font-weight: 600; }
+.swap-picker-empty { padding: 32px 20px; text-align: center; font-size: 13px; color: #9ca3af; }
+.dark .swap-picker-item { border-color: #1e293b; }
+.dark .swap-picker-check { color: #c4e860; }
+.dark .swap-picker-tag { background: #1e293b; color: #94a3b8; }
+.swap-rate { margin-left: 12px; }
+.swap-summary-coin .swap-logo { vertical-align: -5px; margin-right: 7px; }
+@media (max-width: 380px) {
+  .swap-pick { gap: 6px; padding-right: 8px; }
+  .swap-pick-text b { font-size: 14px; }
+}
 .swap-flip-wrap { display: flex; justify-content: center; margin: -10px 0; position: relative; z-index: 1; }
 .swap-flip { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 9999px; border: 1px solid #e5e7eb; background: #fff; color: #0d0d59; box-shadow: 0 1px 3px rgba(0,0,0,.08); cursor: pointer; transition: transform .2s; }
 .swap-flip:hover { transform: rotate(180deg); border-color: #a8cf45; }
@@ -1578,6 +1615,34 @@
 .dark .swap-steps li::before { border-color: #334155; background: #0f172a; }
 .dark .swap-steps li.is-active { color: #fbbf24; }
 .dark .swap-steps li.is-done { color: #c4e860; }
+
+/* Swap coming soon */
+.swap-tab-soon { margin-left: 2px; padding: 2px 6px; border-radius: 9999px; background: rgba(13, 13, 89, 0.08); color: inherit; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; line-height: 1.3; }
+.dark .swap-tab-soon { background: rgba(255, 255, 255, 0.1); }
+#tab-swap[aria-selected="true"] .swap-tab-soon { background: rgba(13, 13, 89, 0.12); }
+.swap-soon { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 12px 4px 4px; }
+.swap-soon-art { display: flex; align-items: center; gap: 10px; }
+.swap-soon-coin { display: inline-flex; width: 52px; height: 52px; padding: 6px; border-radius: 9999px; background: #f7f7f5; }
+.swap-soon-coin img { width: 100%; height: 100%; border-radius: 9999px; object-fit: cover; }
+.swap-soon-arrows { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9999px; border: 1px solid #e5e7eb; background: #fff; color: #0d0d59; }
+.swap-soon-pill { margin-top: 18px; padding: 4px 10px; border-radius: 9999px; background: rgba(168, 207, 69, 0.18); color: #4d6612; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.swap-soon-title { margin: 12px 0 0; font-size: 20px; font-weight: 700; line-height: 1.25; color: #111827; letter-spacing: -0.01em; }
+.swap-soon-text { margin: 8px 0 0; max-width: 34em; font-size: 14px; line-height: 1.55; color: #6b7280; }
+.swap-soon-nets { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 20px 0 0; padding: 0; list-style: none; }
+.swap-soon-nets li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border: 1px solid #eef0f2; border-radius: 9999px; background: #fff; font-size: 12.5px; font-weight: 600; color: #374151; }
+.swap-soon-nets img { width: 18px; height: 18px; border-radius: 9999px; object-fit: cover; }
+.swap-soon-cta { margin-top: 24px; width: 100%; padding: 13px 16px; border: 1px solid #e5e7eb; border-radius: 0.75rem; background: #fff; color: #0d0d59; font-size: 14px; font-weight: 700; cursor: pointer; transition: border-color .15s; }
+.swap-soon-cta:hover { border-color: #a8cf45; }
+.dark .swap-soon-coin { background: #1e293b; }
+.dark .swap-soon-arrows { border-color: #334155; background: #0f172a; color: #e2e8f0; }
+.dark .swap-soon-pill { color: #c4e860; }
+.dark .swap-soon-title { color: #f1f5f9; }
+.dark .swap-soon-text { color: #94a3b8; }
+.dark .swap-soon-nets li { border-color: #334155; background: #0f172a; color: #e2e8f0; }
+.dark .swap-soon-cta { border-color: #334155; background: #0f172a; color: #e2e8f0; }
+@media (max-width: 400px) {
+  .swap-tab-soon { display: none; }
+}
 
 /* Three tabs (Swap on): on phones the icons go so "Crypto to bank" / "Bank to crypto" / "Swap" fit in one row */
 @media (max-width: 480px) {

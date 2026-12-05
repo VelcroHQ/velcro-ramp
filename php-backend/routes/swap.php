@@ -78,6 +78,108 @@ function swapsEnabled(): bool
     return (bool) (loadSettings()['swap_enabled'] ?? false);
 }
 
+// ─── Whether Switch lets our key swap ───
+// Switch opens swaps per access key. Until it does, every quote fails with "Access key not enabled for
+// SWAP", so customers see Swap as coming soon. The cron asks again every 30 minutes and swaps open by
+// themselves once Switch says yes (the admin's on/off switch still decides whether they're offered at all).
+
+const SWAP_ACCESS_RECHECK_SECONDS = 1800;
+
+function swapAccessFile(): string
+{
+    return BASE_PATH . '/data/.swap_access.json';
+}
+
+/** What Switch last said about swaps on our key. ok: true, false, or null when we haven't asked yet. */
+function swapAccess(): array
+{
+    $d = is_file(swapAccessFile()) ? json_decode((string) @file_get_contents(swapAccessFile()), true) : null;
+    $ok = is_array($d) && isset($d['ok']) && is_bool($d['ok']) ? $d['ok'] : null;
+    return ['ok' => $ok, 'checked' => (int) ($d['checked'] ?? 0), 'reason' => (string) ($d['reason'] ?? '')];
+}
+
+/** Saves what Switch said. A refusal is re-saved each time (that's the clock for the next check); a yes only when it's news. */
+function swapRecordAccess(?bool $ok, string $reason = ''): void
+{
+    $was = swapAccess()['ok'];
+    if ($ok === true && $was === true) {
+        return;
+    }
+    @file_put_contents(swapAccessFile(), json_encode(['ok' => $ok, 'checked' => time(), 'reason' => $reason], JSON_UNESCAPED_SLASHES), LOCK_EX);
+    if ($ok === null || $ok === $was) {
+        return;
+    }
+    auditLog($ok ? 'SWAP_ACCESS_OPEN' : 'SWAP_ACCESS_CLOSED', ['reason' => $reason]);
+    if ($ok && $was === false) {
+        try {
+            sendTelegramAlert("✅ <b>Swaps are open</b>\n\nSwitch now accepts swaps on our access key, so the Swap tab is live for customers.");
+        } catch (Throwable $e) {
+        }
+    }
+}
+
+/** Switch refusing swaps to our key itself, as opposed to this pair or amount. */
+function swapIsAccessRefusal(Throwable $e): bool
+{
+    $msg = strtolower($e->getMessage());
+    return str_contains($msg, 'not enabled for swap')
+        || (in_array((int) $e->getCode(), [401, 403], true) && str_contains($msg, 'access'));
+}
+
+/** Customers can swap: the admin offers swaps and Switch hasn't refused our key. */
+function swapsLive(): bool
+{
+    return swapsEnabled() && swapAccess()['ok'] !== false;
+}
+
+/** The admin offers swaps but Switch hasn't opened them to our key yet. */
+function swapsComingSoon(): bool
+{
+    return swapsEnabled() && swapAccess()['ok'] === false;
+}
+
+/** Asks Switch for a small quote to learn whether our key may swap yet. Returns what we now know. */
+function swapCheckAccess(): ?bool
+{
+    try {
+        switchApi()->swapQuote('base:usdc', 'solana:usdc', 100);
+        swapRecordAccess(true);
+        return true;
+    } catch (Throwable $e) {
+        if (swapIsAccessRefusal($e)) {
+            swapRecordAccess(false, $e->getMessage());
+            return false;
+        }
+        $code = (int) $e->getCode();
+        if ($code >= 400 && $code < 500) {
+            swapRecordAccess(true); // Switch looked at the swap itself, so the key is allowed
+            return true;
+        }
+        // Switch busy or unreachable: no news. Keep what we knew and try again later.
+        $a = swapAccess();
+        swapRecordAccess($a['ok'], $a['reason']);
+        return $a['ok'];
+    }
+}
+
+/** For the admin's Swaps page. state: open, closed (customers see "coming soon") or unknown (not asked yet). */
+function swapAccessForAdmin(): array
+{
+    $a = swapAccess();
+    return [
+        'state' => $a['ok'] === true ? 'open' : ($a['ok'] === false ? 'closed' : 'unknown'),
+        'checked_at' => $a['checked'] ? gmdate('c', $a['checked']) : null,
+        'reason' => $a['reason'],
+        'recheck_minutes' => intdiv(SWAP_ACCESS_RECHECK_SECONDS, 60),
+    ];
+}
+
+/** What the customer's page gets when swaps aren't open yet. */
+function swapComingSoonResponse(): never
+{
+    jsonResponse(errorResponse('Swaps are coming soon.', 403) + ['coming_soon' => true], 403);
+}
+
 /** [min, max] in dollars (stablecoins are ~$1). Max follows the admin's crypto-to-bank maximum unless set. */
 function swapLimits(): array
 {
@@ -128,6 +230,33 @@ function swapReceiveAfterFee(float $destination, float $feePercent): float
 {
     $factor = $feePercent > 0 && $feePercent < 100 ? 1 - $feePercent / 100 : 1;
     return round($destination * $factor, 6);
+}
+
+/** The amount out of a swap quote. Switch's reference puts it at destination.amount; its guide's examples vary. */
+function swapQuoteDestination(array $q): float
+{
+    foreach ([$q['destination']['amount'] ?? null, $q['destination_amount'] ?? null, $q['amount_out'] ?? null] as $v) {
+        if (is_numeric($v) && (float) $v > 0) {
+            return (float) $v;
+        }
+    }
+    return 0.0;
+}
+
+/** What to tell the customer when Switch won't price a swap. Its own wording stays in the audit log. */
+function swapQuoteProblem(Throwable $e): string
+{
+    $msg = strtolower($e->getMessage());
+    $code = (int) $e->getCode();
+    if ($code === 400 || $code === 422) {
+        if (str_contains($msg, 'amount') && (str_contains($msg, 'minimum') || str_contains($msg, 'greater') || str_contains($msg, 'least') || str_contains($msg, 'low'))) {
+            return 'That amount is too small for this pair. Try a larger amount.';
+        }
+        if (str_contains($msg, 'corridor') || str_contains($msg, 'support') || str_contains($msg, 'pair') || str_contains($msg, 'route')) {
+            return "This pair can't be swapped right now. Try another coin or network.";
+        }
+    }
+    return "We couldn't price this swap right now. Try another pair or try again shortly.";
 }
 
 /** The customer-facing view of a swap (no email or IP). */
@@ -301,6 +430,10 @@ function sendSwapEmail(array $s, string $kind): bool
 /** Cron: checks swaps that aren't finished (last 3 days), in case a status update never arrived. */
 function swapPollOpen(int $limit = 50): int
 {
+    $access = swapAccess();
+    if (swapsEnabled() && $access['ok'] === false && time() - $access['checked'] >= SWAP_ACCESS_RECHECK_SECONDS) {
+        swapCheckAccess();
+    }
     try {
         ensureSwapSchema();
         $since = gmdate('Y-m-d H:i:s', time() - 72 * 3600);
@@ -327,7 +460,8 @@ function registerSwapRoutes(Router $router): void
     $router->get('/api/swap/config', function () {
         [$min, $max] = swapLimits();
         jsonResponse(successResponse([
-            'enabled' => swapsEnabled(),
+            'enabled' => swapsLive(),
+            'coming_soon' => swapsComingSoon(),
             'min' => $min,
             'max' => $max,
             'fee_percent' => getPlatformFee(),
@@ -340,8 +474,8 @@ function registerSwapRoutes(Router $router): void
     });
 
     $router->post('/api/swap/quote', function () {
-        if (!swapsEnabled()) {
-            jsonResponse(errorResponse('Swaps are coming soon.', 403), 403);
+        if (!swapsLive()) {
+            swapComingSoonResponse();
         }
         if (!rateLimitCheck('swap_quote_' . clientIp(), 60, 300)) {
             jsonResponse(errorResponse('Too many requests. Wait a minute and try again.', 429), 429);
@@ -352,13 +486,22 @@ function registerSwapRoutes(Router $router): void
         $amount = (float) body($b, 'amount', 0);
         swapValidatePair($from, $to, $amount);
         try {
-            $q = switchApi()->swapQuote($from, $to, $amount)['data'] ?? [];
+            $reply = switchApi()->swapQuote($from, $to, $amount);
         } catch (Throwable $e) {
-            auditLog('SWAP_QUOTE_FAILED', ['from' => $from, 'to' => $to, 'amount' => $amount, 'error' => $e->getMessage()]);
-            jsonResponse(errorResponse("We couldn't price this swap right now. Try another pair or try again shortly.", 502), 502);
+            auditLog('SWAP_QUOTE_FAILED', ['from' => $from, 'to' => $to, 'amount' => $amount, 'http' => $e->getCode(), 'error' => $e->getMessage()]);
+            if (swapIsAccessRefusal($e)) {
+                swapRecordAccess(false, $e->getMessage());
+                swapComingSoonResponse();
+            }
+            jsonResponse(errorResponse(swapQuoteProblem($e), 502), 502);
         }
-        $dest = (float) ($q['destination']['amount'] ?? 0);
+        swapRecordAccess(true);
+        $q = is_array($reply['data'] ?? null) ? $reply['data'] : [];
+        $dest = swapQuoteDestination($q);
         if ($dest <= 0) {
+            // Switch answered but without a price we can read: keep its reply so the admin can see why.
+            auditLog('SWAP_QUOTE_FAILED', ['from' => $from, 'to' => $to, 'amount' => $amount, 'error' => 'no destination amount in reply',
+                'reply' => substr((string) json_encode($reply, JSON_UNESCAPED_SLASHES), 0, 1500)]);
             jsonResponse(errorResponse("We couldn't price this swap right now. Try another pair or try again shortly.", 502), 502);
         }
         $fee = getPlatformFee();
@@ -373,8 +516,8 @@ function registerSwapRoutes(Router $router): void
     });
 
     $router->post('/api/swap/initiate', function () {
-        if (!swapsEnabled()) {
-            jsonResponse(errorResponse('Swaps are coming soon.', 403), 403);
+        if (!swapsLive()) {
+            swapComingSoonResponse();
         }
         $ip = clientIp();
         if (!rateLimitCheck('swap_start_' . $ip, 10, 3600)) {
@@ -435,6 +578,10 @@ function registerSwapRoutes(Router $router): void
             Database::execute("UPDATE `swaps` SET `status` = 'FAILED', `meta` = :m, `updated_at` = :u WHERE `reference` = :r",
                 ['m' => json_encode(['start_error' => $e->getMessage()]), 'u' => swapNow(), 'r' => $reference]);
             auditLog('SWAP_START_FAILED', ['from' => $from, 'to' => $to, 'amount' => $amount, 'error' => $e->getMessage()]);
+            if (swapIsAccessRefusal($e)) {
+                swapRecordAccess(false, $e->getMessage());
+                swapComingSoonResponse();
+            }
             jsonResponse(errorResponse("We couldn't start this swap. Try another pair, or try again shortly.", 502), 502);
         }
         $d = $res['data'] ?? [];
@@ -446,7 +593,7 @@ function registerSwapRoutes(Router $router): void
             jsonResponse(errorResponse("We couldn't start this swap. Try again shortly.", 502), 502);
         }
         $depositAmount = is_numeric($d['deposit']['amount'] ?? null) && (float) $d['deposit']['amount'] > 0 ? (float) $d['deposit']['amount'] : $amount;
-        $dest = (float) ($d['destination']['amount'] ?? 0);
+        $dest = swapQuoteDestination($d);
         Database::execute(
             "UPDATE `swaps` SET `status` = 'AWAITING_DEPOSIT', `deposit_address` = :addr, `amount` = :a, `destination_amount` = :dest, `fee_developer` = :fd,
                 `rate` = :rate, `meta` = :m, `updated_at` = :u WHERE `reference` = :r",
@@ -525,6 +672,7 @@ function registerSwapRoutes(Router $router): void
         jsonResponse([
             'success' => true,
             'enabled' => swapsEnabled(),
+            'switch_access' => swapAccessForAdmin(),
             'min' => $min,
             'max' => $max,
             'fee_percent' => getPlatformFee(),
@@ -563,6 +711,13 @@ function registerSwapRoutes(Router $router): void
         auditLog('SWAPS_SETTINGS', ['enabled' => $settings['swap_enabled'], 'min' => $settings['swap_min_usd'] ?? null, 'max' => $settings['swap_max_usd'] ?? null]);
         [$min, $max] = swapLimits();
         jsonResponse(['success' => true, 'enabled' => $settings['swap_enabled'], 'min' => $min, 'max' => $max]);
+    });
+
+    // "Check now": asks Switch whether our key may swap yet.
+    $router->post('/api/admin/swaps/check-access', function () {
+        requireAdminAuth();
+        swapCheckAccess();
+        jsonResponse(['success' => true, 'switch_access' => swapAccessForAdmin()]);
     });
 
     $router->post('/api/admin/swaps/([0-9a-fA-F-]{36})/refresh', function (string $reference) {

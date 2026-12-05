@@ -45,6 +45,7 @@ function drawSwitchTools() {
                     </div>
                 </div>
                 <button class="btn-secondary" onclick="saveSwapLimits()" style="width: 100%;">Save limits</button>
+                <div id="swap-admin-access" style="display: none; font-size: 12px; line-height: 1.6; margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: rgba(245, 158, 11, 0.1); color: var(--text-main);"></div>
                 <div id="swap-admin-wallets" style="font-size: 12px; color: var(--text-secondary); margin-top: 14px;"></div>
             </div>
             <div class="table-card">
@@ -126,7 +127,20 @@ function renderSwapsAdmin(d) {
     const toggle = document.getElementById('swap-admin-toggle');
     if (toggle) toggle.checked = !!d.enabled;
     const sub = document.getElementById('swap-admin-sub');
-    if (sub) sub.innerText = d.enabled ? `On: customers see a Swap tab. Fee ${d.fee_percent}% (your platform fee).` : 'Off: the Swap tab is hidden from customers.';
+    const access = d.switch_access || {};
+    if (sub) sub.innerText = !d.enabled ? 'Off: the Swap tab is hidden from customers.'
+        : access.state === 'closed' ? 'On, but customers see "Coming soon" until Switch enables swaps on your key (see below).'
+        : `On: customers see a Swap tab. Fee ${d.fee_percent}% (your platform fee).`;
+    const note = document.getElementById('swap-admin-access');
+    if (note) {
+        const when = access.checked_at ? fmtDateTime(access.checked_at) : 'not yet';
+        note.style.display = access.state === 'closed' || access.state === 'unknown' ? 'block' : 'none';
+        note.innerHTML = access.state === 'closed'
+            ? `<b>Switch hasn't enabled swaps on your access key yet.</b> Switch said: <code>${escapeHtml(access.reason || 'not enabled')}</code>. `
+              + `Customers see Swap as "Coming soon". We ask Switch again every ${Number(access.recheck_minutes || 30)} minutes, and swaps open by themselves once it says yes. Last asked: ${escapeHtml(when)}. `
+              + `<button class="btn-view" onclick="checkSwapAccessAdmin(this)">Check now</button>`
+            : `We haven't asked Switch yet whether your key can swap. <button class="btn-view" onclick="checkSwapAccessAdmin(this)">Check now</button>`;
+    }
     const min = document.getElementById('swap-admin-min');
     const max = document.getElementById('swap-admin-max');
     if (min && document.activeElement !== min) min.value = d.min;
@@ -171,6 +185,22 @@ async function setSwapsEnabled(input) {
         showToast(e.message, 'error');
     } finally {
         input.disabled = false;
+    }
+}
+
+// Asks Switch now whether our key can swap (the cron also asks every 30 minutes while it can't).
+async function checkSwapAccessAdmin(btn) {
+    btn.disabled = true;
+    btn.innerText = 'Checking…';
+    try {
+        const r = await adminPost('/api/admin/swaps/check-access', {});
+        const state = r.switch_access?.state;
+        showToast(state === 'open' ? 'Switch accepts swaps on your key: the Swap tab is live' : state === 'closed' ? "Switch still hasn't enabled swaps on your key" : "Switch didn't answer. Try again shortly", state === 'open' ? 'success' : 'info');
+        fetchSwapsAdmin();
+    } catch (e) {
+        showToast(e.message, 'error');
+        btn.disabled = false;
+        btn.innerText = 'Check now';
     }
 }
 
