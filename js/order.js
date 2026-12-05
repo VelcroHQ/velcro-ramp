@@ -263,7 +263,7 @@ async function generateWalletAddress() {
   const receive = getNum('sell-receive');
   const anyAmount = currentProvider === 'hostfi'; // HostFi pays out whatever arrives
   if (!anyAmount && (!amount || amount <= 0)) { showToast('Please enter a valid amount', 'warning'); return; }
-  if (!anyAmount && !validateSellLimit(amount)) { showToast(`The maximum per order is $${SELL_MAX_LIMIT.toLocaleString()}`, 'warning'); return; }
+  if (!anyAmount && !validateSellLimit(amount)) { showToast(document.getElementById('sell-limit-error')?.textContent || `The maximum per order is $${getEffectiveSellMaxLimit().toLocaleString()}`, 'warning'); return; }
   
   const bankNum = document.getElementById('sell-bank-number').value.trim();
   const accountName = document.getElementById('sell-account-name').value.trim();

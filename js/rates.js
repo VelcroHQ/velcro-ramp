@@ -42,9 +42,11 @@ async function fetchSettings() {
       }
       if (typeof data.data.sell_max_limit === 'number') {
         SELL_MAX_LIMIT = data.data.sell_max_limit;
-        const maxLabel = document.getElementById('sell-max-label');
-        if (maxLabel) maxLabel.textContent = `Max: $${SELL_MAX_LIMIT.toLocaleString()}`;
       }
+      if (data.data.country_limits && typeof data.data.country_limits === 'object') {
+        liveCountryLimits = data.data.country_limits;
+      }
+      updateSellLimitLabels();
       if (Array.isArray(data.data.routes_off)) {
         routesOff = data.data.routes_off;
         renderSellAssetList();
@@ -145,6 +147,40 @@ function updateSellMinLabel() {
   const el = document.getElementById('sell-min-label');
   if (!el || typeof getEffectiveSellMinLimit !== 'function') return;
   el.textContent = `Min: $${getEffectiveSellMinLimit().toLocaleString()}`;
+}
+
+// Min, max and "Typically in your bank within …" for the country picked.
+function updateSellLimitLabels() {
+  updateSellMinLabel();
+  const maxLabel = document.getElementById('sell-max-label');
+  if (maxLabel && typeof getEffectiveSellMaxLimit === 'function') maxLabel.textContent = `Max: $${getEffectiveSellMaxLimit().toLocaleString()}`;
+  updatePayoutSpeed();
+}
+
+// "30-120 seconds" → "2 minutes", "5-10 minutes" → "10 minutes": the slow end, in plain words. Null if it isn't a time.
+function payoutTimeText(t) {
+  const m = String(t || '').match(/(\d+)(?:\s*(?:-|–|to)\s*(\d+))?\s*(second|sec|minute|min|hour|hr|day)s?\b/i);
+  if (!m) return null;
+  let n = Number(m[2] || m[1]);
+  let unit = { sec: 'second', min: 'minute', hr: 'hour' }[m[3].toLowerCase()] || m[3].toLowerCase();
+  if (unit === 'second' && n >= 60) { n = Math.ceil(n / 60); unit = 'minute'; }
+  if (unit === 'minute' && n >= 120 && n % 60 === 0) { n = n / 60; unit = 'hour'; }
+  return `${n} ${unit}${n === 1 ? '' : 's'}`;
+}
+
+// The reassurance line under "Get deposit address": the payout partner's real time for this country.
+function updatePayoutSpeed() {
+  const line = document.getElementById('sell-btn')?.nextElementSibling?.querySelector(':scope > span:last-child');
+  if (!line) return;
+  if (!line.dataset.original) line.dataset.original = line.innerHTML;
+  const lim = (typeof sellProvider === 'undefined' || sellProvider === 'switch') ? countryLimits() : null;
+  const time = lim ? payoutTimeText(lim.time) : null;
+  if (!time) {
+    line.innerHTML = line.dataset.original;
+    return;
+  }
+  const where = isMobileMoneyCountry(currentCountry) ? 'mobile money account' : 'bank';
+  line.innerHTML = `Typically in your ${where} within <span class="font-semibold text-slate-800 dark:text-slate-200">${time}</span>`;
 }
 
 async function fetchRate(forcedDirection, isUserAction = false) {
@@ -423,8 +459,24 @@ function fiatSymbolText() {
 }
 
 // Switch's smallest order in the current country, in USD.
+// Switch's live limits per country and channel ({min, max, time}), from /api/settings.
+let liveCountryLimits = {};
+
+function countryLimits() {
+  const cfg = getCountryConfig(currentCountry);
+  const byChannel = liveCountryLimits[cfg.code] || {};
+  return byChannel[cfg.channel || 'BANK'] || null;
+}
+
+// The smallest payout Switch makes there: its live figure, else the one kept in SUPPORTED_COUNTRIES.
 function countryMinUsd() {
-  return Number(getCountryConfig(currentCountry).minUsd) || 1;
+  const live = Number(countryLimits()?.min);
+  return live > 0 ? live : (Number(getCountryConfig(currentCountry).minUsd) || 1);
+}
+
+function countryMaxUsd() {
+  const live = Number(countryLimits()?.max);
+  return live > 0 ? live : Infinity;
 }
 
 function isBuyTabOpen() {

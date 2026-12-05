@@ -195,6 +195,12 @@ class SwitchApiClient
         return $this->request('/payment/history' . ($qs ? '?' . $qs : ''));
     }
 
+    /** Countries, channels, payout limits and payout times. direction: OFFRAMP or ONRAMP. */
+    public function getCoverage(string $direction = 'OFFRAMP'): array
+    {
+        return $this->request('/coverage?direction=' . urlencode($direction), ['timeout' => 15], 1);
+    }
+
     public function getDeveloperFees(): array
     {
         return $this->request('/developer/fees');

@@ -569,6 +569,10 @@ function registerPublicRoutes(Router $router): void
             !$isOnramp && in_array($assetSymbol, STABLECOINS, true) ? (float) $amount : null
         );
         $initiateChannel = switchChannel($country, (string) body($body, 'channel', ''));
+        // Switch's own payout limits for the country (its live coverage list), in dollars.
+        if (!$isOnramp && !body($body, 'exact_output') && in_array($assetSymbol, STABLECOINS, true)) {
+            enforceSwitchCountryLimits($country, $initiateChannel, (float) $amount);
+        }
 
         // Mobile money buys charge the buyer's own wallet, so Switch needs the number and network to bill.
         $payer = null;
@@ -1078,6 +1082,8 @@ function registerPublicRoutes(Router $router): void
             'hostfi_fee' => hostfiFee(),
             'sell_timer_minutes' => (object) ($settings['sell_timer_minutes'] ?? ['default' => 60]),
             'enabled_countries' => $settings['enabled_countries'] ?? ['NG' => true],
+            // Switch's payout limits ($ per order) and payout times per country and channel, from its coverage list.
+            'country_limits' => (object) switchCoverage()['countries'],
         ]));
     });
 }

@@ -768,7 +768,7 @@ function setPreviewRate(type, fiat, crypto, asset) {
 
 function calculateSell() {
   const amount = getNum('sell-amount');
-  if (typeof updateSellMinLabel === 'function') updateSellMinLabel(); // coin, network or country may have changed
+  if (typeof updateSellLimitLabels === 'function') updateSellLimitLabels(); // coin, network or country may have changed
   validateSellLimit(amount);
   const pajRate = Number(currentRate.pajOfframp || currentRate.paj);
   const tokenUsd = Number(PAJ_TOKEN_PRICES[currentSellAsset] || 0);
@@ -948,6 +948,11 @@ function getEffectiveSellMinLimit() {
   return Math.max(networkMin, adminMin, sellProvider === 'switch' ? countryMinUsd() : 0);
 }
 
+// The admin's maximum, or the payout partner's maximum for the country when that's lower.
+function getEffectiveSellMaxLimit() {
+  return Math.min(Number(SELL_MAX_LIMIT) || 10000, sellProvider === 'switch' ? countryMaxUsd() : Infinity);
+}
+
 function validateSellLimit(amount) {
   if (currentProvider === 'hostfi' && currentSellInputMode !== 'USD') {
     amount = amount * (Number((hostfiAssets[currentSellAsset] || {}).usd_per_unit) || 0);
@@ -962,9 +967,10 @@ function validateSellLimit(amount) {
     }
     return false;
   }
-  if (amount > SELL_MAX_LIMIT) {
+  const maxLimit = getEffectiveSellMaxLimit();
+  if (amount > maxLimit) {
     if (errorEl) {
-      errorEl.textContent = `The maximum per order is ${symbol}${SELL_MAX_LIMIT.toLocaleString()}.`;
+      errorEl.textContent = `The maximum per order is ${symbol}${maxLimit.toLocaleString()}.`;
       errorEl.classList.remove('hidden');
     }
     return false;

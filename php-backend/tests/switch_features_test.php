@@ -14,6 +14,7 @@ if (PHP_SAPI !== 'cli') {
  *  - stablecoin swaps (quote, start, status, webhook, admin)
  *  - saved payout accounts for a verified email
  *  - admin Switch tools: missed status updates and reconciliation
+ *  - Switch's live payout limits and times per country (coverage)
  * Run with: php tests/switch_features_test.php
  */
 
@@ -299,6 +300,39 @@ try {
     t_check(($diffs['delayed']['switch_status'] ?? '') === 'FAILED' && ($diffs['delayed']['note'] ?? '') === 'Velcro says paid; Switch does not', 'a payment we think is paid but Switch says failed is listed');
     t_check(isset($diffs['not-ours']) && $diffs['not-ours']['our_status'] === null, "a Switch payment Velcro doesn't know is listed");
     t_check(isset($diffs['bounced']) && ($diffs['bounced']['note'] ?? '') === 'Switch has no record of it on these dates', "a paid Velcro order missing from Switch's list is listed");
+
+    // ─── Live payout limits and times per country ───
+    $switch(['coverage' => [
+        ['country' => 'NG', 'currency' => ['NGN'], 'continent' => 'AFRICA', 'default_channel' => 'BANK', 'channel' => ['BANK'], 'direction' => ['ONRAMP', 'OFFRAMP'],
+            'settlement_time' => ['BANK' => '30-120 seconds'], 'payout_limit' => ['BANK' => ['min' => '$1', 'max' => '$100,000'], 'note' => 'This represents the maximum USD value allowed per transaction.']],
+        ['country' => 'ZA', 'currency' => ['ZAR'], 'continent' => 'AFRICA', 'default_channel' => 'BANK', 'channel' => ['BANK'], 'direction' => ['OFFRAMP'],
+            'settlement_time' => ['BANK' => '5-10 minutes'], 'payout_limit' => ['BANK' => ['min' => '$100', 'max' => '$5,000']]],
+        ['country' => 'GH', 'currency' => ['GHS'], 'continent' => 'AFRICA', 'default_channel' => 'MOBILEMONEY', 'channel' => ['MOBILEMONEY'], 'direction' => ['ONRAMP', 'OFFRAMP'],
+            'settlement_time' => ['MOBILEMONEY' => '5-10 minutes'], 'payout_limit' => ['MOBILEMONEY' => ['min' => '$10', 'max' => '$100,000']]],
+    ]]);
+    t_check(refreshSwitchCoverage(true) === 3, "the cron saves Switch's coverage for each country");
+    t_check(refreshSwitchCoverage() === 0, 'and leaves it alone for 6 hours');
+    [, $st] = $api('GET', '/api/settings');
+    $za = $st['data']['country_limits']['ZA']['BANK'] ?? [];
+    t_check(($za['min'] ?? null) === 100 && ($za['max'] ?? null) === 5000 && ($za['time'] ?? '') === '5-10 minutes', "the site gets each country's minimum, maximum and payout time");
+    t_check(($st['data']['country_limits']['GH']['MOBILEMONEY']['min'] ?? null) === 10, 'mobile money countries are keyed by their channel');
+
+    $settingsFile = $tmp . '/data/settings.json';
+    $s = json_decode((string) @file_get_contents($settingsFile), true) ?: [];
+    $s['enabled_countries'] = ['NG' => true, 'ZA' => true];
+    file_put_contents($settingsFile, json_encode($s));
+    $zaSell = ['direction' => 'OFFRAMP', 'country' => 'ZA', 'asset' => 'tron:usdt', 'channel' => 'BANK', 'email' => 'za-seller@example.com',
+        'beneficiary' => ['holder_type' => 'INDIVIDUAL', 'holder_name' => 'Thabo Test', 'account_number' => '62001234567', 'bank_code' => '250655']];
+    [$code, $res] = $api('POST', '/api/initiate', ['amount' => 50] + $zaSell);
+    t_check($code === 400 && str_contains((string) ($res['message'] ?? ''), 'minimum for payouts in ZAR is $100'), "a sell under the country's live minimum is refused in plain words");
+    [$code, $res] = $api('POST', '/api/initiate', ['amount' => 6000] + $zaSell);
+    t_check($code === 400 && str_contains((string) ($res['message'] ?? ''), 'maximum for payouts in ZAR is $5,000'), "a sell over the country's live maximum is refused");
+    [$code, $res] = $api('POST', '/api/initiate', ['amount' => 150] + $zaSell);
+    t_check(!str_contains((string) ($res['message'] ?? ''), 'for payouts in ZAR'), 'a sell inside the limits gets past the check');
+
+    $switch(['coverage' => 'down']);
+    t_check(refreshSwitchCoverage(true) === 0 && ((json_decode((string) file_get_contents($tmp . '/data/switch_coverage.json'), true)['countries']['ZA'] ?? null) !== null),
+        'when Switch is down the last saved limits stay in use');
 } finally {
     $pdo = null;
     (new ReflectionProperty(Database::class, 'pdo'))->setValue(null, null);

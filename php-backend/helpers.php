@@ -1768,6 +1768,108 @@ function switchChannel(?string $country, ?string $requested = null): string
     return in_array($requested, $channels, true) ? $requested : $channels[0];
 }
 
+// ─── Switch coverage: each country's real payout limits and payout time ───
+// Saved by the cron (refreshSwitchCoverage) so pages never wait on Switch for it.
+
+const SWITCH_COVERAGE_MAX_AGE = 6 * 3600;
+
+function switchCoverageFile(): string
+{
+    return BASE_PATH . '/data/switch_coverage.json';
+}
+
+/** "$100,000" → 100000.0; null when it isn't an amount. */
+function coverageAmount(mixed $v): ?float
+{
+    $n = preg_replace('/[^0-9.]/', '', (string) $v);
+    return $n !== '' && is_numeric($n) ? (float) $n : null;
+}
+
+/**
+ * Switch's coverage rows → ['NG' => ['BANK' => ['min' => 1.0, 'max' => 100000.0, 'time' => '30-120 seconds']], …].
+ * Limits are dollars per order (Switch: "the maximum USD value allowed per transaction").
+ */
+function parseSwitchCoverage(array $rows): array
+{
+    $out = [];
+    foreach ($rows as $r) {
+        $country = strtoupper(trim((string) ($r['country'] ?? '')));
+        if (!is_array($r) || !preg_match('/^[A-Z]{2}$/', $country)) {
+            continue;
+        }
+        $limits = is_array($r['payout_limit'] ?? null) ? $r['payout_limit'] : [];
+        $times = is_array($r['settlement_time'] ?? null) ? $r['settlement_time'] : [];
+        $channels = array_unique(array_merge((array) ($r['channel'] ?? []), array_keys(array_filter($limits, 'is_array'))));
+        foreach ($channels as $ch) {
+            $ch = strtoupper((string) $ch);
+            if (!in_array($ch, ['BANK', 'MOBILEMONEY'], true)) {
+                continue;
+            }
+            $band = is_array($limits[$ch] ?? null) ? $limits[$ch] : [];
+            $out[$country][$ch] = [
+                'min' => coverageAmount($band['min'] ?? null),
+                'max' => coverageAmount($band['max'] ?? null),
+                'time' => is_string($times[$ch] ?? null) ? trim($times[$ch]) : null,
+            ];
+        }
+    }
+    return $out;
+}
+
+/** The saved coverage: ['countries' => […], 'updated_at' => unix time], or empty before the first refresh. */
+function switchCoverage(): array
+{
+    static $cache = null;
+    if ($cache === null) {
+        $cache = json_decode((string) @file_get_contents(switchCoverageFile()), true);
+        $cache = is_array($cache) && is_array($cache['countries'] ?? null) ? $cache : ['countries' => [], 'updated_at' => 0];
+    }
+    return $cache;
+}
+
+/** Cron: asks Switch for its coverage when the saved copy is over 6 hours old. Keeps the old copy if Switch fails. Returns countries saved (0 = not refreshed). */
+function refreshSwitchCoverage(bool $force = false): int
+{
+    $saved = json_decode((string) @file_get_contents(switchCoverageFile()), true);
+    if (!$force && is_array($saved) && time() - (int) ($saved['updated_at'] ?? 0) < SWITCH_COVERAGE_MAX_AGE) {
+        return 0;
+    }
+    try {
+        $countries = parseSwitchCoverage((array) (switchApi()->getCoverage('OFFRAMP')['data'] ?? []));
+    } catch (Throwable $e) {
+        error_log('[Coverage] refresh failed: ' . $e->getMessage());
+        return 0;
+    }
+    if (!$countries) {
+        return 0;
+    }
+    @file_put_contents(switchCoverageFile(), json_encode(['countries' => $countries, 'updated_at' => time()], JSON_PRETTY_PRINT), LOCK_EX);
+    return count($countries);
+}
+
+/** Switch's limits and payout time for one country and channel: ['min' => ?float, 'max' => ?float, 'time' => ?string], or null when unknown. */
+function switchCountryLimits(string $country, string $channel): ?array
+{
+    return switchCoverage()['countries'][strtoupper($country)][strtoupper($channel)] ?? null;
+}
+
+/** Ends the request when a sell's dollar amount is outside Switch's limits for that country and channel. */
+function enforceSwitchCountryLimits(string $country, string $channel, ?float $usd): void
+{
+    $l = switchCountryLimits($country, $channel);
+    if ($usd === null || $usd <= 0 || !$l) {
+        return;
+    }
+    $currency = SWITCH_COUNTRIES[strtoupper($country)]['currency'] ?? strtoupper($country);
+    $fmt = static fn (float $v) => '$' . rtrim(rtrim(number_format($v, 2), '0'), '.');
+    if ($l['min'] !== null && $usd < $l['min']) {
+        jsonResponse(errorResponse("The minimum for payouts in {$currency} is {$fmt($l['min'])}."), 400);
+    }
+    if ($l['max'] !== null && $usd > $l['max']) {
+        jsonResponse(errorResponse("The maximum for payouts in {$currency} is {$fmt($l['max'])}."), 400);
+    }
+}
+
 function isFiatCurrency($code): bool
 {
     return is_string($code) && in_array(strtoupper(trim($code)), FIAT_CURRENCIES, true);

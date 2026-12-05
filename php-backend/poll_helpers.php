@@ -110,4 +110,5 @@ function runBackgroundPoller(): void
         error_log('[Poller] Error: ' . $e->getMessage());
     }
     swapPollOpen(); // stablecoin swaps whose status update may not have arrived
+    refreshSwitchCoverage(); // each country's payout limits and times, every 6 hours
 }

@@ -18,6 +18,8 @@ require_once __DIR__ . '/../../poll_helpers.php';
 require_once __DIR__ . '/../../routes/public.php';
 require_once __DIR__ . '/../../routes/admin.php';
 require_once __DIR__ . '/../../routes/referrals.php';
+require_once __DIR__ . '/../../routes/merchant.php';
+require_once __DIR__ . '/../../routes/store.php'; // storeOrderContext() for /api/initiate
 require_once __DIR__ . '/../../routes/swap.php';
 require_once __DIR__ . '/../../routes/switch_admin.php';
 require_once __DIR__ . '/../../routes/saved_accounts.php';

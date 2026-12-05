@@ -81,6 +81,13 @@ switch ($path) {
         $page = max(1, (int) ($_GET['page'] ?? 1));
         $limit = max(1, (int) ($_GET['limit'] ?? 10));
         $ok(['data' => array_slice($items, ($page - 1) * $limit, $limit), 'page' => $page, 'limit' => $limit, 'total' => count($items), 'pages' => (int) ceil(count($items) / $limit)]);
+    case '/coverage':
+        if (($state['coverage'] ?? null) === 'down') {
+            http_response_code(503);
+            echo '{"success":false,"message":"Service unavailable"}';
+            exit;
+        }
+        $ok($state['coverage'] ?? []);
     case '/developer/fees':
         $ok(['amount' => (float) ($state['fees'] ?? 0), 'currency' => 'USD']);
 }
