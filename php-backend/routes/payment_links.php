@@ -216,9 +216,11 @@ function paymentLinkConfirmDeposit(array $l, string $input, string $by): array
     }
     $now = date('Y-m-d H:i:s');
     try {
+        $seen = Database::safeSelect('SELECT `amount` FROM `chain_deposits` WHERE `tx_hash` = :h LIMIT 1', ['h' => $hash], []);
         Database::insert('payment_link_payments', [
             'link_id' => $l['id'], 'switch_reference' => $ref, 'tx_hash' => $hash, 'status' => 'PROCESSING',
-            'asset' => $l['asset'], 'created_at' => $now, 'updated_at' => $now,
+            'asset' => $l['asset'], 'amount' => isset($seen[0]['amount']) ? (float) $seen[0]['amount'] : null,
+            'created_at' => $now, 'updated_at' => $now,
         ]);
     } catch (Throwable $e) {
         // Already recorded by a webhook that beat us here.
@@ -289,12 +291,12 @@ function recordPaymentLinkPayment(array $d, bool $trusted): bool
     ];
     $now = date('Y-m-d H:i:s');
 
-    // A payment is one Switch reference; if Switch reuses a reference for several deposits, the hash tells them apart.
-    $existing = $hash !== ''
-        ? Database::selectOne(
-            "SELECT * FROM `payment_link_payments` WHERE `switch_reference` = :r AND (`tx_hash` = :h OR `tx_hash` = '') ORDER BY CASE WHEN `tx_hash` = '' THEN 1 ELSE 0 END LIMIT 1",
-            ['r' => $ref, 'h' => $hash]
-        )
+    // One deposit is one on-chain transaction: a row with this hash is this payment, whatever reference Switch
+    // reports it under (a confirm's placeholder sits on the address's own reference). Without a hash, the
+    // reference decides; if Switch reuses a reference for several deposits, the hash tells them apart.
+    $existing = $hash !== '' ? Database::selectOne('SELECT * FROM `payment_link_payments` WHERE `tx_hash` = :h ORDER BY `id` LIMIT 1', ['h' => $hash]) : null;
+    $existing ??= $hash !== ''
+        ? Database::selectOne("SELECT * FROM `payment_link_payments` WHERE `switch_reference` = :r AND `tx_hash` = '' LIMIT 1", ['r' => $ref])
         : Database::selectOne('SELECT * FROM `payment_link_payments` WHERE `switch_reference` = :r ORDER BY `id` DESC LIMIT 1', ['r' => $ref]);
 
     $rank = static fn (string $s): int => ['AWAITING_DEPOSIT' => 0, 'PROCESSING' => 1, 'SCHEDULED' => 1, 'COMPLETED' => 2, 'FAILED' => 2, 'BLOCKED' => 2, 'REVERSED' => 3][$s] ?? 1;
@@ -303,12 +305,16 @@ function recordPaymentLinkPayment(array $d, bool $trusted): bool
         if ($rank($status) < $rank($prev)) {
             $fields['status'] = $prev; // a late webhook never moves a payment backwards
         }
-        Database::execute(
-            'UPDATE `payment_link_payments` SET `status` = :status, `asset` = :asset, `amount` = COALESCE(:amount, `amount`), `amount_usd` = COALESCE(:amount_usd, `amount_usd`),
+        $sql = 'UPDATE `payment_link_payments` SET `status` = :status, `asset` = :asset, `amount` = COALESCE(:amount, `amount`), `amount_usd` = COALESCE(:amount_usd, `amount_usd`),
                 `fiat_amount` = COALESCE(:fiat_amount, `fiat_amount`), `fiat_currency` = :fiat_currency, `rate` = COALESCE(:rate, `rate`),
-                `tx_hash` = CASE WHEN `tx_hash` = \'\' THEN :hash ELSE `tx_hash` END, `updated_at` = :t WHERE `id` = :id',
-            $fields + ['hash' => $hash, 't' => $now, 'id' => $existing['id']]
-        );
+                `tx_hash` = CASE WHEN `tx_hash` = \'\' THEN :hash ELSE `tx_hash` END, `updated_at` = :t%s WHERE `id` = :id';
+        $args = $fields + ['hash' => $hash, 't' => $now, 'id' => $existing['id']];
+        try {
+            // Take Switch's reference for it (a placeholder had the address's own).
+            Database::execute(sprintf($sql, ', `switch_reference` = :ref'), $args + ['ref' => $ref]);
+        } catch (Throwable $e) {
+            Database::execute(sprintf($sql, ''), $args);
+        }
     } else {
         $prev = '';
         try {
@@ -345,6 +351,9 @@ function paymentLinkCoin(array $p, array $l): string
 
 function paymentLinkCryptoAmount(array $p, array $l): string
 {
+    if (($p['amount'] ?? null) === null) {
+        return paymentLinkCoin($p, $l); // the amount comes with Switch's record
+    }
     return rtrim(rtrim(number_format((float) ($p['amount'] ?? 0), 6, '.', ''), '0'), '.') . ' ' . paymentLinkCoin($p, $l);
 }
 

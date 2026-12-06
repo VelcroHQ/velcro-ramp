@@ -355,10 +355,33 @@ try {
     $third = watchPermanentDeposits(60);
     check(count($confirms()) === $confirmsBefore + 3 && !isset($third['confirmed']), 'nothing is sent twice on the next run');
 
+    // ── A placeholder that never settled (5 Dec: "0 USDC · On the way" beside a deposit Switch had paid) ──
+    $stuckHash = $sig('7q');
+    $old = date('Y-m-d H:i:s', time() - 3 * 3600);
+    $pdo->exec("INSERT INTO dedicated_address_payments (address_id, switch_reference, tx_hash, status, asset, amount, created_at, updated_at)
+        VALUES ({$solId}, '{$solRef}', '{$stuckHash}', 'PROCESSING', 'solana:usdt', NULL, '{$old}', '{$old}')");
+    // ...and one whose deposit Switch's history doesn't list, though Switch's record of the same amount is there.
+    $leftHash = $sig('4r');
+    $pdo->exec("INSERT INTO dedicated_address_payments (address_id, switch_reference, tx_hash, status, asset, amount, created_at, updated_at)
+        VALUES ({$solId}, '{$solRef}', '{$leftHash}', 'PROCESSING', 'solana:usdt', NULL, '{$old}', '{$old}')");
+    $pdo->exec("INSERT INTO chain_deposits (chain, tx_hash, address, kind, target_id, asset, amount, state, created_at, updated_at)
+        VALUES ('solana', '{$leftHash}', '{$solAddress}', 'dedicated', {$solId}, 'solana:usdt', 3.25, 'CONFIRMED', '{$old}', '{$old}')");
+    $pdo->exec("INSERT INTO dedicated_address_payments (address_id, switch_reference, tx_hash, status, asset, amount, fiat_amount, fiat_currency, created_at, updated_at)
+        VALUES ({$solId}, 'auto-325', '', 'COMPLETED', 'solana:usdt', 3.25, 4800, 'NGN', '{$old}', '{$old}')");
+    file_put_contents($tmp . '/switch_payments.json', json_encode(['by_reference' => [], 'by_address' => [],
+        'history' => [$payment('auto-14', 'COMPLETED', $solAddress, 'solana:usdt', $stuckHash, 1.40029, 2010.5)]]));
+    watchPermanentDeposits(60);
+    $stuck = $pdo->query('SELECT * FROM dedicated_address_payments WHERE tx_hash = ' . $pdo->quote($stuckHash))->fetchAll();
+    check(count($stuck) === 1 && $stuck[0]['status'] === 'COMPLETED' && $stuck[0]['switch_reference'] === 'auto-14'
+        && (float) $stuck[0]['amount'] === 1.40029 && (float) $stuck[0]['fiat_amount'] === 2010.5,
+        "a stuck placeholder settles from Switch's own record of the same deposit (matched by hash, under Switch's reference)");
+    $left = (int) $pdo->query('SELECT COUNT(*) FROM dedicated_address_payments WHERE tx_hash = ' . $pdo->quote($leftHash))->fetchColumn();
+    check($left === 0 && $audits('PAYMENT_PLACEHOLDER_REMOVED') === 1, "a leftover placeholder beside Switch's paid record of the same amount is removed");
+
     // ── Admin ──
     [$code, $res] = $app_('GET', '/api/admin/dedicated-addresses', null, $admin);
     $all = array_column($res['addresses'] ?? [], null, 'id');
-    check($code === 200 && count($all) === 6 && ($all[$d['id']]['email'] ?? '') === $ada && ($all[$d['id']]['paid_count'] ?? 0) === 1 && ($res['hidden_networks'] ?? null) === [],
+    check($code === 200 && count($all) === 6 && ($all[$d['id']]['email'] ?? '') === $ada && ($all[$d['id']]['paid_count'] ?? 0) === 3 && ($res['hidden_networks'] ?? null) === [],
         'admin sees every address with its owner and what it has paid out');
 
     // ── Off again ──

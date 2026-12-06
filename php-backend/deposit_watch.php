@@ -345,6 +345,56 @@ function watchSyncSwitchPayments(string $address): int
     return $n;
 }
 
+/**
+ * Payments still unfinished ten minutes on (a confirm's placeholder, or a notice that never came): read
+ * Switch's history for their address so its real record settles them (matched by the deposit hash). A
+ * placeholder still open after two hours, when Switch's own record of the same deposit amount is already
+ * there, is a leftover and is removed (5 Dec: "0 USDC · On the way" next to the 1.4 USDC Switch had paid).
+ */
+function watchSettlePending(int $max = 10): int
+{
+    $cut = date('Y-m-d H:i:s', time() - 600);
+    $since = date('Y-m-d H:i:s', time() - 7 * 86400);
+    $open = "('AWAITING_DEPOSIT', 'PROCESSING', 'SCHEDULED')";
+    $sets = [
+        ['dedicated_address_payments', 'address_id', 'dedicated_addresses'],
+        ['payment_link_payments', 'link_id', 'payment_links'],
+    ];
+    $n = 0;
+    foreach ($sets as [$table, $fk, $owners]) {
+        $rows = Database::safeSelect(
+            "SELECT DISTINCT o.`address` FROM `{$table}` p JOIN `{$owners}` o ON o.`id` = p.`{$fk}`
+             WHERE p.`status` IN {$open} AND p.`updated_at` < :cut AND p.`created_at` > :since LIMIT " . max(1, $max),
+            ['cut' => $cut, 'since' => $since],
+            []
+        );
+        foreach ($rows as $r) {
+            if (!empty($r['address'])) {
+                $n += watchSyncSwitchPayments((string) $r['address']);
+            }
+        }
+        // Leftover placeholders: the deposit (by its on-chain amount) is already paid under Switch's own record.
+        $stale = Database::safeSelect(
+            "SELECT p.`id`, p.`{$fk}` AS `owner`, p.`tx_hash`, c.`amount` FROM `{$table}` p JOIN `chain_deposits` c ON c.`tx_hash` = p.`tx_hash`
+             WHERE p.`status` IN {$open} AND p.`tx_hash` <> '' AND p.`created_at` < :old AND p.`created_at` > :since",
+            ['old' => date('Y-m-d H:i:s', time() - 7200), 'since' => $since],
+            []
+        );
+        foreach ($stale as $p) {
+            $paid = Database::safeSelect(
+                "SELECT `id` FROM `{$table}` WHERE `{$fk}` = :o AND `id` <> :id AND `status` = 'COMPLETED' AND `amount` BETWEEN :lo AND :hi LIMIT 1",
+                ['o' => $p['owner'], 'id' => $p['id'], 'lo' => (float) $p['amount'] - 0.000001, 'hi' => (float) $p['amount'] + 0.000001],
+                []
+            );
+            if ($paid) {
+                Database::execute("DELETE FROM `{$table}` WHERE `id` = :id", ['id' => $p['id']]);
+                auditLog('PAYMENT_PLACEHOLDER_REMOVED', ['table' => $table, 'id' => (int) $p['id'], 'hash' => $p['tx_hash'], 'paid_as' => (int) $paid[0]['id']]);
+            }
+        }
+    }
+    return $n;
+}
+
 // ── Deciding ──
 
 /** Whether Switch already credited this transfer: its hash, or a payment of the same amount around the same time. */
@@ -569,6 +619,15 @@ function watchPermanentDeposits(int $budgetSeconds = 60): array
     // Then act on everything still waiting, whichever chain and run found it.
     foreach (watchProcessPending($deadline + 30) as $what => $n) {
         $counts[$what] = ($counts[$what] ?? 0) + $n;
+    }
+    // And settle payments left unfinished (placeholders, missing notices) from Switch's own records.
+    try {
+        $settled = watchSettlePending();
+        if ($settled) {
+            $counts['settled'] = $settled;
+        }
+    } catch (Throwable $e) {
+        error_log('[Deposit watch] settle: ' . $e->getMessage());
     }
     return $counts;
 }
