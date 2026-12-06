@@ -1112,7 +1112,10 @@ function permanentLabel(tx) {
 function sourceBadge(tx) {
     if (!isPermanentPayment(tx)) return '';
     const icon = tx.source === 'dedicated' ? '📌' : '🔗';
-    return `<div title="${escapeAttr(permanentLabel(tx))}" style="margin-top: 4px;"><span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(13, 13, 89, 0.07); color: var(--text-main); padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis;">${icon} ${escapeHtml(permanentLabel(tx))}</span></div>`;
+    const kind = tx.source === 'dedicated' ? 'Permanent address' : 'Payment link';
+    // The kind always shows in full; a long address or link name gets its own line and is shortened with "…".
+    const name = tx.source_label ? `<div style="margin-top: 2px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; color: var(--text-secondary);">${escapeHtml(tx.source_label)}</div>` : '';
+    return `<div title="${escapeAttr(permanentLabel(tx))}" style="margin-top: 4px;"><span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(13, 13, 89, 0.07); color: var(--text-main); padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; white-space: nowrap;">${icon} ${kind}</span>${name}</div>`;
 }
 
 // Fills the "Placed on" filter with every store that has orders in the list.
@@ -1131,6 +1134,12 @@ function fillOriginFilter(txs) {
 const TX_PAGE_SIZE = 50;
 let txShown = TX_PAGE_SIZE;
 let txListed = [];
+
+// Long references keep their start and end, so two payments under one Switch reference still look different.
+function shortRef(ref) {
+    ref = String(ref || '');
+    return ref.length > 14 ? ref.slice(0, 8) + '…' + ref.slice(-5) : ref;
+}
 
 function providerBadge(tx) {
     const label = txProviderLabel(tx);
@@ -1175,7 +1184,7 @@ function renderTransactions(txs, keepPage = false) {
         allBody.innerHTML = txs.slice(0, txShown).map(tx => `
         <tr onclick="viewTransaction('${tx.reference}')" title="Open order">
             ${customerCell(tx)}
-            <td data-label="Reference" class="hide-mobile"><code class="ref-code" title="${tx.reference}">${tx.reference.length > 14 ? tx.reference.slice(0, 12) + '…' : tx.reference}</code></td>
+            <td data-label="Reference" class="hide-mobile"><code class="ref-code" title="${tx.reference}">${shortRef(tx.reference)}</code></td>
             <td data-label="Side" class="hide-mobile">${sideBadge(tx)}${storeBadge(tx)}${sourceBadge(tx)}</td>
             <td data-label="Provider">${providerBadge(tx)}</td>
             <td data-label="Amount">${formatTxTableAmount(tx)}</td>
