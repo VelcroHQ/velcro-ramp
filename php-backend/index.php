@@ -72,6 +72,7 @@ require_once __DIR__ . '/routes/swap.php';
 require_once __DIR__ . '/routes/switch_admin.php';
 require_once __DIR__ . '/routes/saved_accounts.php';
 require_once __DIR__ . '/routes/refunds.php';
+require_once __DIR__ . '/email_series.php';
 
 registerPublicRoutes($router);
 registerAdminRoutes($router);
@@ -89,6 +90,7 @@ registerSwapRoutes($router);
 registerSwitchAdminRoutes($router);
 registerSavedAccountRoutes($router);
 registerRefundRoutes($router);
+registerEmailSeriesRoutes($router);
 
 // Receipts and status poller: run after the HTTP response has finished flushing.
 register_shutdown_function(static function (): void {

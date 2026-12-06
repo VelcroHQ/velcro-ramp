@@ -19,7 +19,7 @@
     <link rel="icon" type="image/png" href="velcro_favicon.png">
     <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="admin.css?v=20">
+    <link rel="stylesheet" href="admin.css?v=21">
 </head>
 
 <body>
@@ -349,6 +349,9 @@
             </header>
 
             <div id="camp-mail-detail" class="table-card" style="display: none; margin-bottom: 20px;"></div>
+
+            <!-- Automatic emails: the feature series (drawn by email_series.js) -->
+            <div id="email-series-card" class="table-card" style="margin-bottom: 20px;"><p style="color: var(--text-secondary); font-size: 13px;">Loading automatic emails…</p></div>
 
             <!-- Audience Stats & Email List Import Card -->
             <div class="table-card" style="margin-bottom: 20px;">
@@ -2240,8 +2243,9 @@
         </div>
     </div>
 
-    <script src="admin.js?v=42"></script>
+    <script src="admin.js?v=43"></script>
     <script src="switch_tools.js?v=3"></script>
     <script src="refunds.js?v=1"></script>
+    <script src="email_series.js?v=1"></script>
 </body>
 </html>

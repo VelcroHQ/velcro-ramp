@@ -14,6 +14,7 @@ require_once __DIR__ . '/../routes/payment_links.php';
 require_once __DIR__ . '/../routes/dedicated_addresses.php';
 require_once __DIR__ . '/../deposit_watch.php';
 require_once __DIR__ . '/../order_watch.php';
+require_once __DIR__ . '/../email_series.php';
 
 // Allow CLI access OR web access with valid admin key
 $isCli = (php_sapi_name() === 'cli');
@@ -36,6 +37,7 @@ try {
     @file_put_contents(__DIR__ . '/../data/.last_cron_run', json_encode(['time' => time(), 'source' => 'cli_cron']));
     runBackgroundPoller();
     $receipts = sendPendingReceipts(50);
+    $seriesCampaign = emailSeriesTick(); // the automatic feature emails: starts today's when it's due
     $campaigns = sendCampaignBatch(100);
     $reminders = sendAbandonedOrderReminders(20);
     $disposable = refreshDisposableDomains(); // weekly: the throwaway-email list

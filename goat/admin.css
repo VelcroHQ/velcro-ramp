@@ -2714,3 +2714,23 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; margin: 0
 .rf-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .rf-actions .btn-primary, .rf-actions .btn-secondary { width: auto; padding: 9px 16px; }
 @media (max-width: 640px) { .rf-grid { grid-template-columns: 1fr; gap: 2px; } .rf-grid dd { margin-bottom: 6px; } }
+
+/* ─── Automatic emails (Email page) ─── */
+.es-controls { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.7fr) minmax(0, 1.2fr); gap: 14px; align-items: start; }
+.es-controls select { width: 100%; margin: 0; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--input-bg); color: var(--text-main); font: inherit; font-size: 13px; }
+.es-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.es-day { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; cursor: pointer; }
+.es-day input { accent-color: #a8cf45; }
+.es-list { display: grid; gap: 8px; }
+.es-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; }
+.es-item.is-off { opacity: 0.55; }
+.es-num { flex-shrink: 0; width: 26px; height: 26px; border-radius: 999px; background: var(--bg-light); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+.es-text { flex: 1; min-width: 0; }
+.es-subject { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.es-pre { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.es-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.es-skip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+.es-preview { margin-top: 16px; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.es-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.es-preview iframe { width: 100%; height: 640px; border: 0; background: #f3f4f7; }
+@media (max-width: 760px) { .es-controls { grid-template-columns: 1fr; } .es-item { flex-wrap: wrap; } .es-actions { width: 100%; justify-content: flex-end; } }

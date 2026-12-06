@@ -4158,6 +4158,7 @@ function switchSection(id) {
     }
     if (id === 'email') {
         fetchCampaigns();
+        if (typeof fetchEmailSeries === 'function') fetchEmailSeries();
     }
     if (id === 'settings') {
         showSettingsTab(savedSettingsTab());
