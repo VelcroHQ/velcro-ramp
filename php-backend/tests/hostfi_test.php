@@ -191,6 +191,14 @@ try {
     $app_('POST', '/webhook/hostfi', ['event' => 'FIAT_WITHDRAWAL', 'data' => ['clientReference' => $d['payout_client_ref'], 'status' => 'WITHDRAWAL_SUCCESS']]);
     $row = $order($ref);
     check($deposit('dep-1')['status'] === 'PAID' && $row['status'] === 'COMPLETED', 'payout webhook: deposit PAID, order COMPLETED');
+    // The audit log says whose each HostFi notice is: this site (Velcro Ramp) or the other product on the account (Main Velcro).
+    $lastHook = static fn (string $action) => json_decode((string) $pdo->query("SELECT details FROM audit_logs WHERE action = '{$action}' ORDER BY id DESC LIMIT 1")->fetchColumn(), true) ?: [];
+    check(($lastHook('HOSTFI_WEBHOOK')['product'] ?? '') === 'Velcro Ramp', "a payout notice for one of this site's sells is logged as Velcro Ramp's");
+    $app_('POST', '/webhook/hostfi', ['event' => 'FIAT_WITHDRAWAL', 'data' => ['reference' => 'main-velcro-payout', 'clientReference' => 'not-ours-123', 'status' => 'WITHDRAWAL_SUCCESS']]);
+    $other = $lastHook('HOSTFI_WEBHOOK_MAIN_VELCRO');
+    check(($other['product'] ?? '') === 'Main Velcro' && ($other['reference'] ?? '') === 'main-velcro-payout', "a payout notice that isn't this site's is logged as Main Velcro's");
+    $app_('POST', '/webhook/hostfi', ['event' => 'ASSET_SWAP', 'data' => ['transactions' => [['type' => 'CREDIT', 'reference' => 'someone-elses-swap']]]]);
+    check(($lastHook('HOSTFI_WEBHOOK_MAIN_VELCRO')['event'] ?? '') === 'ASSET_SWAP', "a swap that isn't this site's is logged as Main Velcro's");
     check(near((float) $row['destination_amount'], 149200) && near((float) $row['amount'], 0.001, 1e-9) && $row['hash'] === 'tx-dep-1', 'order: real amounts and on-chain hash recorded');
     [, $res] = $app_('GET', '/api/transactions/' . $ref);
     check(($res['data']['status'] ?? '') === 'COMPLETED', 'status endpoint serves HostFi orders without asking Switch');

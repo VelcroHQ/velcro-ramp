@@ -464,7 +464,7 @@ function hostfiAwaitOrderAddress(string $ref, string $hostfiId, int $seconds): ?
  *
  * @param array<string,mixed> $data
  */
-function hostfiAddressWebhook(array $data): void
+function hostfiAddressWebhook(array $data, ?string &$product = null): void
 {
     $rec = HostfiApiClient::addressRecord($data);
     $hostfiId = is_scalar($rec['id'] ?? null) ? (string) $rec['id'] : '';
@@ -474,6 +474,7 @@ function hostfiAddressWebhook(array $data): void
     // A stock address (customId hfp_…, or HostFi's id when the webhook has no customId).
     $poolRow = hostfiPoolRow($ref, $hostfiId);
     if ($poolRow) {
+        $product = 'ramp';
         $error = '';
         $live = hostfiApi()->lookupDepositAddress((string) ($poolRow['hostfi_id'] ?? $hostfiId), (string) $poolRow['custom_id'], $error);
         if ($live !== null) {
@@ -494,8 +495,10 @@ function hostfiAddressWebhook(array $data): void
         $ref = (string) ($row['reference'] ?? '');
     }
     if (!preg_match('/^hf_[0-9a-f]{20}$/', $ref)) {
+        $product = 'main';
         return; // another product on this HostFi account
     }
+    $product = 'ramp';
     $error = '';
     $live = hostfiApi()->lookupDepositAddress($hostfiId, $ref, $error);
     if ($live !== null) {
@@ -903,6 +906,40 @@ function hostfiSwapSucceeded(int $id, array $credit): void
 }
 
 /** Swap webhook: re-fetch the credit leg from HostFi and, if it succeeded, pay out. */
+/** Whether a swap notice is one of Velcro Ramp's (a sell's or a buy's swap, in any state). */
+function hostfiSwapIsOurs(array $legs): bool
+{
+    ensureHostfiBuySchema();
+    foreach ($legs as $leg) {
+        $ref = (string) ($leg['reference'] ?? '');
+        $pair = (string) ($leg['swapPairReference'] ?? '');
+        if ($ref === '' && $pair === '') {
+            continue;
+        }
+        foreach (['hostfi_deposits', 'hostfi_buys'] as $table) {
+            if (Database::safeSelect(
+                "SELECT 1 FROM `{$table}` WHERE (`swap_ref` <> '' AND `swap_ref` = :r) OR (`swap_pair_ref` <> '' AND `swap_pair_ref` IN (:p, :r2)) LIMIT 1",
+                ['r' => $ref, 'p' => $pair, 'r2' => $ref],
+                []
+            )) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/** One audit row per HostFi notice, saying whose it is: Velcro Ramp's or Main Velcro's (the other product on this HostFi account). */
+function hostfiLogWebhook(string $event, array $data, ?string $product): void
+{
+    $names = ['ramp' => 'Velcro Ramp', 'main' => 'Main Velcro'];
+    auditLog($product === 'main' ? 'HOSTFI_WEBHOOK_MAIN_VELCRO' : 'HOSTFI_WEBHOOK', array_filter([
+        'product' => $names[$product] ?? null,
+        'event' => $event,
+        'reference' => $data['reference'] ?? null,
+    ], static fn ($v) => $v !== null));
+}
+
 function hostfiSwapWebhook(array $legs): void
 {
     foreach ($legs as $leg) {
@@ -1574,11 +1611,12 @@ function registerHostfiRoutes(Router $router): void
         $payload = json_decode(file_get_contents('php://input') ?: '', true) ?: [];
         $event = strtoupper((string) ($payload['event'] ?? ''));
         $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
-        auditLog('HOSTFI_WEBHOOK', ['event' => $event, 'reference' => $data['reference'] ?? null]);
         if (!hostfiApi()->isConfigured()) {
+            hostfiLogWebhook($event, $data, null);
             jsonResponse(['received' => true]);
         }
         ensureHostfiSchema();
+        $product = null; // 'ramp' (Velcro Ramp) or 'main' (Main Velcro, the other product on this HostFi account)
 
         if ($event === 'CRYPTO_DEPOSIT') {
             // Unsigned webhook: only HostFi's own record of the deposit is trusted.
@@ -1596,6 +1634,7 @@ function registerHostfiRoutes(Router $router): void
                 && strtoupper((string) ($live['type'] ?? '')) === 'CREDIT'
                 && empty($live['wasReversed']);
             if (!$ok) {
+                hostfiLogWebhook($event, $data, null);
                 auditLog('HOSTFI_WEBHOOK_UNVERIFIED', ['reference' => $data['reference'] ?? null]);
                 jsonResponse(['received' => true, 'verified' => false]);
             }
@@ -1614,36 +1653,45 @@ function registerHostfiRoutes(Router $router): void
             ]);
             if ($id === null) {
                 // Deposit belongs to another product sharing this HostFi account: ignore cleanly without creating alerts
+                hostfiLogWebhook($event, $data, 'main');
                 jsonResponse(['received' => true, 'ignored' => 'foreign_product']);
             }
+            $product = 'ramp';
             hostfiProcessDeposit($id);
         } elseif ($event === 'FIAT_DEPOSIT') {
-            if (!hostfiHandleFiatDeposit($data)) {
+            if (!hostfiHandleFiatDeposit($data, $product)) {
+                hostfiLogWebhook($event, $data, null);
                 jsonResponse(['received' => true, 'verified' => false]);
             }
         } elseif (str_contains($event, 'ADDRESS')) {
             // ADDRESS_GENERATED (the docs' example says ADDRESS_CREATED): an address HostFi finished in the background.
-            hostfiAddressWebhook($data);
+            hostfiAddressWebhook($data, $product);
         } elseif (str_contains($event, 'SWAP') || isset($payload['transactions']) || isset($data['transactions'])) {
             // Asset Swap webhook: {transactions: [debit leg, credit leg]}. Re-fetched before use.
-            hostfiSwapWebhook((array) ($payload['transactions'] ?? $data['transactions'] ?? []));
+            $legs = (array) ($payload['transactions'] ?? $data['transactions'] ?? []);
+            $product = hostfiSwapIsOurs($legs) ? 'ramp' : 'main';
+            hostfiSwapWebhook($legs);
         } elseif (str_contains($event, 'WITHDRAWAL') || str_contains($event, 'PAYOUT')) {
             $clientRef = (string) ($data['clientReference'] ?? '');
             // Only a webhook that proved it's from HostFi (our secret) may say "success" ahead of the API.
             $hookSaysSuccess = HOSTFI_WEBHOOK_SECRET !== '' && in_array(strtoupper((string) ($data['status'] ?? '')), ['WITHDRAWAL_SUCCESS', 'SUCCESS'], true);
             $dep = $clientRef !== '' ? Database::selectOne('SELECT * FROM `hostfi_deposits` WHERE `payout_client_ref` = :c', ['c' => $clientRef]) : null;
+            $product = 'main';
             if ($dep) {
+                $product = 'ramp';
                 hostfiCheckPayout($dep, $hookSaysSuccess); // re-fetched from HostFi; the payload alone never decides
                 hostfiSyncOrder($dep['order_ref']);
             } elseif ($clientRef !== '') {
                 ensureHostfiBuySchema();
                 $buy = Database::selectOne('SELECT * FROM `hostfi_buys` WHERE `send_client_ref` = :c', ['c' => $clientRef]);
                 if ($buy) {
+                    $product = 'ramp';
                     hostfiBuyCheckSend($buy, $hookSaysSuccess); // re-fetched from HostFi; the payload alone never decides
                     hostfiBuySyncOrder($buy['order_ref']);
                 }
             }
         }
+        hostfiLogWebhook($event, $data, $product);
         jsonResponse(['received' => true]);
     });
 

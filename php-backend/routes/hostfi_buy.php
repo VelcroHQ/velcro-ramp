@@ -914,7 +914,7 @@ function hostfiBuyNotify(int $id, string $status): void
  * FIAT_DEPOSIT webhook: re-fetch the payment from HostFi, find its order, and convert and send.
  * Returns false if HostFi doesn't confirm the payment.
  */
-function hostfiHandleFiatDeposit(array $data): bool
+function hostfiHandleFiatDeposit(array $data, ?string &$product = null): bool
 {
     ensureHostfiBuySchema();
     $live = null;
@@ -959,8 +959,10 @@ function hostfiHandleFiatDeposit(array $data): bool
     }
     if (!$order) {
         // Payment does not belong to any Velcro Ramp buy order: ignore foreign product transaction
+        $product = 'main';
         return true;
     }
+    $product = 'ramp';
     $id = hostfiRecordPayment((string) ($live['reference'] ?? $data['reference']), $order, (float) ($live['amount']['value'] ?? 0), hostfiPaidNgn($live));
     hostfiProcessPayment($id);
     return true;

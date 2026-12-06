@@ -3882,7 +3882,7 @@ function renderAuditLogs(logs) {
 
     body.innerHTML = logs.map(log => {
         const action = log.action || 'EVENT';
-        const tone = /BLOCK|FAIL|LOCKOUT|REJECT|DELETE|SPAM/.test(action) ? 'audit-bad' : /LOGIN|SETTINGS|UPDATED/.test(action) ? 'audit-info' : 'audit-ok';
+        const tone = /BLOCK|FAIL|LOCKOUT|REJECT|DELETE|SPAM/.test(action) ? 'audit-bad' : /LOGIN|SETTINGS|UPDATED|MAIN_VELCRO/.test(action) ? 'audit-info' : 'audit-ok';
         const raw = typeof log.details === 'object' && log.details ? log.details : null;
         const detailsStr = raw ? JSON.stringify(raw) : String(log.details || '');
         // "key: value" pairs, leaving out empties and the IP (it has its own column).
@@ -3894,7 +3894,7 @@ function renderAuditLogs(logs) {
         return `
             <tr>
                 <td data-label="When" class="nowrap-cell">${fmtDateTime(log.created_at || log.timestamp)}</td>
-                <td data-label="Event"><span class="audit-badge ${tone}">${escapeHtml(statusLabel(action))}</span></td>
+                <td data-label="Event"><span class="audit-badge ${tone}">${escapeHtml(auditActionLabel(action, log))}</span></td>
                 <td data-label="IP" style="font-family: monospace; font-size: 12px;">${escapeHtml(log.ip || '—')}</td>
                 <td data-label="Details" class="audit-details" title="${escapeAttr(detailsStr)}">${pairs || '<span class="muted-note">—</span>'}</td>
             </tr>
@@ -4089,6 +4089,17 @@ function setFilterPreset(preset) {
 function escapeAttr(str) {
     if (!str) return '';
     return String(str).replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+}
+
+// Audit rows whose plain name needs a little help. HostFi notices say whose they are (one HostFi account, two products).
+function auditActionLabel(action, log) {
+    if (action === 'HOSTFI_WEBHOOK_MAIN_VELCRO') return 'HostFi webhook · Main Velcro';
+    if (action === 'HOSTFI_WEBHOOK') {
+        let product = '';
+        try { product = (typeof log.details === 'string' ? JSON.parse(log.details) : (log.details || {})).product || ''; } catch (e) {}
+        return product ? `HostFi webhook · ${product}` : 'HostFi webhook';
+    }
+    return statusLabel(action);
 }
 
 function statusLabel(status) {
