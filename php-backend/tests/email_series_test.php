@@ -88,6 +88,8 @@ try {
         || mb_strlen($e['subject']) > 150 || mb_strlen($e['title']) > 150 || mb_strlen($e['preheader']) > 200 || mb_strlen($e['cta_label']) > 60 || !preg_match('#^https://#', $e['cta_url']));
     es_check($bad === [], 'no email names a payment partner, and every one fits the campaign limits');
 
+    $noPicture = array_filter(EMAIL_SERIES, static fn ($e) => !str_contains((string) (emailSeriesFill($e)['image_url'] ?? ''), '/email-assets/series/' . $e['key'] . '.jpg?v='));
+    es_check($noPicture === [], 'every email has its own header picture');
     es_check(emailSeriesTick($lagos(7, 10, 5)) === 0 && $campaigns() === 0, 'nothing is sent while the series is off');
 
     [$code] = es_call('POST', '/api/admin/email-series/settings', ['enabled' => true, 'days' => [1, 3, 5], 'hour' => 10, 'audience' => 'all']);
@@ -104,6 +106,7 @@ try {
     $c = $lastCampaign();
     $to = $recipientsOf($id);
     es_check($id > 0 && $c['subject'] === EMAIL_SERIES[0]['subject'], "Monday after 10:00 the first email is queued as a campaign");
+    es_check(str_contains((string) $c['image_url'], '/email-assets/series/how-it-works.jpg'), 'the queued email carries its picture');
     es_check($to === ['ada@example.com', 'customer@example.com', 'tunde@example.com'], 'it goes to customers and uploaded emails, without throwaway inboxes, Velcro addresses or people who unsubscribed');
     es_check(emailSeriesTick($lagos(7, 15, 0)) === 0, 'only one email a day');
     es_check(emailSeriesTick($lagos(8, 11, 0)) === 0, 'nothing on a day that is not chosen');

@@ -278,6 +278,9 @@ function emailSeriesFill(array $e): array
     foreach (['subject', 'preheader', 'title', 'body'] as $k) {
         $e[$k] = str_replace('{referral_fee}', $fee, (string) ($e[$k] ?? ''));
     }
+    // Its header picture, made for each email: email-assets/series/<key>.jpg (?v= changes when the picture does).
+    $file = __DIR__ . '/../email-assets/series/' . $e['key'] . '.jpg';
+    $e['image_url'] = is_file($file) ? EMAIL_SITE_URL . '/email-assets/series/' . $e['key'] . '.jpg?v=' . filemtime($file) : null;
     return $e;
 }
 
@@ -332,7 +335,7 @@ function emailSeriesStart(array $e, string $audience): array
         'preheader' => $e['preheader'],
         'title' => $e['title'],
         'body' => $e['body'],
-        'image_url' => null,
+        'image_url' => $e['image_url'] ?? null,
         'cta_label' => $e['cta_label'],
         'cta_url' => $e['cta_url'],
     ]);
@@ -402,6 +405,7 @@ function registerEmailSeriesRoutes(Router $router): void
                     'subject' => $e['subject'],
                     'preheader' => $e['preheader'],
                     'requires' => $e['requires'] ?? null,
+                    'image_url' => $e['image_url'] ?? null,
                     'available' => emailSeriesAvailable($e),
                     'off' => in_array($e['key'], (array) $s['off'], true),
                 ];

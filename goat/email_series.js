@@ -67,6 +67,7 @@ function renderEmailSeries() {
         <div class="es-list">${d.emails.map((e, i) => `
             <div class="es-item${e.off || !e.available ? ' is-off' : ''}">
                 <span class="es-num">${i + 1}</span>
+                ${e.image_url ? `<img class="es-thumb" src="${escapeHtml(e.image_url)}" alt="" loading="lazy">` : ''}
                 <div class="es-text">
                     <div class="es-subject">${escapeHtml(e.subject)}${e.key === d.next_key ? ' <span class="status-pill pending">Next</span>' : ''}</div>
                     <div class="es-pre">${escapeHtml(e.preheader)}${e.requires && !e.available ? ` · <i>${escapeHtml(SERIES_NEEDS[e.requires] || 'Waiting for its feature')}</i>` : ''}</div>
