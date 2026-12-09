@@ -162,6 +162,190 @@ function swapCheckAccess(): ?bool
     }
 }
 
+// ─── Which pairs Switch will actually swap ───
+// Switch's docs list every coin here as swappable, but it refuses some pairs (in December 2026: anything
+// from USDT on TRON, Base USDC to Solana USDC, BNB USDT to TRON USDT). The cron asks Switch to price each
+// pair now and then, and customers are only offered pairs that priced. Customers' own quotes update it too.
+// A pair nobody has asked about yet is offered, so nothing disappears before it has been checked.
+
+const SWAP_PAIR_PROBE_AMOUNT = 100.0;
+const SWAP_PAIR_OK_RECHECK = 6 * 3600;  // a working pair is asked about again every 6 hours
+const SWAP_PAIR_BAD_RECHECK = 2 * 3600; // a refused one every 2 hours, so it comes back soon after Switch fixes it
+// The pair the form opens on: the first of these that works.
+const SWAP_DEFAULT_PAIRS = [
+    ['tron:usdt', 'base:usdc'], ['tron:usdt', 'solana:usdc'], ['bsc:usdt', 'base:usdc'], ['bsc:usdt', 'solana:usdc'],
+    ['solana:usdt', 'solana:usdc'], ['ethereum:usdc', 'base:usdc'], ['polygon:usdc', 'base:usdc'],
+];
+
+function swapPairsFile(): string
+{
+    return BASE_PATH . '/data/swap_pairs.json';
+}
+
+function swapPairKey(string $from, string $to): string
+{
+    return $from . '>' . $to;
+}
+
+/** What Switch last said about each pair: "from>to" => {ok, checked, reason, fails}. */
+function swapPairsState(): array
+{
+    $d = is_file(swapPairsFile()) ? json_decode((string) @file_get_contents(swapPairsFile()), true) : null;
+    return is_array($d) ? $d : [];
+}
+
+/** How a quote went: ok, no (Switch won't swap this pair), error (Switch failed) or unknown (no answer: tells us nothing). */
+function swapQuoteOutcome(?Throwable $e, ?array $reply = null): string
+{
+    if ($e === null) {
+        return swapQuoteDestination(is_array($reply['data'] ?? null) ? $reply['data'] : []) > 0 ? 'ok' : 'no';
+    }
+    $code = (int) $e->getCode();
+    if ($code === 0 || $code === 429) {
+        return 'unknown';
+    }
+    return $code >= 500 ? 'error' : 'no';
+}
+
+/** Saves how a quote for this pair went. One Switch hiccup doesn't hide a pair that was working; a second in a row does. */
+function swapRecordPair(string $from, string $to, string $outcome, string $reason = ''): void
+{
+    if ($outcome === 'unknown' || !isset(SWAP_ASSETS[$from]) || !isset(SWAP_ASSETS[$to])) {
+        return;
+    }
+    $fp = @fopen(swapPairsFile(), 'c+');
+    if (!$fp) {
+        return;
+    }
+    flock($fp, LOCK_EX);
+    $all = json_decode((string) stream_get_contents($fp), true);
+    $all = is_array($all) ? $all : [];
+    $key = swapPairKey($from, $to);
+    $was = $all[$key] ?? null;
+    $fails = $outcome === 'ok' ? 0 : (int) ($was['fails'] ?? 0) + 1;
+    $ok = $outcome === 'ok' || ($outcome === 'error' && ($was['ok'] ?? false) === true && $fails < 2);
+    $all[$key] = ['ok' => $ok, 'checked' => time(), 'reason' => $ok ? '' : substr($reason !== '' ? $reason : 'no price in the reply', 0, 300), 'fails' => $fails];
+    ftruncate($fp, 0);
+    rewind($fp);
+    fwrite($fp, (string) json_encode($all, JSON_UNESCAPED_SLASHES));
+    fflush($fp);
+    flock($fp, LOCK_UN);
+    fclose($fp);
+    if ($was !== null && (bool) $was['ok'] !== $ok) {
+        auditLog($ok ? 'SWAP_PAIR_WORKS' : 'SWAP_PAIR_REFUSED', ['pair' => swapAssetLabel($from) . ' → ' . swapAssetLabel($to), 'reason' => $ok ? null : $reason]);
+    }
+}
+
+/** Every pair we could offer (we need a fee wallet on the sending chain), as [from, to]. */
+function swapAllPairs(): array
+{
+    $pairs = [];
+    foreach (array_keys(SWAP_ASSETS) as $from) {
+        if (refundAddressForAsset($from) === '') {
+            continue;
+        }
+        foreach (array_keys(SWAP_ASSETS) as $to) {
+            if ($to !== $from) {
+                $pairs[] = [$from, $to];
+            }
+        }
+    }
+    return $pairs;
+}
+
+/** The pairs customers are offered: from => [to, ...]. A pair drops out once Switch has refused to price it. */
+function swapRoutes(?array $state = null): array
+{
+    $state ??= swapPairsState();
+    $routes = [];
+    foreach (swapAllPairs() as [$from, $to]) {
+        $p = $state[swapPairKey($from, $to)] ?? null;
+        if ($p === null || !empty($p['ok'])) {
+            $routes[$from][] = $to;
+        }
+    }
+    return $routes;
+}
+
+/** The pair the swap form opens on: a well-known pair Switch has priced, else any offered one. */
+function swapDefaultPair(array $routes, ?array $state = null): ?array
+{
+    $state ??= swapPairsState();
+    $offered = static fn (array $p) => in_array($p[1], $routes[$p[0]] ?? [], true);
+    foreach (SWAP_DEFAULT_PAIRS as $p) {
+        if ($offered($p) && !empty($state[swapPairKey($p[0], $p[1])]['ok'])) {
+            return ['from' => $p[0], 'to' => $p[1]];
+        }
+    }
+    foreach (SWAP_DEFAULT_PAIRS as $p) {
+        if ($offered($p)) {
+            return ['from' => $p[0], 'to' => $p[1]];
+        }
+    }
+    foreach ($routes as $from => $tos) {
+        return ['from' => $from, 'to' => $tos[0]];
+    }
+    return null;
+}
+
+/** Cron: asks Switch to price the pairs that are due a check, a few per run. Returns how many it asked about. */
+function swapProbePairs(int $limit = 8, int $pauseMs = 200): int
+{
+    if (!swapsEnabled() || swapAccess()['ok'] === false) {
+        return 0;
+    }
+    $state = swapPairsState();
+    $now = time();
+    $due = [];
+    foreach (swapAllPairs() as [$from, $to]) {
+        $p = $state[swapPairKey($from, $to)] ?? null;
+        $age = $p ? $now - (int) $p['checked'] : PHP_INT_MAX;
+        if ($p === null || $age >= (!empty($p['ok']) ? SWAP_PAIR_OK_RECHECK : SWAP_PAIR_BAD_RECHECK)) {
+            $due[] = [$age, $from, $to];
+        }
+    }
+    usort($due, static fn ($a, $b) => $b[0] <=> $a[0]); // never asked first, then the longest ago
+    $asked = 0;
+    foreach (array_slice($due, 0, max(0, $limit)) as [, $from, $to]) {
+        $asked++;
+        try {
+            swapRecordPair($from, $to, swapQuoteOutcome(null, switchApi()->swapQuote($from, $to, SWAP_PAIR_PROBE_AMOUNT)));
+        } catch (Throwable $e) {
+            if (swapIsAccessRefusal($e)) {
+                swapRecordAccess(false, $e->getMessage());
+                break;
+            }
+            $outcome = swapQuoteOutcome($e);
+            if ($outcome === 'unknown') {
+                break; // Switch isn't answering: try again next run
+            }
+            swapRecordPair($from, $to, $outcome, $e->getMessage());
+        }
+        usleep(max(0, $pauseMs) * 1000);
+    }
+    return $asked;
+}
+
+/** For the admin's Swaps page: how many pairs work, and the ones Switch refuses, with its reason. */
+function swapPairsForAdmin(): array
+{
+    $state = swapPairsState();
+    $out = ['working' => 0, 'refused' => [], 'unchecked' => 0, 'total' => 0];
+    foreach (swapAllPairs() as [$from, $to]) {
+        $out['total']++;
+        $p = $state[swapPairKey($from, $to)] ?? null;
+        if ($p === null) {
+            $out['unchecked']++;
+        } elseif (!empty($p['ok'])) {
+            $out['working']++;
+        } else {
+            $out['refused'][] = ['from' => swapAssetLabel($from), 'to' => swapAssetLabel($to), 'reason' => (string) ($p['reason'] ?? ''),
+                'checked_at' => gmdate('c', (int) $p['checked'])];
+        }
+    }
+    return $out;
+}
+
 /** For the admin's Swaps page. state: open, closed (customers see "coming soon") or unknown (not asked yet). */
 function swapAccessForAdmin(): array
 {
@@ -459,9 +643,14 @@ function registerSwapRoutes(Router $router): void
 {
     $router->get('/api/swap/config', function () {
         [$min, $max] = swapLimits();
+        $state = swapPairsState();
+        $routes = swapRoutes($state);
+        $live = swapsLive() && $routes !== []; // every pair refused: swaps are "coming soon" until one works again
         jsonResponse(successResponse([
-            'enabled' => swapsLive(),
-            'coming_soon' => swapsComingSoon(),
+            'enabled' => $live,
+            'coming_soon' => swapsComingSoon() || (swapsLive() && !$live),
+            'routes' => $routes, // the pairs on offer: from => [to, ...]
+            'default' => swapDefaultPair($routes, $state),
             'min' => $min,
             'max' => $max,
             'fee_percent' => getPlatformFee(),
@@ -493,11 +682,13 @@ function registerSwapRoutes(Router $router): void
                 swapRecordAccess(false, $e->getMessage());
                 swapComingSoonResponse();
             }
+            swapRecordPair($from, $to, swapQuoteOutcome($e), $e->getMessage());
             jsonResponse(errorResponse(swapQuoteProblem($e), 502), 502);
         }
         swapRecordAccess(true);
         $q = is_array($reply['data'] ?? null) ? $reply['data'] : [];
         $dest = swapQuoteDestination($q);
+        swapRecordPair($from, $to, $dest > 0 ? 'ok' : 'no');
         if ($dest <= 0) {
             // Switch answered but without a price we can read: keep its reply so the admin can see why.
             auditLog('SWAP_QUOTE_FAILED', ['from' => $from, 'to' => $to, 'amount' => $amount, 'error' => 'no destination amount in reply',
@@ -673,6 +864,7 @@ function registerSwapRoutes(Router $router): void
             'success' => true,
             'enabled' => swapsEnabled(),
             'switch_access' => swapAccessForAdmin(),
+            'pairs' => swapPairsForAdmin(),
             'min' => $min,
             'max' => $max,
             'fee_percent' => getPlatformFee(),

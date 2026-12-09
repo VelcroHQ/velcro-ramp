@@ -47,6 +47,7 @@ function drawSwitchTools() {
                 <button class="btn-secondary" onclick="saveSwapLimits()" style="width: 100%;">Save limits</button>
                 <div id="swap-admin-access" style="display: none; font-size: 12px; line-height: 1.6; margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: rgba(245, 158, 11, 0.1); color: var(--text-main);"></div>
                 <div id="swap-admin-wallets" style="font-size: 12px; color: var(--text-secondary); margin-top: 14px;"></div>
+                <div id="swap-admin-pairs" style="font-size: 12px; line-height: 1.6; color: var(--text-secondary); margin-top: 14px;"></div>
             </div>
             <div class="table-card">
                 <h3 style="font-size: 16px; margin-bottom: 14px;">Swap totals</h3>
@@ -159,6 +160,18 @@ function renderSwapsAdmin(d) {
     const missing = ['evm', 'svm', 'tron'].filter(k => !w[k]);
     document.getElementById('swap-admin-wallets').innerHTML = `Fee and refund wallets: EVM <code>${escapeHtml(swShort(w.evm) || 'not set')}</code> · Solana <code>${escapeHtml(swShort(w.svm) || 'not set')}</code> · TRON <code>${escapeHtml(swShort(w.tron) || 'not set')}</code>`
         + (missing.length ? `<br><span style="color: var(--failed);">Coins sent on a chain without a wallet can't be swapped. Set DEVELOPER_RECIPIENT_${missing.map(m => m.toUpperCase()).join(' / _')} in php-backend/.env.</span>` : '');
+    // Which pairs Switch will price. Customers are only offered the ones that work.
+    const pairs = d.pairs || {};
+    const pairsBox = document.getElementById('swap-admin-pairs');
+    if (pairsBox) {
+        const refused = pairs.refused || [];
+        pairsBox.innerHTML = !pairs.total ? '' : `<b style="color: var(--text-main);">Pairs:</b> ${Number(pairs.working || 0)} of ${Number(pairs.total)} work`
+            + (refused.length ? `, ${refused.length} refused by Switch` : '')
+            + (pairs.unchecked ? `, ${Number(pairs.unchecked)} not checked yet (offered until then)` : '')
+            + '. Customers only see pairs that work. We ask Switch again every few hours, so a fixed pair comes back by itself.'
+            + (refused.length ? `<details style="margin-top: 6px;"><summary style="cursor: pointer; color: var(--text-main);">Pairs Switch refuses (send this list to Switch)</summary>`
+                + `<ul style="margin: 6px 0 0; padding-left: 18px;">${refused.map(p => `<li>${escapeHtml(p.from)} → ${escapeHtml(p.to)}: <code>${escapeHtml(p.reason || 'no price')}</code></li>`).join('')}</ul></details>` : '');
+    }
     const t = d.totals || {};
     document.getElementById('swap-admin-totals').innerHTML = `
         <div class="sw-stat"><span>Completed</span><b>${Number(t.completed || 0).toLocaleString()}</b></div>

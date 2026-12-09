@@ -30,6 +30,26 @@ const swapEsc = s => (typeof escapeHtml === 'function' ? escapeHtml(String(s ?? 
 const swapFmt = (n, max = 6) => Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: max });
 const swapAsset = code => (swapConfig?.assets || []).find(a => a.code === code) || null;
 const swapLabel = code => { const a = swapAsset(code); return a ? `${a.symbol} on ${a.network}` : code; };
+// Only pairs Switch will price are offered (config.routes: from => [to, ...]); without routes, any pair.
+const swapRoutesFor = from => swapConfig?.routes
+  ? (swapConfig.routes[from] || [])
+  : (swapConfig?.assets || []).map(a => a.code).filter(c => c !== from);
+const swapCanSend = code => swapRoutesFor(code).length > 0;
+
+// After any change of coin: keep the pair one that's offered, keeping the coin you get if it can.
+function fixSwapPair() {
+  const fromEl = document.getElementById('swap-from');
+  const toEl = document.getElementById('swap-to');
+  if (!fromEl || !toEl) return;
+  if (!swapCanSend(fromEl.value)) {
+    fromEl.value = swapConfig?.default?.from || (swapConfig?.assets || []).map(a => a.code).find(swapCanSend) || '';
+  }
+  const tos = swapRoutesFor(fromEl.value);
+  if (!tos.includes(toEl.value)) {
+    const symbol = swapAsset(toEl.value)?.symbol;
+    toEl.value = tos.find(c => swapAsset(c)?.symbol === symbol) || tos[0] || '';
+  }
+}
 
 async function initSwap() {
   try {
@@ -119,8 +139,10 @@ function renderSwapPickerList() {
   const mine = document.getElementById(`swap-${swapPickerSide}`)?.value;
   const other = document.getElementById(`swap-${swapPickerSide === 'from' ? 'to' : 'from'}`)?.value;
   const otherWord = swapPickerSide === 'from' ? 'You get' : 'You send';
-  const assets = (swapConfig?.assets || []).filter(a => !term
-    || a.symbol.toLowerCase().includes(term) || a.network.toLowerCase().includes(term) || a.code.includes(term));
+  // You send: coins with at least one pair on offer. You get: what the coin you send can become.
+  const offered = swapPickerSide === 'from' ? swapCanSend : (code => code === mine || swapRoutesFor(other).includes(code));
+  const assets = (swapConfig?.assets || []).filter(a => offered(a.code) && (!term
+    || a.symbol.toLowerCase().includes(term) || a.network.toLowerCase().includes(term) || a.code.includes(term)));
   if (!assets.length) {
     list.innerHTML = '<p class="swap-picker-empty">No coin or network matches that.</p>';
     return;
@@ -240,8 +262,8 @@ function renderSwapForm() {
   const box = document.getElementById('form-swap');
   if (!box || !swapConfig) return;
   const assets = swapConfig.assets || [];
-  const from = assets.find(a => a.code === 'tron:usdt')?.code || assets[0]?.code || '';
-  const to = assets.find(a => a.code === 'base:usdc')?.code || assets.find(a => a.code !== from)?.code || '';
+  const from = swapConfig.default?.from || assets.find(a => swapCanSend(a.code))?.code || '';
+  const to = swapConfig.default?.to || swapRoutesFor(from)[0] || '';
   box.innerHTML = `
     <div id="swap-entry" class="space-y-5">
       <div class="input-panel">
@@ -309,6 +331,7 @@ function onSwapAssetChange(side) {
     const other = (swapConfig.assets || []).find(a => a.code !== fromEl.value)?.code || '';
     if (side === 'from') toEl.value = other; else fromEl.value = other;
   }
+  fixSwapPair();
   paintSwapPicks();
   updateSwapLabels();
   checkSwapWallet();
@@ -318,6 +341,10 @@ function onSwapAssetChange(side) {
 function flipSwapAssets() {
   const fromEl = document.getElementById('swap-from');
   const toEl = document.getElementById('swap-to');
+  if (!swapRoutesFor(toEl.value).includes(fromEl.value)) {
+    showSwapError(`${swapLabel(toEl.value)} to ${swapLabel(fromEl.value)} isn't available right now.`);
+    return;
+  }
   const f = fromEl.value;
   fromEl.value = toEl.value;
   toEl.value = f;

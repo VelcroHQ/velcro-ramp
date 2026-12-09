@@ -39,6 +39,18 @@ if ($path === '/swap/quote' || $path === '/swap/initiate') {
         echo '{"success":false,"message":"amount must be greater than 0 for the selected corridor","data":null}';
         exit;
     }
+    // Pairs Switch refuses ("refuse": ["from>to", ...]) or fails on ("fail": [...]), for tests/swap_pairs_test.php.
+    $pair = ($body['from_asset'] ?? '') . '>' . ($body['to_asset'] ?? '');
+    if (in_array($pair, (array) ($state['refuse'] ?? []), true)) {
+        http_response_code(400);
+        echo '{"success":false,"message":"Swap corridor not supported","data":null}';
+        exit;
+    }
+    if (in_array($pair, (array) ($state['fail'] ?? []), true)) {
+        http_response_code(500);
+        echo '{"success":false,"message":"Internal server error","data":null}';
+        exit;
+    }
     $amount = (float) ($body['amount'] ?? 0);
     echo json_encode(['success' => true, 'data' => [
         'expiry' => gmdate('c', time() + 300), 'rate' => 0.999,

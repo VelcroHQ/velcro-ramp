@@ -48,8 +48,9 @@ try {
     $watched = watchPermanentDeposits(60); // deposits on-chain that Switch hasn't credited (several close together)
     $watchedText = $watched ? implode(', ', array_map(static fn ($k, $v) => "{$k} {$v}", array_keys($watched), $watched)) : 'nothing new';
     $orders = watchOrderDeposits(30); // sells whose coins Switch missed (paid late, or not picked up)
+    $pairsAsked = swapProbePairs(12); // which swap pairs Switch will price: customers are only offered those
     $watchedText .= "; sell deposits: checked {$orders['checked']}, seen {$orders['seen']}, sent to be credited {$orders['confirmed']}, credited {$orders['credited']}, given up {$orders['gave_up']}";
-    echo "[" . gmdate('c') . "] Poll complete. Receipts sent: {$receipts}, reminders sent: {$reminders}, campaign emails sent: {$campaigns}, disposable-email list: {$disposable}, HostFi addresses requested: {$stocked}, payment links set up: {$linksReady}, payment link addresses checked: {$linksChecked}, dedicated addresses checked: {$dedicatedChecked}, deposit watch: {$watchedText}\n";
+    echo "[" . gmdate('c') . "] Poll complete. Receipts sent: {$receipts}, reminders sent: {$reminders}, campaign emails sent: {$campaigns}, disposable-email list: {$disposable}, HostFi addresses requested: {$stocked}, payment links set up: {$linksReady}, payment link addresses checked: {$linksChecked}, dedicated addresses checked: {$dedicatedChecked}, swap pairs checked: {$pairsAsked}, deposit watch: {$watchedText}\n";
 } finally {
     flock($fp, LOCK_UN);
     fclose($fp);
