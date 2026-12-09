@@ -178,7 +178,7 @@ function registerCampaignRoutes(Router $router): void
             jsonResponse(['success' => false, 'error' => 'Email is not configured on the server'], 503);
         }
         [$html, $text] = renderCampaign($fields, $to);
-        $ok = sendEmailTo($to, '[Test] ' . $fields['subject'], $html, $text);
+        $ok = sendEmailTo($to, '[Test] ' . $fields['subject'], $html, $text, CAMPAIGN_FROM_NAME);
         jsonResponse($ok ? ['success' => true] : ['success' => false, 'error' => 'Sending failed. Check the server logs.'], $ok ? 200 : 502);
     });
 

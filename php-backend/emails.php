@@ -847,6 +847,12 @@ function campaignAudience(string $source = 'all'): array
     return array_values(array_filter(array_keys($emails), 'isValidEmail'));
 }
 
+// Campaigns and the automatic emails come from a person, not just "Velcro": Gmail and readers treat that as
+// more personal. Receipts and order emails keep "Velcro".
+const CAMPAIGN_FROM_NAME = 'Bolu from Velcro';
+// Gmail files newsletters under Promotions; one drag to Primary and Gmail offers to keep all of ours there.
+const CAMPAIGN_PRIMARY_TIP = "Using Gmail? Drag this email to your Primary tab so you don't miss updates.";
+
 /**
  * @param array<string,mixed> $c campaign fields (subject, preheader, title, body, image_url, cta_label, cta_url)
  * @return array{0: string, 1: string} [html, text]
@@ -860,6 +866,7 @@ function renderCampaign(array $c, string $email): array
         'image_url' => !empty($c['image_url']) ? (string) $c['image_url'] : null,
         'paragraphs' => $paragraphs,
         'cta' => !empty($c['cta_label']) && !empty($c['cta_url']) ? [(string) $c['cta_label'], (string) $c['cta_url']] : null,
+        'outro' => CAMPAIGN_PRIMARY_TIP,
         'unsubscribe' => unsubscribeUrl($email),
     ]);
 }
@@ -889,7 +896,7 @@ function sendCampaignBatch(int $limit = 20): int
             continue; // unsubscribed after the campaign started
         }
         [$html, $text] = renderCampaign($r, $r['email']);
-        if (sendEmailTo($r['email'], (string) $r['subject'], $html, $text)) {
+        if (sendEmailTo($r['email'], (string) $r['subject'], $html, $text, CAMPAIGN_FROM_NAME)) {
             $sent++;
         } else {
             Database::execute("UPDATE `email_campaign_recipients` SET `status` = 'FAILED' WHERE `id` = :id", ['id' => $r['rid']]);

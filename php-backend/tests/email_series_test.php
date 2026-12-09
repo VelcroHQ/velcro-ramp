@@ -83,13 +83,17 @@ $reloadSettings = static function (): void {
 };
 
 try {
-    es_check(count(EMAIL_SERIES) === 24 && count(array_unique(array_column(EMAIL_SERIES, 'key'))) === 24, 'the series has 24 emails with distinct names');
+    es_check(count(EMAIL_SERIES) === 72 && count(array_unique(array_column(EMAIL_SERIES, 'key'))) === 72, 'the series has 72 emails with distinct names');
     $bad = array_filter(EMAIL_SERIES, static fn ($e) => preg_match('/switch|hostfi|paj\b/i', $e['subject'] . $e['body'] . $e['preheader'])
         || mb_strlen($e['subject']) > 150 || mb_strlen($e['title']) > 150 || mb_strlen($e['preheader']) > 200 || mb_strlen($e['cta_label']) > 60 || !preg_match('#^https://#', $e['cta_url']));
     es_check($bad === [], 'no email names a payment partner, and every one fits the campaign limits');
 
     $noPicture = array_filter(EMAIL_SERIES, static fn ($e) => !str_contains((string) (emailSeriesFill($e)['image_url'] ?? ''), '/email-assets/series/' . $e['key'] . '.jpg?v='));
     es_check($noPicture === [], 'every email has its own header picture');
+    [$tipHtml, $tipText] = renderCampaign(EMAIL_SERIES[0], 'ada@example.com');
+    es_check(CAMPAIGN_FROM_NAME === 'Bolu from Velcro', 'the emails come from "Bolu from Velcro"');
+    es_check(str_contains($tipHtml, 'Drag this email to your Primary tab') && str_contains($tipText, 'Drag this email to your Primary tab'),
+        'each email asks Gmail readers to drag it to Primary (in the picture version and the plain-text one)');
     es_check(emailSeriesTick($lagos(7, 10, 5)) === 0 && $campaigns() === 0, 'nothing is sent while the series is off');
 
     [$code] = es_call('POST', '/api/admin/email-series/settings', ['enabled' => true, 'days' => [1, 3, 5], 'hour' => 10, 'audience' => 'all']);
@@ -131,7 +135,7 @@ try {
     es_check(str_contains($ref['preheader'], '0.3%') && !str_contains($ref['body'], '{referral_fee}'), "the referral email shows the current referral rate");
 
     [$code, $list] = es_call('GET', '/api/admin/email-series', null, $auth);
-    es_check($code === 200 && count($list['emails'] ?? []) === 24 && ($list['audience_size'] ?? 0) === 3 && count($list['history'] ?? []) === 4, 'the admin sees the series, the audience size and what was sent');
+    es_check($code === 200 && count($list['emails'] ?? []) === count(EMAIL_SERIES) && ($list['audience_size'] ?? 0) === 3 && count($list['history'] ?? []) === 4, 'the admin sees the series, the audience size and what was sent');
     [$code, $pv] = es_call('GET', '/api/admin/email-series/preview?key=safety-seed', null, $auth);
     es_check($code === 200 && str_contains((string) ($pv['html'] ?? ''), 'seed phrase'), 'an email can be previewed');
 
