@@ -118,6 +118,68 @@ try {
     [$code] = $app_('POST', '/api/merchant/auth/signup/code', ['email' => 'owner@fraudmail.xyz']);
     check($code === 400, 'nor can anyone at a blocked domain');
 
+    // Unblocking a customer also unblocks every wallet and bank account on their orders.
+    $evm = '0xDeF0000000000000000000000000000000000002';
+    $sol = '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin';
+    $order = static fn (string $ref, string $type, string $email, array $ben) => $pdo->prepare("INSERT INTO transactions (reference, type, status, email, beneficiary, created_at) VALUES (?, ?, 'COMPLETED', ?, ?, '2026-01-01 00:00:00')")
+        ->execute([$ref, $type, $email, json_encode($ben)]);
+    $order('ub-buy-sol', 'ONRAMP', 'Regular@gmail.com', ['wallet_address' => $sol]);
+    $order('ub-buy-evm', 'ONRAMP', 'regular@gmail.com', ['wallet_address' => $evm]);
+    $order('ub-sell', 'OFFRAMP', 'regular@gmail.com', ['account_number' => '2233445566']);
+    $order('ub-sell-old', 'OFFRAMP', 'regular@gmail.com', ['accountNumber' => '0122334455']);
+    $order('ub-shared', 'OFFRAMP', 'regular@gmail.com', ['account_number' => '5566778899']);
+    $order('ub-thief', 'OFFRAMP', 'thief@gmail.com', ['account_number' => '5566778899']);
+    $lists = static fn () => array_intersect_key(json_decode((string) file_get_contents($GLOBALS['tmp'] . '/data/settings.json'), true) ?: [], array_flip(['blocked_emails', 'blocked_wallets', 'blocked_accounts']));
+    $save = static fn (array $l) => $app_('POST', '/api/admin/settings', $l, $auth);
+    $all = [
+        'blocked_emails' => ['regular@gmail.com', 'thief@gmail.com'], 'blocked_email_domains' => [],
+        'blocked_wallets' => [$sol, $evm, 'HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH'],
+        'blocked_accounts' => ['2233445566', '0122334455', '5566778899', '0123456789'],
+    ];
+    [, $res] = $save($all);
+    check(($res['blocked_accounts'] ?? null) === ['2233445566', '0122334455', '5566778899', '0123456789'], 'account numbers are kept as text, whether or not they start with 0');
+    [$code] = $buy('regular@gmail.com', $sol);
+    [$code2] = $sell('regular@gmail.com', '2233445566');
+    check($code === 400 && $code2 === 400, 'the blocked customer cannot buy or sell');
+
+    [$code] = $app_('POST', '/api/admin/customers/unblock', ['reference' => 'ub-sell']);
+    check($code === 401 && $lists()['blocked_emails'] === $all['blocked_emails'], 'unblocking needs the admin login');
+    [$code] = $app_('POST', '/api/admin/customers/unblock', ['reference' => 'nope'], $auth);
+    check($code === 404, 'an unknown order is refused');
+
+    [$code, $res] = $app_('POST', '/api/admin/customers/unblock', ['reference' => 'ub-sell'], $auth);
+    $u = $res['unblocked'] ?? [];
+    check($code === 200 && $lists()['blocked_emails'] === ['thief@gmail.com'] && count($u['wallets'] ?? []) === 2 && ($u['accounts'] ?? null) === ['2233445566', '0122334455'],
+        "unblocking from one order frees the customer's email, both wallets and both bank accounts");
+    check($lists()['blocked_wallets'] === ['HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH'] && in_array('0123456789', $lists()['blocked_accounts'], true), "other people's wallets and accounts stay blocked");
+    check(in_array('5566778899', $lists()['blocked_accounts'], true) && ($u['kept'] ?? null) === [['value' => '5566778899', 'email' => 'thief@gmail.com']],
+        'an account a still-blocked customer also used stays blocked, and the admin is told which and why');
+    $hits = [$buy('regular@gmail.com', $sol)[0], $buy('regular@gmail.com', $evm)[0], $sell('regular@gmail.com', '2233445566')[0], $sell('regular@gmail.com', '0122334455')[0]];
+    check(!array_intersect($hits, [400, 403, 429]), 'and the customer can place orders again with all of them (' . implode(', ', $hits) . ': past the blocklist, to the provider)');
+    check((int) $pdo->query("SELECT COUNT(*) FROM audit_logs WHERE action = 'CUSTOMER_UNBLOCKED' AND details LIKE '%regular@gmail.com%'")->fetchColumn() === 1, 'the audit log records it');
+
+    // Someone whose email was taken off the list before this existed, leaving the rest blocked.
+    $save(['blocked_emails' => ['thief@gmail.com'], 'blocked_wallets' => [$sol, $evm], 'blocked_accounts' => ['2233445566']]);
+    $app_('POST', '/api/admin/customers/unblock', ['reference' => 'ub-buy-evm'], $auth);
+    check($lists()['blocked_wallets'] === [] && $lists()['blocked_accounts'] === [], 'a customer left half-blocked (email already removed) is fully freed from any of their orders');
+
+    // The Settings box: deleting the email and saving does the same.
+    $save($all);
+    $other = '4Nd1mYQzvgQm9QfTdGkWnM7z8bHnZq3KpXyR2sVtUw5a';
+    [$code, $res] = $save(['blocked_emails' => ['thief@gmail.com'], 'blocked_wallets' => [...$all['blocked_wallets'], $other], 'blocked_accounts' => $all['blocked_accounts']]);
+    check($code === 200 && count($res['unblocked']['wallets'] ?? []) === 2 && count($res['unblocked']['accounts'] ?? []) === 2 && !in_array($sol, $lists()['blocked_wallets'], true),
+        'deleting the email in Settings also frees their wallets and accounts');
+    check(in_array($other, $lists()['blocked_wallets'], true), 'a wallet added in the same save is still added');
+    $save($all);
+    [, $res] = $save(['blocked_emails' => ['thief@gmail.com'], 'blocked_wallets' => [$sol, $evm, $sol], 'blocked_accounts' => ['2233445566'], 'blocked_email_domains' => ['fraudmail.xyz']]);
+    check(isset($res['unblocked']) && $lists()['blocked_accounts'] === [], 'saving other lists at the same time does not get in the way');
+    $order('ub-domain', 'OFFRAMP', 'boss@fraudmail.xyz', ['account_number' => '6677889900']);
+    $save(['blocked_emails' => ['boss@fraudmail.xyz'], 'blocked_accounts' => ['6677889900'], 'blocked_email_domains' => []]);
+    [, $res] = $save(['blocked_emails' => [], 'blocked_accounts' => ['6677889900'], 'blocked_email_domains' => ['fraudmail.xyz']]);
+    check(!isset($res['unblocked']) && $lists()['blocked_accounts'] === ['6677889900'], 'swapping an email for its whole domain is not unblocking: the account stays blocked');
+    $save(['blocked_emails' => [], 'blocked_wallets' => [], 'blocked_accounts' => [], 'blocked_email_domains' => []]);
+    array_map('unlink', glob($tmp . '/data/ratelimit/order_initiate_*') ?: []); // the orders above count towards the 15-per-10-minutes limit
+
     // Unpaid-order cap: three open orders in the last 3 hours, the fourth is refused.
     foreach ([1, 2, 3] as $i) {
         $pdo->prepare("INSERT INTO transactions (reference, type, status, email, wallet_address, created_at) VALUES (?, 'ONRAMP', 'AWAITING_DEPOSIT', 'busy@gmail.com', 'w', ?)")

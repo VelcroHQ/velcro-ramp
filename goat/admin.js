@@ -1660,12 +1660,17 @@ function viewTransaction(ref) {
     // "Block this customer": say exactly what it blocks, or that it's already blocked.
     const target = blockTargets(tx);
     const blockBtn = document.getElementById('modal-block-btn');
-    const parts = [target.email, target.wallet && `wallet ${shortAddr(target.wallet)}`, target.account && `account ${target.account}`].filter(Boolean);
-    const fresh = blockTargetsNotYetBlocked(target);
-    document.getElementById('modal-block-what').innerText = !parts.length
-        ? 'This order has no email, wallet or bank account to block.'
-        : (fresh ? `Blocks ${parts.join(', ')} from placing orders.` : `Already blocked: ${parts.join(', ')}.`);
+    const named = t => [t.email, t.wallet && `wallet ${shortAddr(t.wallet)}`, t.account && `account ${t.account}`].filter(Boolean).join(', ');
+    const { blocked, open } = splitBlockTargets(target);
+    const isBlocked = !!named(blocked);
+    const fresh = !!named(open);
+    document.getElementById('modal-block-title').innerText = isBlocked ? 'Blocked customer' : 'Suspicious?';
+    document.getElementById('modal-block-what').innerText = isBlocked
+        ? `Blocked: ${named(blocked)}.${fresh ? ` Not blocked: ${named(open)}.` : ''}`
+        : (fresh ? `Blocks ${named(open)} from placing orders.` : 'This order has no email, wallet or bank account to block.');
     blockBtn.disabled = !fresh;
+    blockBtn.style.display = isBlocked && !fresh ? 'none' : '';
+    document.getElementById('modal-unblock-btn').style.display = isBlocked ? '' : 'none';
 
     // Say plainly when something about this order needs a person.
     const warnings = [];
@@ -1852,9 +1857,27 @@ function fillBlocklist(s) {
 }
 
 async function saveBlocklistValues(lists) {
-    const data = await adminPost('/api/admin/settings', lists);
-    currentSettings = { ...currentSettings, ...data };
+    return applyBlocklistReply(await adminPost('/api/admin/settings', lists));
+}
+
+// Takes in the saved lists. Returns what else the server unblocked, if anything.
+function applyBlocklistReply({ success, unblocked, ...settings }) {
+    currentSettings = { ...currentSettings, ...settings };
     fillBlocklist(currentSettings);
+    return unblocked || null;
+}
+
+// "2 wallets and 1 bank account"
+function unblockedText(u) {
+    const count = (n, word) => n ? `${n} ${word}${n === 1 ? '' : 's'}` : '';
+    return [count((u?.wallets || []).length, 'wallet'), count((u?.accounts || []).length, 'bank account')].filter(Boolean).join(' and ');
+}
+
+// What is still in the customer's way after unblocking them.
+function stillBlockedText(u) {
+    const kept = (u?.kept || []).map(k => `${k.value} is still blocked: ${k.email}, who is blocked, used it too.`);
+    if (u?.blocked_domain) kept.push(`Every email at @${u.blocked_domain} is still blocked.`);
+    return kept.length ? `${kept.join('\n')}\n\nYou can remove it in Settings → Blocked customers.` : '';
 }
 
 async function saveBlocklist() {
@@ -1865,8 +1888,10 @@ async function saveBlocklist() {
     const btn = document.getElementById('btn-save-blocklist');
     btn.disabled = true;
     try {
-        await saveBlocklistValues(lists);
-        showToast('Blocked list saved', 'success');
+        const unblocked = await saveBlocklistValues(lists);
+        const also = unblockedText(unblocked);
+        showToast(also ? `Blocked list saved. Also unblocked ${also} from their orders` : 'Blocked list saved', 'success');
+        if (stillBlockedText(unblocked)) alert(stillBlockedText(unblocked));
     } catch (e) {
         showToast(e.message, 'error');
     } finally {
@@ -1885,11 +1910,15 @@ function blockTargets(tx) {
     return { email: (tx.email || '').toLowerCase(), wallet: /^0x/i.test(wallet) ? wallet.toLowerCase() : wallet, account };
 }
 
-function blockTargetsNotYetBlocked(t) {
-    const s = currentSettings || {};
-    return (t.email && !(s.blocked_emails || []).includes(t.email))
-        || (t.wallet && !(s.blocked_wallets || []).includes(t.wallet))
-        || (t.account && !(s.blocked_accounts || []).includes(t.account));
+// Which of them are on the blocked lists, and which aren't.
+function splitBlockTargets(t) {
+    const blocked = {}, open = {};
+    for (const [key, list] of [['email', 'blocked_emails'], ['wallet', 'blocked_wallets'], ['account', 'blocked_accounts']]) {
+        if (!t[key]) continue;
+        // Account numbers saved before December 2026 can be numbers rather than text.
+        ((currentSettings?.[list] || []).map(String).includes(t[key]) ? blocked : open)[key] = t[key];
+    }
+    return { blocked, open };
 }
 
 async function blockCustomerFromModal() {
@@ -1897,7 +1926,7 @@ async function blockCustomerFromModal() {
     if (!tx) return;
     const t = blockTargets(tx);
     const list = [t.email, t.wallet && `wallet ${t.wallet}`, t.account && `bank account ${t.account}`].filter(Boolean);
-    if (!list.length || !confirm(`Block ${list.join(', ')}?\n\nThey won't be able to place orders or sign up. You can undo this in Settings → Blocked customers.`)) return;
+    if (!list.length || !confirm(`Block ${list.join(', ')}?\n\nThey won't be able to place orders or sign up. You can undo this here with "Unblock this customer".`)) return;
     const s = currentSettings || {};
     const add = (key, v) => v ? [...new Set([...(s[key] || []), v])] : (s[key] || []);
     try {
@@ -1910,6 +1939,27 @@ async function blockCustomerFromModal() {
         viewTransaction(tx.reference);
     } catch (e) {
         showToast(e.message, 'error');
+    }
+}
+
+// Unblocks the customer's email and every wallet and bank account on their orders (the server looks those up).
+async function unblockCustomerFromModal() {
+    const tx = currentModalTx;
+    if (!tx) return;
+    const who = (tx.email || '').toLowerCase() || 'this customer';
+    if (!confirm(`Unblock ${who}?\n\nThis also unblocks every wallet and bank account on their orders.`)) return;
+    const btn = document.getElementById('modal-unblock-btn');
+    btn.disabled = true;
+    try {
+        const u = applyBlocklistReply(await adminPost('/api/admin/customers/unblock', { reference: tx.reference }));
+        const also = unblockedText(u);
+        showToast(`Customer unblocked${also ? `, with ${also}` : ''}`, 'success');
+        viewTransaction(tx.reference);
+        if (stillBlockedText(u)) alert(stillBlockedText(u));
+    } catch (e) {
+        showToast(e.message, 'error');
+    } finally {
+        btn.disabled = false;
     }
 }
 

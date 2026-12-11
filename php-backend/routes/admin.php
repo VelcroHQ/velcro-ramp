@@ -187,7 +187,116 @@ function adminCleanBlocklist(string $kind, array $items): array
         }
         $out[$v] = true;
     }
-    return array_keys($out);
+    return array_map('strval', array_keys($out)); // PHP turns an all-digit key (an account number) into a number
+}
+
+/** Wallets as the blocklist stores them: 0x ones in lowercase, the rest as they are (case matters). */
+function adminBlockWallet(mixed $wallet): string
+{
+    $w = trim((string) $wallet);
+    return str_starts_with(strtolower($w), '0x') ? strtolower($w) : $w;
+}
+
+/** What "Block this customer" blocks on an order: the wallet a buy pays out to, or the bank account a sell pays into. */
+function adminOrderPayout(array $t): array
+{
+    $json = static fn ($v): array => is_array($v) ? $v : (json_decode((string) ($v ?? ''), true) ?: []);
+    $ben = $json($t['beneficiary'] ?? null);
+    $meta = $json($t['meta'] ?? null);
+    if (strtoupper((string) ($t['type'] ?? '')) === 'ONRAMP') {
+        $metaBen = is_array($meta['beneficiary'] ?? null) ? $meta['beneficiary'] : [];
+        foreach ([$t['wallet_address'] ?? null, $ben['wallet_address'] ?? null, $metaBen['wallet_address'] ?? null, $meta['recipient'] ?? null] as $w) {
+            if (is_string($w) && trim($w) !== '') {
+                return ['wallet' => adminBlockWallet($w), 'account' => ''];
+            }
+        }
+        return ['wallet' => '', 'account' => ''];
+    }
+    $account = $ben['account_number'] ?? ($ben['accountNumber'] ?? '');
+    return ['wallet' => '', 'account' => is_scalar($account) ? (string) preg_replace('/\D/', '', (string) $account) : ''];
+}
+
+/** Every wallet and bank account on these customers' orders and swaps: [wallet => email], [account => email]. */
+function adminCustomerPayouts(array $emails): array
+{
+    $wallets = [];
+    $accounts = [];
+    foreach (array_chunk(array_values(array_unique(array_map('strtolower', $emails))), 100) as $chunk) {
+        $params = [];
+        foreach ($chunk as $i => $email) {
+            $params["e{$i}"] = $email;
+        }
+        $in = ':' . implode(', :', array_keys($params));
+        foreach (Database::select("SELECT LOWER(`email`) AS email, `type`, `wallet_address`, `beneficiary`, `meta` FROM `transactions` WHERE LOWER(`email`) IN ({$in})", $params) as $t) {
+            $p = adminOrderPayout($t);
+            if ($p['wallet'] !== '') {
+                $wallets[$p['wallet']] = (string) $t['email'];
+            }
+            if ($p['account'] !== '') {
+                $accounts[$p['account']] = (string) $t['email'];
+            }
+        }
+        foreach (Database::safeSelect("SELECT LOWER(`email`) AS email, `wallet_address` FROM `swaps` WHERE LOWER(`email`) IN ({$in})", $params, []) as $s) {
+            $w = adminBlockWallet($s['wallet_address'] ?? '');
+            if ($w !== '') {
+                $wallets[$w] = (string) $s['email'];
+            }
+        }
+    }
+    return [$wallets, $accounts];
+}
+
+/** The entry on the blocked-domains list that covers this email, if any. */
+function adminBlockedDomainOf(string $email, array $settings): ?string
+{
+    $domain = strtolower((string) substr((string) strrchr($email, '@'), 1));
+    foreach ((array) ($settings['blocked_email_domains'] ?? []) as $blocked) {
+        $blocked = strtolower((string) $blocked);
+        if ($blocked !== '' && ($domain === $blocked || str_ends_with($domain, '.' . $blocked))) {
+            return $blocked;
+        }
+    }
+    return null;
+}
+
+/**
+ * Takes customers' wallets and bank accounts off the blocklists, so that unblocking someone really lets
+ * them order again. $order adds one order's own wallet and account. One that a customer who is still
+ * blocked also used stays blocked, and is listed in "kept" with that customer's email.
+ *
+ * @return array{0: array, 1: array{wallets: string[], accounts: string[], kept: array}} [settings, what changed]
+ */
+function adminUnblockPayouts(array $settings, array $emails, array $order = []): array
+{
+    $emails = array_map('strtolower', $emails);
+    [$wallets, $accounts] = $emails ? adminCustomerPayouts($emails) : [[], []];
+    if (($order['wallet'] ?? '') !== '') {
+        $wallets[$order['wallet']] ??= '';
+    }
+    if (($order['account'] ?? '') !== '') {
+        $accounts[$order['account']] ??= '';
+    }
+    $done = ['wallets' => [], 'accounts' => [], 'kept' => []];
+    $others = null; // only looked up when there is something to unblock
+    foreach (['wallets' => $wallets, 'accounts' => $accounts] as $what => $theirs) {
+        $left = [];
+        foreach (array_map('strval', (array) ($settings["blocked_{$what}"] ?? [])) as $value) {
+            if (!isset($theirs[$what === 'wallets' ? adminBlockWallet($value) : $value])) {
+                $left[] = $value;
+                continue;
+            }
+            $others ??= adminCustomerPayouts(array_diff(array_map('strtolower', array_map('strval', (array) ($settings['blocked_emails'] ?? []))), $emails));
+            $usedBy = $others[$what === 'wallets' ? 0 : 1][$what === 'wallets' ? adminBlockWallet($value) : $value] ?? null;
+            if ($usedBy !== null) {
+                $left[] = $value;
+                $done['kept'][] = ['value' => $value, 'email' => $usedBy];
+            } else {
+                $done[$what][] = $value;
+            }
+        }
+        $settings["blocked_{$what}"] = $left;
+    }
+    return [$settings, $done];
 }
 
 function adminSettingsView(array $s): array
@@ -821,18 +930,64 @@ function registerAdminRoutes(Router $router): void
         if (isset($body['mail_from'])) {
             $settings['mail_from'] = trim((string) $body['mail_from']);
         }
+        $listsBefore = [];
         foreach (ADMIN_BLOCKLISTS as $key => $kind) {
+            $listsBefore[$key] = array_map('strval', (array) ($settings[$key] ?? []));
             if (isset($body[$key]) && is_array($body[$key])) {
                 $settings[$key] = adminCleanBlocklist($kind, $body[$key]);
+            }
+        }
+        // An email taken off the list: unblock that customer's wallets and bank accounts too, or they still
+        // couldn't order. Not when their whole domain is blocked, and not ones being added in this same save.
+        $unblocked = null;
+        $freed = array_values(array_filter(
+            array_diff($listsBefore['blocked_emails'], (array) ($settings['blocked_emails'] ?? [])),
+            static fn (string $email): bool => adminBlockedDomainOf($email, $settings) === null
+        ));
+        if ($freed) {
+            $added = [];
+            foreach (['blocked_wallets', 'blocked_accounts'] as $key) {
+                $added[$key] = array_diff((array) ($settings[$key] ?? []), $listsBefore[$key]);
+            }
+            [$settings, $unblocked] = adminUnblockPayouts($settings, $freed);
+            foreach (['blocked_wallets' => 'wallets', 'blocked_accounts' => 'accounts'] as $key => $what) {
+                $settings[$key] = array_values(array_unique([...$settings[$key], ...$added[$key]]));
+                $unblocked[$what] = array_values(array_diff($unblocked[$what], $added[$key]));
             }
         }
 
         if (saveSettings($settings)) {
             auditLog('SETTINGS_UPDATED', ['ip' => $ip, 'changes' => array_diff_key($body, array_flip(ADMIN_SECRET_SETTINGS))]);
-            jsonResponse(['success' => true, ...adminSettingsView($settings)]);
+            if ($freed) {
+                auditLog('CUSTOMER_UNBLOCKED', ['emails' => $freed] + $unblocked);
+            }
+            jsonResponse(['success' => true, ...adminSettingsView($settings)] + ($unblocked ? ['unblocked' => $unblocked] : []));
         } else {
             jsonResponse(['success' => false, 'error' => 'Failed to save settings'], 500);
         }
+    });
+
+    // "Unblock this customer" on an order: their email, and every wallet and bank account on their orders.
+    $router->post('/api/admin/customers/unblock', function () {
+        requireAdminAuth();
+        $reference = trim((string) body(getJsonBody(), 'reference', ''));
+        $t = $reference !== '' ? Database::selectOne('SELECT * FROM `transactions` WHERE `reference` = :r', ['r' => $reference]) : null;
+        if (!$t) {
+            jsonResponse(['success' => false, 'error' => 'Order not found'], 404);
+        }
+        $email = strtolower(trim((string) ($t['email'] ?? '')));
+        $settings = loadSettings();
+        $emails = array_map('strval', (array) ($settings['blocked_emails'] ?? []));
+        $settings['blocked_emails'] = array_values(array_filter($emails, static fn (string $e): bool => $email === '' || strtolower($e) !== $email));
+        $emailFreed = count($settings['blocked_emails']) < count($emails);
+        [$settings, $unblocked] = adminUnblockPayouts($settings, $email !== '' ? [$email] : [], adminOrderPayout($t));
+        $unblocked += ['email' => $emailFreed ? $email : null, 'blocked_domain' => $email !== '' ? adminBlockedDomainOf($email, $settings) : null];
+        if (!saveSettings($settings)) {
+            jsonResponse(['success' => false, 'error' => 'Could not save the blocked list'], 500);
+        }
+        auditLog('CUSTOMER_UNBLOCKED', ['reference' => $reference, 'emails' => $emailFreed ? [$email] : [], 'wallets' => $unblocked['wallets'],
+            'accounts' => $unblocked['accounts'], 'kept' => $unblocked['kept']]);
+        jsonResponse(['success' => true, ...adminSettingsView($settings), 'unblocked' => $unblocked]);
     });
 
     $router->post('/api/admin/telegram/test', function () {

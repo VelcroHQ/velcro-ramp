@@ -19,7 +19,7 @@
     <link rel="icon" type="image/png" href="velcro_favicon.png">
     <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="admin.css?v=22">
+    <link rel="stylesheet" href="admin.css?v=23">
 </head>
 
 <body>
@@ -1348,7 +1348,7 @@
                             <textarea id="block-accounts" rows="5" placeholder="0123456789"></textarea>
                         </label>
                     </div>
-                    <p class="settings-field-hint" style="margin: 0;">Blocked automatically, no list needed: 10,000+ temporary-email services (the list updates weekly), new ones detected by their mail servers, domains that can't receive mail, and Velcro's own addresses. To block from an order, open it and use "Block this customer".</p>
+                    <p class="settings-field-hint" style="margin: 0;">Blocked automatically, no list needed: 10,000+ temporary-email services (the list updates weekly), new ones detected by their mail servers, domains that can't receive mail, and Velcro's own addresses. To block or unblock from an order, open it and use "Block this customer" or "Unblock this customer". Taking an email off the list also unblocks the wallets and bank accounts on that customer's orders.</p>
                     <div><button class="btn-primary" id="btn-save-blocklist" onclick="saveBlocklist()" style="width: auto; padding: 12px 22px;">Save blocked list</button></div>
                 </div>
             </div>
@@ -2036,10 +2036,13 @@
             </div>
             <div class="modal-block-row">
                 <div>
-                    <b>Suspicious?</b>
+                    <b id="modal-block-title">Suspicious?</b>
                     <span id="modal-block-what">Blocks this email and the wallet or bank account on the order.</span>
                 </div>
-                <button type="button" id="modal-block-btn" class="btn-secondary md-act md-act-danger" onclick="blockCustomerFromModal()">Block this customer</button>
+                <div class="modal-block-actions">
+                    <button type="button" id="modal-unblock-btn" class="btn-secondary md-act" onclick="unblockCustomerFromModal()" style="display: none;">Unblock this customer</button>
+                    <button type="button" id="modal-block-btn" class="btn-secondary md-act md-act-danger" onclick="blockCustomerFromModal()">Block this customer</button>
+                </div>
             </div>
         </div>
     </div>
@@ -2243,7 +2246,7 @@
         </div>
     </div>
 
-    <script src="admin.js?v=45"></script>
+    <script src="admin.js?v=46"></script>
     <script src="switch_tools.js?v=4"></script>
     <script src="refunds.js?v=1"></script>
     <script src="email_series.js?v=2"></script>

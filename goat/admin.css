@@ -2583,6 +2583,8 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; margin: 0
 .modal-block-row > div { min-width: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); word-break: break-word; }
 .modal-block-row b { display: block; margin-bottom: 2px; font-size: 13px; color: var(--text-main); }
 .modal-block-row .btn-secondary { flex-shrink: 0; width: auto; }
+.modal-block-row > .modal-block-actions { display: flex; flex-direction: column; flex-shrink: 0; gap: 8px; }
+.modal-block-actions .btn-secondary { width: 100%; }
 #modal-block-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 @media (max-width: 640px) {
     .blocklist-grid { grid-template-columns: 1fr; }
