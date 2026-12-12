@@ -65,8 +65,19 @@ for ($i = 0; $i < 9; $i++) {
     verifyAdminPassword('wrong');
 }
 assertTrue(!verifyAdminPassword('secret123'), 'verifyAdminPassword locks out after 10 failures, even for the right password');
+$keepIp = $_SERVER['REMOTE_ADDR'] ?? null;
+$_SERVER['REMOTE_ADDR'] = '41.58.9.9';
+$_SERVER['HTTP_X_REAL_IP'] = '6.6.6.6';
 $_SERVER['HTTP_X_FORWARDED_FOR'] = '1.2.3.4';
-assertTrue(clientIp() === $_SERVER['REMOTE_ADDR'], 'clientIp ignores X-Forwarded-For');
+assertTrue(clientIp() === '41.58.9.9', 'clientIp ignores X-Real-IP from a direct visitor');
+$_SERVER['REMOTE_ADDR'] = '10.101.126.76';
+$_SERVER['HTTP_X_REAL_IP'] = '41.58.2.3';
+assertTrue(clientIp() === '41.58.2.3', 'clientIp uses X-Real-IP behind Hostinger\'s proxy');
+$_SERVER['HTTP_X_REAL_IP'] = '';
+$_SERVER['HTTP_X_FORWARDED_FOR'] = '1.1.1.1, 41.58.2.4';
+assertTrue(clientIp() === '41.58.2.4', 'clientIp takes the last X-Forwarded-For entry behind the proxy');
+unset($_SERVER['HTTP_X_REAL_IP'], $_SERVER['HTTP_X_FORWARDED_FOR']);
+$_SERVER['REMOTE_ADDR'] = $keepIp;
 
 // ─── Email validation ───
 assertTrue(isValidEmail('jane.doe+ramp@example.co'), 'isValidEmail accepts normal email');

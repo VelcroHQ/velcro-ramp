@@ -135,9 +135,19 @@ function query(string $key, mixed $default = null): mixed
  */
 function clientIp(): string
 {
-    // X-Forwarded-For / X-Real-IP are client-controlled, so only REMOTE_ADDR is trusted.
-    // ponytail: behind a proxy (e.g. Cloudflare) this is the proxy IP; trust its header only if requests can't bypass it.
+    // Hostinger's CDN connects from a private address (10.x) and puts the visitor in X-Real-IP, or last in
+    // X-Forwarded-For. Those headers are only believed when the connection itself came from such a proxy,
+    // so a visitor connecting directly can't pick their own IP.
     $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    $fromProxy = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE); // 10/8, 172.16/12, 192.168/16
+    if ($fromProxy) {
+        $xff = array_map('trim', explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')));
+        foreach ([trim((string) ($_SERVER['HTTP_X_REAL_IP'] ?? '')), (string) end($xff)] as $real) {
+            if (filter_var($real, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                return $real;
+            }
+        }
+    }
     return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : 'unknown';
 }
 
