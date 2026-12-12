@@ -1,6 +1,9 @@
 # Velcro Ramp — production document root rules (deployed 2026-10-24)
 DirectoryIndex index.html index.php
 ServerSignature Off
+
+# Never serve the deploy's git folder (source code and history)
+RedirectMatch 404 /\.git(/|$)
 ErrorDocument 404 /404.html
 
 # Pass Authorization header to CGI/PHP environment

@@ -593,10 +593,10 @@ function registerPaymentLinkRoutes(Router $router): void
         }
 
         $slug = strtolower(trim((string) body($b, 'slug', '')));
-        $displayName = trim(preg_replace('/\s+/', ' ', (string) body($b, 'display_name', '')) ?? '');
+        $displayName = mb_substr(trim(str_replace(['<', '>'], '', preg_replace('/\s+/', ' ', (string) body($b, 'display_name', '')) ?? '')), 0, 60);
         $asset = strtolower(trim((string) body($b, 'asset', '')));
         $bankCode = trim((string) body($b, 'bank_code', ''));
-        $bankName = trim((string) body($b, 'bank_name', ''));
+        $bankName = mb_substr(trim(str_replace(['<', '>'], '', (string) body($b, 'bank_name', ''))), 0, 80);
         $accountNumber = preg_replace('/\D/', '', (string) body($b, 'account_number', '')) ?? '';
 
         if (!preg_match('/^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/', $slug) || str_contains($slug, '--')) {

@@ -539,7 +539,7 @@ function requireAdminAuth(): void
         auditLog('ADMIN_IP_BLOCKED', ['ip' => $ip, 'userAgent' => $_SERVER['HTTP_USER_AGENT'] ?? 'unknown']);
         jsonResponse(['error' => 'Forbidden'], 403);
     }
-    $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_GET['token'] ?? ($_GET['key'] ?? ''));
+    $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? ''; // never from the URL: URLs end up in server logs
     if ($auth === '' && function_exists('apache_request_headers')) {
         $headers = apache_request_headers();
         $auth = $headers['Authorization'] ?? '';

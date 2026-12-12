@@ -140,7 +140,8 @@ function registerWebhookRoutes(Router $router): void
                 }
             }
 
-            if ($statusData && !empty($statusData['status'])) {
+            // Only Switch's own record or a signed webhook may change an order: an unsigned payload is just a nudge.
+            if ($statusData && !empty($statusData['status']) && ($statusFromLive || $hasValidSignature)) {
                 $updatedTx = updateSwitchTransactionFromData($refToQuery, $statusData);
                 if ($updatedTx) {
                     error_log("[Switch Webhook] Updated transaction {$refToQuery} → status: " . ($updatedTx['status'] ?? '') . ", currency: " . ($updatedTx['currency'] ?? '') . ", amount: " . ($updatedTx['amount'] ?? '') . ", dest_amount: " . ($updatedTx['destination_amount'] ?? ''));

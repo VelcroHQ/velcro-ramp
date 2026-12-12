@@ -563,9 +563,9 @@ function registerDedicatedAddressRoutes(Router $router): void
 
         $asset = strtolower(trim((string) body($b, 'asset', '')));
         $bankCode = trim((string) body($b, 'bank_code', ''));
-        $bankName = trim((string) body($b, 'bank_name', ''));
+        $bankName = mb_substr(trim(str_replace(['<', '>'], '', (string) body($b, 'bank_name', ''))), 0, 80);
         $accountNumber = preg_replace('/\D/', '', (string) body($b, 'account_number', '')) ?? '';
-        $label = trim(preg_replace('/\s+/', ' ', (string) body($b, 'label', '')) ?? '');
+        $label = mb_substr(trim(str_replace(['<', '>'], '', preg_replace('/\s+/', ' ', (string) body($b, 'label', '')) ?? '')), 0, 60);
 
         if (!in_array($asset, array_column(dedicatedAssets(), 'code'), true)) {
             jsonResponse(errorResponse('Choose a coin and network.'), 400);

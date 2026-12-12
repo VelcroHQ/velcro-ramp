@@ -2584,7 +2584,7 @@ function renderCampaigns(data) {
         const pct = total ? Math.round(((sent + failed) / total) * 100) : 0;
         return `<tr>
             <td data-label="Started">${fmtDateTime(c.created_at)}</td>
-            <td data-label="Subject">${c.subject}</td>
+            <td data-label="Subject">${escapeHtml(c.subject)}</td>
             <td data-label="Status"><span class="status-pill ${c.status.toLowerCase()}">${statusLabel(c.status)}</span></td>
             <td data-label="Progress"><span>${sent.toLocaleString()} / ${total.toLocaleString()} sent${failed ? ` · <span style="color: var(--failed);">${failed} failed</span>` : ''}${c.status === 'SENDING' ? ` · ${pct}%` : ''}</span></td>
             <td data-label="Action">${c.status === 'SENDING' ? `<button class="btn-secondary" style="width: auto; padding: 6px 12px; font-size: 12px;" onclick="cancelCampaign(${c.id})">Cancel</button>` : '<span style="color: var(--text-secondary);">—</span>'}</td>
@@ -3839,7 +3839,7 @@ function renderReferrals(data) {
             <td data-label="Amount"><span><b>${usdFmt(w.amount_usd)}</b> USDC</span></td>
             <td data-label="Network">${data.chains[w.chain] || w.chain}</td>
             <td data-label="Address"><code title="${w.address}">${shortAddr(w.address)}</code> <button class="btn-view" style="padding: 2px 8px;" onclick="navigator.clipboard.writeText('${w.address}'); showToast('Address copied', 'success');">Copy</button></td>
-            <td data-label="Status"><span class="status-pill ${w.status.toLowerCase()}">${statusLabel(w.status === 'APPROVED' ? 'PAID' : w.status)}</span>${w.payout_hash ? `<div style="font-size: 11px; color: var(--text-secondary); margin-top: 4px;" title="${w.payout_hash}">tx ${shortAddr(w.payout_hash)}</div>` : ''}${w.note ? `<div style="font-size: 11px; color: var(--text-secondary); margin-top: 4px;">${w.note}</div>` : ''}</td>
+            <td data-label="Status"><span class="status-pill ${w.status.toLowerCase()}">${statusLabel(w.status === 'APPROVED' ? 'PAID' : w.status)}</span>${w.payout_hash ? `<div style="font-size: 11px; color: var(--text-secondary); margin-top: 4px;" title="${w.payout_hash}">tx ${shortAddr(w.payout_hash)}</div>` : ''}${w.note ? `<div style="font-size: 11px; color: var(--text-secondary); margin-top: 4px;">${escapeHtml(w.note)}</div>` : ''}</td>
             <td data-label="Action">${w.status === 'PENDING' ? `
                 <div style="display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
                     <button class="btn-primary" style="width: auto; padding: 8px 14px; font-size: 12px;" onclick="processReferralWithdrawal(${w.id}, 'approve', '${usdFmt(w.amount_usd)}')">Approve</button>
@@ -3971,10 +3971,17 @@ function exportTransactionsCSV() {
     try {
         const status = (document.getElementById('filter-status')?.value || '').trim();
         const type = (document.getElementById('filter-type')?.value || '').trim();
-        const key = encodeURIComponent(adminKey || '');
-        const url = `${API_BASE}/api/admin/transactions/export?key=${key}&status=${encodeURIComponent(status)}&type=${encodeURIComponent(type)}`;
-        window.open(url, '_blank');
+        const url = `${API_BASE}/api/admin/transactions/export?status=${encodeURIComponent(status)}&type=${encodeURIComponent(type)}`;
         showToast('Exporting transactions to CSV...', 'info');
+        // The login goes in the Authorization header, never the URL (URLs end up in server logs).
+        fetch(url, { headers: { 'Authorization': adminKey } }).then(async res => {
+            if (!res.ok) throw new Error('Export failed (' + res.status + ')');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(await res.blob());
+            a.download = 'velcro-orders-' + new Date().toISOString().slice(0, 10) + '.csv';
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        }).catch(err => showToast(err.message, 'error'));
     } catch (e) {
         if (!currentTxs || !currentTxs.length) {
             showToast('No transactions to export', 'warning');
@@ -4305,10 +4312,10 @@ function renderPayLinksAdmin(data) {
             <thead><tr><th>Link</th><th>Owner</th><th>Coin</th><th>Pays to</th><th>Received</th><th>Status</th><th>Created</th></tr></thead>
             <tbody>${links.map(l => `
                 <tr>
-                    <td data-label="Link"><b>${l.slug}</b><div style="font-size: 11px; color: var(--text-secondary);">${l.display_name}</div></td>
-                    <td data-label="Owner">${l.email}</td>
+                    <td data-label="Link"><b>${escapeHtml(l.slug)}</b><div style="font-size: 11px; color: var(--text-secondary);">${escapeHtml(l.display_name)}</div></td>
+                    <td data-label="Owner">${escapeHtml(l.email)}</td>
                     <td data-label="Coin">${l.symbol} on ${l.network}${l.address_any ? `<div style="font-size: 11px; color: var(--text-secondary); font-family: monospace; word-break: break-all;">${l.address_any}</div><button type="button" class="set-mini-btn" style="margin-top: 6px;" onclick="adminConfirmDeposit('payment-links', '${l.slug}', this)">Confirm a deposit</button>` : ''}</td>
-                    <td data-label="Pays to">${l.bank_name} ••••${l.account_last4}<div style="font-size: 11px; color: var(--text-secondary);">${l.account_name}</div></td>
+                    <td data-label="Pays to">${escapeHtml(l.bank_name)} ••••${escapeHtml(l.account_last4)}<div style="font-size: 11px; color: var(--text-secondary);">${escapeHtml(l.account_name)}</div></td>
                     <td data-label="Received">${l.paid_count ? `₦${Number(l.paid_total || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 })}<div style="font-size: 11px; color: var(--text-secondary);">${l.paid_count} payment${l.paid_count === 1 ? '' : 's'}</div>` : '—'}</td>
                     <td data-label="Status">${pill(l.status)}</td>
                     <td data-label="Created">${fmtDateTime(l.created_at)}</td>
@@ -4372,9 +4379,9 @@ function renderDedicatedAdmin(data) {
             <thead><tr><th>Address</th><th>Owner</th><th>Pays to</th><th>Received</th><th>Created</th></tr></thead>
             <tbody>${rows.map(a => `
                 <tr>
-                    <td data-label="Address"><b>${a.symbol} on ${a.network}</b>${a.label ? ` · ${a.label}` : ''}<div style="font-size: 11px; color: var(--text-secondary); font-family: monospace; word-break: break-all;">${a.address}</div><button type="button" class="set-mini-btn" style="margin-top: 6px;" onclick="adminConfirmDeposit('dedicated-addresses', '${a.id}', this)">Confirm a deposit</button></td>
-                    <td data-label="Owner">${a.email}</td>
-                    <td data-label="Pays to">${a.bank_name} ••••${a.account_last4}<div style="font-size: 11px; color: var(--text-secondary);">${a.account_name}</div></td>
+                    <td data-label="Address"><b>${a.symbol} on ${a.network}</b>${a.label ? ` · ${escapeHtml(a.label)}` : ''}<div style="font-size: 11px; color: var(--text-secondary); font-family: monospace; word-break: break-all;">${a.address}</div><button type="button" class="set-mini-btn" style="margin-top: 6px;" onclick="adminConfirmDeposit('dedicated-addresses', '${a.id}', this)">Confirm a deposit</button></td>
+                    <td data-label="Owner">${escapeHtml(a.email)}</td>
+                    <td data-label="Pays to">${escapeHtml(a.bank_name)} ••••${escapeHtml(a.account_last4)}<div style="font-size: 11px; color: var(--text-secondary);">${escapeHtml(a.account_name)}</div></td>
                     <td data-label="Received">${a.paid_count ? `₦${Number(a.paid_total || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 })}<div style="font-size: 11px; color: var(--text-secondary);">${a.paid_count} payment${a.paid_count === 1 ? '' : 's'}</div>` : '—'}</td>
                     <td data-label="Created">${fmtDateTime(a.created_at)}</td>
                 </tr>`).join('')}

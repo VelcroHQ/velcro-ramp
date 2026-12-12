@@ -97,6 +97,33 @@ function permanentAddressOrders(?string $email, int $limit = 100, bool $full = f
 }
 
 /** Puts permanent-address payments among the orders, newest first, keeping at most $limit. */
+/** An order as shown to whoever holds its reference: no email or IP, account numbers cut to the last 4 digits. */
+function publicOrderView(array $row): array
+{
+    foreach (['email', 'ip', 'ip_address', 'user_agent', 'device_id'] as $k) {
+        unset($row[$k]);
+    }
+    $mask = static function (&$b): void {
+        if (is_array($b) && !empty($b['account_number'])) {
+            $n = (string) $b['account_number'];
+            $b['account_number'] = strlen($n) > 4 ? '******' . substr($n, -4) : $n;
+        }
+    };
+    if (isset($row['beneficiary'])) {
+        $mask($row['beneficiary']);
+    }
+    if (is_array($row['meta'] ?? null)) {
+        unset($row['meta']['email'], $row['meta']['customer']);
+        if (isset($row['meta']['beneficiary'])) {
+            $mask($row['meta']['beneficiary']);
+        }
+        if (isset($row['meta']['destination'])) {
+            $mask($row['meta']['destination']);
+        }
+    }
+    return $row;
+}
+
 function mergeOrdersByDate(array $orders, array $more, int $limit): array
 {
     if (!$more) {
@@ -601,6 +628,9 @@ function registerPublicRoutes(Router $router): void
 
         if (!$direction || !$amount || !$country || !$asset) {
             jsonResponse(errorResponse('direction, amount, country, and asset are required'), 400);
+        }
+        if (!is_numeric($amount) || !is_finite((float) $amount) || (float) $amount <= 0) {
+            jsonResponse(errorResponse('Enter an amount greater than zero.'), 400);
         }
         // Switch assets look like "base:usdc".
         $assetSymbol = strtoupper((string) (explode(':', (string) $asset)[1] ?? $asset));
@@ -1147,7 +1177,8 @@ function registerPublicRoutes(Router $router): void
                 $row['meta'] = ['network' => $row['meta']['hostfi']['network'] ?? null, 'chain' => explode(':', (string) $row['asset'])[0]];
                 $row['hostfi_progress'] = hostfiProgress((string) $row['reference']);
             }
-            jsonResponse(successResponse($row));
+            // Anyone holding the reference can poll this, so it never shows who placed the order or their full account.
+            jsonResponse(successResponse(publicOrderView($row)));
         } catch (Throwable $e) {
             $status = $e->getCode() >= 400 ? $e->getCode() : 500;
             jsonResponse([
