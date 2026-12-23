@@ -1464,6 +1464,7 @@
   color: #6b7280;
 }
 .dark .sheet-badge { background: #1e293b; color: #94a3b8; }
+.sheet-badge.hidden { display: none; }
 .sheet-footnote {
   margin: 0;
   padding: 12px 20px 16px;
